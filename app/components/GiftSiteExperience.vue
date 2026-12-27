@@ -8,6 +8,8 @@ import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { giftPublicCopy, giftRecipientGreeting } from '#shared/gift-public-copy'
+import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
+import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
 import CinematicIntro from './CinematicIntro.vue'
 
@@ -67,6 +69,10 @@ const opened = computed({
     openedSites.value = { ...openedSites.value, [code.value]: value }
   }
 })
+
+function changeIllustration(direction: number) {
+  illustrationOffset.value = (illustrationOffset.value + direction + PUBLIC_ILLUSTRATIONS.length) % PUBLIC_ILLUSTRATIONS.length
+}
 const reduceEffects = useState('studio-reduce-effects', () => false)
 const effectsOn = computed({
   get: () => !reduceEffects.value,
@@ -90,6 +96,15 @@ const response = computed(() => siteFetch.data.value)
 const site = computed(() => response.value?.site)
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
+const illustrationCopy = computed(() => getPublicIllustrationCopy(siteLanguage.value))
+const illustrationOffset = ref(0)
+const themeIllustration = computed(() => getPublicIllustrationForTheme(site.value?.theme))
+const themeIllustrationIndex = computed(() => Math.max(0, PUBLIC_ILLUSTRATIONS.findIndex(item => item.id === themeIllustration.value.id)))
+const selectedIllustrationIndex = computed(() =>
+  (themeIllustrationIndex.value + illustrationOffset.value + PUBLIC_ILLUSTRATIONS.length) % PUBLIC_ILLUSTRATIONS.length
+)
+const selectedIllustration = computed(() => PUBLIC_ILLUSTRATIONS[selectedIllustrationIndex.value]!)
+const chapterIllustration = computed(() => getPublicIllustrationForSection(currentSection.value?.kind ?? 'home'))
 const recipientGreeting = computed(() => {
   if (!site.value) return ''
   const sameAsRecipient = site.value.displayName.trim().toLocaleLowerCase(site.value.language)
@@ -209,6 +224,7 @@ function stopIntroAnimation() {
 
 watch(code, () => {
   stopIntroAnimation()
+  illustrationOffset.value = 0
   sitePassword.value = ''
   unlockError.value = ''
   replyName.value = ''
@@ -392,23 +408,36 @@ async function sendReply() {
           <p>{{ publicCopy.introText }}</p>
           <button class="primary-button" type="button" @click="openIntroduction"><UIcon name="i-lucide-sparkles" />{{ publicCopy.discover }}<UIcon name="i-lucide-arrow-right" /></button>
         </div>
-        <div class="gift-seal" :class="{ 'gift-seal--galaxy': site.theme === 'galaxy' }" aria-hidden="true">
-          <img v-if="site.theme === 'pixel-retro'" class="gift-pixel-art" src="/illustrations/pixel-wish-box.png" alt="">
-          <img v-else-if="site.theme === 'galaxy'" class="gift-celestial-art" src="/illustrations/galaxy-gift.png" alt="">
+        <figure class="gift-seal" :class="{ 'gift-seal--galaxy': site.theme === 'galaxy' }" :aria-label="illustrationCopy.title">
+          <img :key="selectedIllustration.id" class="gift-seal-art" :src="`/illustrations/2d/${selectedIllustration.id}.png`" alt="" width="64" height="64" fetchpriority="high">
           <span>✦</span><strong class="serif">{{ site.displayName.slice(0, 1).toUpperCase() }}</strong><small>POUR TOI</small>
-        </div>
+          <figcaption class="gift-seal-controls">
+            <button type="button" :aria-label="illustrationCopy.previous" @click="changeIllustration(-1)"><UIcon name="i-lucide-chevron-left" /></button>
+            <span aria-live="polite" aria-atomic="true">{{ selectedIllustrationIndex + 1 }} / {{ PUBLIC_ILLUSTRATIONS.length }}</span>
+            <button type="button" :aria-label="illustrationCopy.next" @click="changeIllustration(1)"><UIcon name="i-lucide-chevron-right" /></button>
+          </figcaption>
+        </figure>
       </template>
       <template v-else>
-        <p class="eyebrow">{{ publicCopy.personalSite }}</p>
-        <h1 class="serif">{{ recipientGreeting }} <em>{{ site.displayName }}.</em></h1>
-        <p>{{ publicCopy.openedText }}</p>
-        <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
+        <div class="gift-opened-message">
+          <p class="eyebrow">{{ publicCopy.personalSite }}</p>
+          <h1 class="serif">{{ recipientGreeting }} <em>{{ site.displayName }}.</em></h1>
+          <p>{{ publicCopy.openedText }}</p>
+          <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
+        </div>
+        <PublicIllustrationViewer
+          class="gift-home-illustration"
+          :initial-model="selectedIllustration.model"
+          :language="siteLanguage"
+          :motion-enabled="effectsOn"
+        />
       </template>
     </section>
 
     <section v-else-if="currentSection" class="gift-chapter">
       <ScrollReveal class="chapter-reveal">
       <header class="chapter-heading">
+        <img class="chapter-artwork" :src="`/illustrations/2d/${chapterIllustration.id}.png`" alt="" aria-hidden="true" width="64" height="64" loading="lazy">
         <p class="eyebrow">POUR {{ site.displayName.toLocaleUpperCase(site.language) }}</p>
         <h1 class="serif">{{ currentSection.title }}<em v-if="currentSection.kind === 'letter'">, avec le cœur.</em></h1>
       </header>
@@ -548,19 +577,35 @@ async function sendReply() {
 .gift-intro-copy h1 em,.gift-home h1 em{color:var(--gold-bright);font-weight:500}
 .gift-intro-copy>p:not(.eyebrow),.gift-home>p:not(.eyebrow){max-width:28rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
 .gift-intro-copy .primary-button{margin-top:1.1rem}
-.gift-seal{position:relative;display:grid;width:min(24rem,42vw);aspect-ratio:1;flex:none;align-content:center;justify-items:center;gap:.55rem;border:1px solid color-mix(in srgb,var(--gift-primary) 35%,transparent);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-secondary) 24%,transparent),transparent 65%);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 4%,transparent),0 30px 80px rgba(0,0,0,.22);color:var(--gift-primary)}
-.gift-pixel-art{position:absolute;width:52%;height:52%;object-fit:contain;image-rendering:pixelated;opacity:.34;pointer-events:none}
-.gift-celestial-art{position:absolute;width:78%;height:78%;object-fit:contain;opacity:.72;mix-blend-mode:screen;pointer-events:none}
+.gift-opened-message{position:relative;z-index:1;max-width:34rem}
+.gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
+.gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
+.gift-home:has(.gift-opened-message){min-height:calc(100svh - 13rem);flex-direction:row;justify-content:space-around;text-align:left}
+.gift-home:has(.gift-opened-message) .gift-opened-message{flex:none}
+.gift-home:has(.gift-opened-message) .gift-home-illustration{flex:none}
+.gift-seal{position:relative;display:grid;width:min(24rem,42vw);aspect-ratio:1;flex:none;align-content:center;justify-items:center;gap:.4rem;margin:0;border:1px solid color-mix(in srgb,var(--gift-primary) 35%,transparent);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-secondary) 24%,transparent),transparent 65%);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 4%,transparent),0 30px 80px rgba(0,0,0,.22);color:var(--gift-primary);transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.gift-seal:hover{transform:translateY(-.3rem);border-color:color-mix(in srgb,var(--gift-primary) 72%,white);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 7%,transparent),0 34px 86px color-mix(in srgb,var(--gift-primary) 20%,transparent)}
+.gift-seal-art{position:relative;z-index:1;width:min(70%,12rem);height:min(70%,12rem);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 .45rem .8rem color-mix(in srgb,var(--gift-primary) 32%,transparent));transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .24s ease;animation:illustration-enter .28s ease both}
+.gift-seal:hover .gift-seal-art{transform:translateY(-.12rem) rotate(-4deg) scale(1.08);filter:drop-shadow(0 .65rem 1rem color-mix(in srgb,var(--gift-primary) 50%,transparent))}
+.gift-seal:active .gift-seal-art{transform:scale(.94) rotate(2deg)}
 .gift-seal>span,.gift-seal>strong,.gift-seal>small{position:relative;z-index:1}
 .gift-seal--galaxy>strong,.gift-seal--galaxy>small{text-shadow:0 1px 8px var(--gift-background)}
 .gift-seal::before,.gift-seal::after{position:absolute;inset:9%;border:1px solid color-mix(in srgb,var(--gift-primary) 24%,transparent);border-radius:50%;content:""}
 .gift-seal::after{inset:16%;border-style:dashed;opacity:.7}
 .gift-seal>span{font-size:1.2rem}
-.gift-seal strong{font-size:5rem;font-weight:500}
+.gift-seal strong{font-size:3rem;font-weight:500;line-height:.9}
 .gift-seal small{font-size:.48rem;letter-spacing:.2em}
+.gift-seal-controls{position:relative;z-index:2;display:flex;align-items:center;gap:.4rem}
+.gift-seal-controls button{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 38%,transparent);border-radius:50%;background:color-mix(in srgb,var(--gift-background) 76%,transparent);color:var(--theme-heading);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
+.gift-seal-controls button:hover{transform:translateY(-2px) scale(1.08);border-color:var(--gift-primary);background:color-mix(in srgb,var(--gift-primary) 20%,var(--gift-background));color:var(--gift-primary)}
+.gift-seal-controls button:active{transform:scale(.92)}
+.gift-seal-controls button:focus-visible{outline:2px solid var(--gift-primary);outline-offset:2px}
+.gift-seal-controls button :deep(svg){width:.8rem}
+.gift-seal-controls>span{min-width:2.4rem;color:var(--theme-muted-text);font-size:.53rem;font-variant-numeric:tabular-nums;text-align:center}
+.chapter-artwork{display:block;width:clamp(3.5rem,8vw,5rem);height:clamp(3.5rem,8vw,5rem);margin:0 auto .55rem;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 .35rem .7rem color-mix(in srgb,var(--gift-primary) 25%,transparent));transition:transform .24s ease,filter .24s ease}
+.chapter-heading:hover .chapter-artwork{transform:translateY(-.18rem) rotate(-4deg) scale(1.06);filter:drop-shadow(0 .5rem .9rem color-mix(in srgb,var(--gift-primary) 42%,transparent))}
 .gift-home:has(.gift-seal)+.gift-footer{margin-top:auto}
-.gift-home:has(>p.eyebrow){min-height:calc(100svh - 13rem);flex-direction:column;justify-content:center;text-align:center}
-.gift-home:has(>p.eyebrow)>p:not(.eyebrow){margin:.2rem auto 1.25rem}
+.gift-home:has(.gift-opened-message){justify-content:center;gap:clamp(1.5rem,6vw,5rem)}
 .gift-chapter{width:min(1000px,100%);margin:0 auto;padding:4rem 0 2rem}
 .chapter-reveal{min-width:0}
 .chapter-heading{margin-bottom:1.35rem;text-align:center}
@@ -648,7 +693,10 @@ async function sendReply() {
 @keyframes heart-satellite{0%{opacity:0;transform:rotate(var(--orbit-angle)) translateX(3rem) scale(.4)}70%{opacity:.9}100%{opacity:.7;transform:rotate(var(--orbit-angle)) translateX(var(--scene-orbit-radius,80px)) scale(1)}}
 @keyframes snowfall-flake{0%{opacity:0;transform:translate3d(0,0,0) scale(.5)}20%{opacity:.85}100%{opacity:0;transform:translate3d(var(--scene-wind-direction,12%),110vh,0) scale(1)}}
 @keyframes quiet-reveal{from{opacity:.55}to{opacity:1}}
+@keyframes illustration-enter{from{opacity:0;transform:scale(.78) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @keyframes snow-seal{from{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.025),0 30px 80px rgba(0,0,0,.22)}to{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.08),0 30px 80px rgba(178,218,231,.2)}}
 @media(max-width:700px){.gift-page{padding:1rem .95rem 7rem}.gift-header{gap:.5rem}.gift-brand,.gift-edition{font-size:.46rem}.gift-home{min-height:calc(100svh - 10rem);flex-direction:column;justify-content:center;gap:1.8rem;padding:2.5rem 0 1rem}.gift-intro-copy{text-align:center}.gift-intro-copy h1{font-size:3.25rem}.gift-intro-copy>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-seal{width:min(15rem,65vw)}.gift-seal strong{font-size:3.5rem}.gift-chapter{padding:2.5rem 0 1rem}.chapter-heading h1{font-size:2.5rem}.game-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.game-picker__choice{justify-content:flex-start}.gift-footer{font-size:.42rem}.music-error-toast{right:.6rem;left:.6rem;text-align:center}}
+@media(max-width:700px){.gift-home:has(.gift-opened-message){flex-direction:column;gap:1rem;text-align:center}.gift-opened-message h1{font-size:3.25rem}.gift-opened-message>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-home:has(.gift-opened-message) .gift-home-illustration{margin:.25rem auto 0}}
+@media(max-width:700px){.gift-seal-art{width:6.25rem;height:6.25rem}}
 @media(prefers-reduced-motion:reduce){.gift-page :deep(*),.gift-page :deep(*::before),.gift-page :deep(*::after){scroll-behavior:auto;animation-duration:.01ms;transition-duration:.01ms}}
 </style>
