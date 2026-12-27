@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
-import { analysteGameText } from '../../../utils/analyste/analyste-game-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
+import { analysteGameConsumerText } from '../../../utils/analyste/analyste-game-consumer-copy'
 import { findAnalysteGame, localizedAnalysteGameCopy } from '../../../data/analyste-jeux'
 
 import { computed, ref } from 'vue'
@@ -63,10 +63,7 @@ function next() {
 const resultText = computed(() => score.value + ' ' + a('bonne(s) réponse(s) sur ') + COUNT + '. ' + a('Corrélation n’est pas causalité : c’est la phrase à retenir.'))
 
 const _gameLocale = useGameLocale()
-const a = (text: string) => {
-  const localized = analysteGameText(_gameLocale(), text)
-  return localized === text ? localizeGameText(_gameLocale(), text) : localized
-}
+const a = (text: string) => analysteGameConsumerText(_gameLocale(), text)
 const localizedRules = computed(() => rules.map(rule => a(rule)))
 
 const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGame("correlation-causalite")!, _gameLocale()))

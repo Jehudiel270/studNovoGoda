@@ -4,10 +4,11 @@ import { z } from 'zod'
 import { invitations } from '../../../database/schema'
 import { requireAdmin } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
+import { normalizeAdminScopes } from '../../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin') {
+  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
     throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut révoquer les invitations.' })
   }
 

@@ -44,7 +44,7 @@ export function makeTable(count: number, rng: Rng): TableData {
   const anomalies: Anomaly[] = []
   for (let k = 0; k < count; k++) {
     const type = kinds[k % kinds.length]!
-    let r = lines.shift()!
+    const r = lines.shift()!
     if (type === 'doublon') {
       const other = lines.shift()!
       rows[r]![0] = rows[other]![0]!
@@ -80,7 +80,6 @@ export function makeTable(count: number, rng: Rng): TableData {
         anomalies.push({ type, cells: [[r, 4]] })
       }
     }
-    r = -1
   }
   return { headers: DATA_HEADERS, rows, anomalies }
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { adminScopesSchema } from './admin-scopes.ts'
 
 const siteAccessGrantSchema = z.object({
   siteId: z.string().uuid(),
@@ -11,6 +12,7 @@ const siteAccessGrantSchema = z.object({
 
 export const creatorAccessUpdateSchema = z.object({
   canCreateSites: z.boolean().optional(),
+  adminScopes: adminScopesSchema.optional(),
   isActive: z.boolean().optional(),
   siteAccess: z.array(siteAccessGrantSchema).optional()
 }).strict().superRefine((input, context) => {

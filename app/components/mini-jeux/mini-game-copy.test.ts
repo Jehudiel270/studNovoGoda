@@ -13,12 +13,15 @@ import {
 } from './mini-game-followup-copy.ts'
 import {
   MINI_GAME_LOCALES,
+  MINI_GAME_UI_KEYS,
   miniDifferenceLabel,
   miniDifferenceResult,
   miniDifferenceRules,
+  miniGameCatalogCopy,
   miniGameCatalogForLocale,
   miniGameCatalogHasLocale,
   miniSceneDescription,
+  miniText,
   miniUi,
   miniWordSearchResult,
   miniWordSearchRules,
@@ -178,6 +181,22 @@ test('stacking-cake gameplay, result, and accessibility copy is localized', () =
       assert.notEqual(won, miniCakeCopy('fr', 'won', { count: 15 }), `${locale}/cake win result`)
       assert.notEqual(lost, miniCakeCopy('fr', 'lost', { count: 8 }), `${locale}/cake loss result`)
       assert.notEqual(aria, miniCakeCopy('fr', 'aria', { count: 8 }), `${locale}/cake accessibility`)
+    }
+  }
+})
+
+test('missing mini-game UI and explicit locale copy never fall back silently', () => {
+  assert.throws(() => miniUi('de', 'unknown-control'), /locale "de".*unknown-control/)
+  assert.throws(() => miniText('ja', { fr: 'Texte français', en: 'English text' }), /locale "ja"/)
+  assert.equal(miniText('ja', { fr: 'Texte français', ja: '日本語の文章' }), '日本語の文章')
+  assert.equal(miniGameCatalogHasLocale('missing-game', 'en'), false)
+  assert.equal(miniGameCatalogCopy('missing-game', 'en'), undefined)
+})
+
+test('every shared mini-game control has an explicit entry in all 17 locales', () => {
+  for (const locale of MINI_GAME_LOCALES) {
+    for (const key of MINI_GAME_UI_KEYS) {
+      assert.ok(miniUi(locale, key).trim(), `${locale}/${key}`)
     }
   }
 })

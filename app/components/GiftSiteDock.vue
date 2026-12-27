@@ -131,12 +131,26 @@ function charmFor(kind: string) {
   color: #ded8ce;
   transform: translateX(50%);
   backdrop-filter: blur(16px);
-  scrollbar-width: none;
+  scrollbar-color: var(--scrollbar-accent) transparent;
+  scrollbar-width: thin;
   overscroll-behavior-x: contain;
 }
 
 .gift-site-dock::-webkit-scrollbar {
-  display: none;
+  height: 6px;
+}
+
+.gift-site-dock::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gift-site-dock::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--scrollbar-accent);
+}
+
+.gift-site-dock::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--scrollbar-accent) 72%, white);
 }
 
 .gift-site-dock__link,

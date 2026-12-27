@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
 import { findMiniGame, localizedMiniGameCopy } from '../../../data/mini-jeux'
+import { formatGameCopy, threeGameCopy } from '../../../utils/games/three-game-copy'
 
 import { computed, onBeforeUnmount, ref } from 'vue'
 import GameShell, { type GamePhase } from '../GameShell.vue'
 import GameButton from '../GameButton.vue'
-import { LEVELS, ZONE_LABEL, decide, makePackets, matchIndex, ruleText, type Action, type Packet } from '../../../utils/games/firewall'
+import { LEVELS, decide, makePackets, matchIndex, type Action, type Packet, type Rule } from '../../../utils/games/firewall'
 import { makeRng, sleep, type Rng } from '../../../utils/games/rng'
 import { readBest, submitBest } from '../../../utils/games/storage'
 
 const MAX_ERRORS = 3
 const TIME_MS = [5000, 4200, 3500]
-
-const rules = [
-  'Tu es le pare-feu d’un réseau : des paquets de données arrivent un par un et tu dois les laisser passer ou les bloquer.',
-  'Suis la liste de règles dans l’ordre : la première règle qui correspond au paquet décide. Si aucune ne correspond, on bloque.',
-  'Chaque paquet a un temps limité. Une mauvaise décision ou un paquet laissé sans réponse compte comme une erreur.',
-  '3 niveaux, 3 erreurs maximum au total.',
-]
 
 const phase = ref<GamePhase>('intro')
 const levelIndex = ref(0)
@@ -35,13 +29,15 @@ let interval: ReturnType<typeof setInterval> | null = null
 let token = 0
 
 const level = computed(() => LEVELS[levelIndex.value]!)
+const gameCopy = computed(() => threeGameCopy(_gameLocale()).firewall)
+const levelCopy = computed(() => gameCopy.value.levels[levelIndex.value]!)
 const packet = computed(() => packets.value[packetIndex.value])
 const limit = computed(() => TIME_MS[levelIndex.value] ?? 3500)
 const highlight = computed(() => (packet.value ? matchIndex(level.value.rules, packet.value) : -1))
 const stats = computed(() => [
-  { label: 'Niveau', value: levelIndex.value + 1 + '/' + LEVELS.length },
-  { label: 'Paquet', value: Math.min(packetIndex.value + 1, level.value.count) + '/' + level.value.count },
-  { label: 'Erreurs', value: errors.value + '/' + MAX_ERRORS },
+  { label: gameCopy.value.ui.statLevel, value: levelIndex.value + 1 + '/' + LEVELS.length },
+  { label: gameCopy.value.ui.statPacket, value: Math.min(packetIndex.value + 1, level.value.count) + '/' + level.value.count },
+  { label: gameCopy.value.ui.statErrors, value: errors.value + '/' + MAX_ERRORS },
 ])
 
 function clear() {
@@ -93,14 +89,23 @@ async function resolve(choice: Action | null) {
   const my = token
   const expected = decide(level.value.rules, packet.value)
   const idx = matchIndex(level.value.rules, packet.value)
-  const why = idx < 0 ? 'Aucune règle ne correspond : blocage par défaut.' : 'Règle ' + (idx + 1) + ' : ' + ruleText(level.value.rules[idx]!)
+  const why = idx < 0
+    ? gameCopy.value.ui.noRule
+    : formatGameCopy(gameCopy.value.ui.ruleExplanation, {
+        index: idx + 1,
+        rule: localizedRuleText(level.value.rules[idx]!),
+      })
   feedbackOk.value = choice === expected
   if (feedbackOk.value) {
     correctCount.value++
-    feedback.value = '✔ Bien joué ! ' + why
+    feedback.value = formatGameCopy(gameCopy.value.ui.correctFeedback, { why })
   } else {
     errors.value++
-    feedback.value = (choice === null ? '⏱ Trop lent ! ' : '✘ Mauvaise décision ! ') + 'Il fallait ' + (expected === 'allow' ? 'AUTORISER' : 'BLOQUER') + '. ' + why
+    const values = { action: expected === 'allow' ? gameCopy.value.ui.allowUpper : gameCopy.value.ui.blockUpper, why }
+    feedback.value = formatGameCopy(
+      choice === null ? gameCopy.value.ui.timeoutFeedback : gameCopy.value.ui.wrongFeedback,
+      values,
+    )
   }
   state.value = 'feedback'
   await sleep(feedbackOk.value ? 1100 : 2200)
@@ -129,13 +134,25 @@ onBeforeUnmount(() => {
 })
 
 const resultText = computed(() =>
-  phase.value === 'won'
-    ? 'Réseau protégé ! ' + correctCount.value + ' décisions justes, ' + errors.value + ' erreur(s).'
-    : 'Trop de paquets sont passés entre les mailles. Décisions justes : ' + correctCount.value + '.',
+  formatGameCopy(
+    phase.value === 'won' ? gameCopy.value.ui.win : gameCopy.value.ui.lose,
+    { correct: correctCount.value, errors: errors.value },
+  ),
 )
 
 const _gameLocale = useGameLocale()
-const localizedRules = computed(() => rules.map(rule => localizeGameText(_gameLocale(), rule)))
+const localizedRules = computed(() => gameCopy.value.rules)
+const localizedRuleText = (rule: Rule) => {
+  const key = (rule.ports
+    ? rule.zone ? `${rule.action}PortsZone` : `${rule.action}Ports`
+    : rule.zone ? `${rule.action}Zone` : `${rule.action}All`) as keyof typeof gameCopy.value.ui.ruleTemplates
+  return formatGameCopy(gameCopy.value.ui.ruleTemplates[key], {
+    action: rule.action === 'allow' ? gameCopy.value.ui.allowUpper : gameCopy.value.ui.blockUpper,
+    ports: rule.ports?.join(', ') ?? '',
+    zone: rule.zone ? gameCopy.value.zones[rule.zone] : '',
+  })
+}
+const localizedService = (port: number) => gameCopy.value.services[String(port) as keyof typeof gameCopy.value.services] ?? ''
 
 const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("pare-feu")!, _gameLocale()))
 </script>
@@ -146,15 +163,15 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("pare-feu
     :rules="localizedRules"
     :phase="phase"
     :stats="stats"
-    :best="best !== null ? best + ' décisions justes' : null"
+    :best="best !== null ? best + ' ' + gameCopy.ui.best : null"
     :result-text="resultText"
     :intro-text="miniGameCopy.description"
     @start="start"
     @restart="start"
   >
     <div class="mx-auto max-w-lg">
-      <h3 class="mb-2 font-bold text-white">{{ level.title }}</h3>
-      <ol class="mb-4 space-y-1.5 text-sm" aria-label="Règles du pare-feu, dans l’ordre">
+      <h3 class="mb-2 font-bold text-white">{{ levelCopy.title }}</h3>
+      <ol class="mb-4 space-y-1.5 text-sm" :aria-label="gameCopy.ui.ruleListAria">
         <li
           v-for="(r, i) in level.rules"
           :key="i"
@@ -164,27 +181,27 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("pare-feu
             state !== 'brief' && highlight === i && state === 'feedback' ? 'ring-2 ring-pink-300' : '',
           ]"
         >
-          <span class="mr-2 font-bold text-violet-300">{{ i + 1 }}.</span>{{ ruleText(r) }}
+          <span class="mr-2 font-bold text-violet-300">{{ i + 1 }}.</span>{{ localizedRuleText(r) }}
         </li>
-        <li class="rounded-lg border border-violet-300/20 px-3 py-1.5 text-violet-300"><span class="mr-2 font-bold">{{ level.rules.length + 1 }}.</span>Sinon : BLOQUER</li>
+        <li class="rounded-lg border border-violet-300/20 px-3 py-1.5 text-violet-300"><span class="mr-2 font-bold">{{ level.rules.length + 1 }}.</span>{{ gameCopy.ui.otherwise }}</li>
       </ol>
 
       <div v-if="state === 'brief'" class="text-center">
-        <p class="mb-3 text-sm text-violet-200">Lis bien les règles, puis lance le trafic. {{ level.count }} paquets arrivent.</p>
-        <GameButton @click="begin">▶ Lancer le trafic</GameButton>
+        <p class="mb-3 text-sm text-violet-200">{{ formatGameCopy(gameCopy.ui.brief, { count: level.count }) }}</p>
+        <GameButton @click="begin">{{ gameCopy.ui.startTraffic }}</GameButton>
       </div>
       <div v-else-if="packet" class="rounded-2xl border border-violet-300/20 bg-violet-950/70 p-4">
         <div class="mb-3 h-2 overflow-hidden rounded-full bg-violet-900">
           <div class="h-full rounded-full transition-[width] duration-75" :class="timeLeft / limit < 0.3 ? 'bg-rose-400' : 'bg-pink-400'" :style="{ width: (state === 'waiting' ? (timeLeft / limit) * 100 : 0) + '%' }" />
         </div>
-        <p class="text-xs uppercase tracking-wide text-violet-400">Paquet entrant</p>
+        <p class="text-xs uppercase tracking-wide text-violet-400">{{ gameCopy.ui.incomingPacket }}</p>
         <p class="mb-3 text-lg font-bold text-white">
-          Zone {{ ZONE_LABEL[packet.zone] }} · port {{ packet.port }}
-          <span class="block text-sm font-normal text-violet-200">{{ packet.service }}</span>
+          {{ gameCopy.ui.zone }} {{ gameCopy.zones[packet.zone] }} · {{ gameCopy.ui.port }} {{ packet.port }}
+          <span class="block text-sm font-normal text-violet-200">{{ localizedService(packet.port) }}</span>
         </p>
         <div v-if="state === 'waiting'" class="grid grid-cols-2 gap-3">
-          <GameButton @click="resolve('allow')">✅ Autoriser</GameButton>
-          <GameButton variant="danger" @click="resolve('block')">⛔ Bloquer</GameButton>
+          <GameButton @click="resolve('allow')">✅ {{ gameCopy.ui.allow }}</GameButton>
+          <GameButton variant="danger" @click="resolve('block')">⛔ {{ gameCopy.ui.block }}</GameButton>
         </div>
         <p v-else class="text-sm font-medium" :class="feedbackOk ? 'text-emerald-300' : 'text-rose-300'" role="status" aria-live="polite">{{ feedback }}</p>
       </div>

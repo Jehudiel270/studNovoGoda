@@ -37,7 +37,7 @@ const stats = computed(() => [
 ])
 
 function start() {
-  facts.value = drawFacts(COUNT, makeRng())
+  facts.value = drawFacts(COUNT, makeRng(), _gameLocale())
   index.value = 0
   score.value = 0
   streak.value = 0

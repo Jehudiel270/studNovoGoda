@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS new_year_notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), site_id uuid NOT NULL REFERENCES gift_sites(id) ON DELETE CASCADE, author varchar(60) NOT NULL, message varchar(400) NOT NULL, approved boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS new_year_notes_site_approved_created_idx ON new_year_notes(site_id, approved, created_at DESC);

@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm'
 import { createError, defineEventHandler, readBody } from 'h3'
 import { z } from 'zod'
 import { studioSettings } from '../../database/schema'

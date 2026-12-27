@@ -5,11 +5,12 @@ import { invitations, sites } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
 import { invitationPermissions, invitationRequestSchema } from '../../../shared/invitation-permissions'
+import { normalizeAdminScopes } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin') {
-    throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut inviter des créateurs.' })
+  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
+    throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas gérer les comptes et permissions.' })
   }
 
   const input = invitationRequestSchema.safeParse(await readBody(event))
@@ -31,7 +32,7 @@ export default defineEventHandler(async (event) => {
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   await getDatabase().insert(invitations).values({
     tokenHash,
-    role: 'creator',
+    role: input.data.type === 'admin' ? 'admin' : 'creator',
     permissions,
     inviteeName: input.data.inviteeName,
     expiresAt,

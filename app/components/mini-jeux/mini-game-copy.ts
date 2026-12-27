@@ -17,7 +17,11 @@ export function miniText(
   values: Partial<Record<MiniGameLocale, string>>,
 ): string {
   const locale = normalizeMiniGameLocale(language)
-  return values[locale] ?? values.fr ?? ''
+  const text = values[locale]
+  if (text === undefined) {
+    throw new Error(`Missing mini-game copy for locale "${locale}"`)
+  }
+  return text
 }
 
 const UI: Record<MiniGameLocale, Record<string, string>> = {
@@ -40,9 +44,15 @@ const UI: Record<MiniGameLocale, Record<string, string>> = {
   sw:{level:'Kiwango',easy:'Rahisi',medium:'Wastani',hard:'Ngumu',round:'Raundi',rounds:'Raundi',target:'Lengo',time:'Muda',moves:'Harakati',hints:'Dalili',found:'Zimepatikana',errors:'Makosa',attempts:'Majaribio',result:'Angalia matokeo',retry:'Jaribu tena',validate:'Thibitisha',next:'Ifuatayo',previous:'Iliyotangulia',clear:'Futa',hint:'Kidokezo',record:'Rekodi',score:'Alama',replay:'Cheza tena',rules:'Sheria',hide:'Ficha',play:'Cheza',true:'Kweli',false:'Si kweli',candle:'Mshumaa',candles:'mishumaa',gift:'Zawadi',hidden:'Kadi iliyofichwa',cup:'Kikombe',code:'Msimbo',password:'Nenosiri',abandon:'Tega mkono',source:'Angalia msimbo chanzo',copy:'Nakili',show:'Onyesha',preview:'Hakiki',numbers:'Nambari',hideNumbers:'Ficha nambari',undo:'Tengua',finish:'Maliza',good:'Sahihi',bad:'Si sahihi',won:'Hongera!',lost:'Jaribu tena.',progress:'Maendeleo',objective:'Lengo',correction:'Usahihishaji',input:'Ingizo',available:'Inapatikana',location:'Mahali',symbol:'Alama',none:'hakuna',directionUp:'Juu',directionDown:'Chini',directionLeft:'Kushoto',directionRight:'Kulia',original:'Asili',modified:'Iliyobadilishwa',words:'Maneno ya kutafuta',grilleError:'Haikuwezekana kutengeneza gridi; anzisha mchezo tena.',},
 }
 
+export const MINI_GAME_UI_KEYS: readonly string[] = Object.keys(UI.fr)
+
 export function miniUi(language: string | null | undefined, key: string): string {
   const locale = normalizeMiniGameLocale(language)
-  return UI[locale]?.[key] ?? UI.fr[key] ?? key
+  const text = UI[locale][key]
+  if (text === undefined) {
+    throw new Error(`Missing mini-game UI copy for locale "${locale}" and key "${key}"`)
+  }
+  return text
 }
 
 const games = {
@@ -84,7 +94,7 @@ export function miniGameCatalogHasLocale(slug: string, locale: MiniGameLocale): 
 
 export function miniGameCatalogCopy(slug: string, locale: MiniGameLocale): { title: string; description: string } | undefined {
   const entry = (games as Record<string, Partial<Record<MiniGameLocale, readonly [string, string]>>>)[slug]
-  const copy = entry?.[locale] ?? entry?.en
+  const copy = entry?.[locale]
   if (!copy) return undefined
   const ctfTitles: Record<MiniGameLocale, string> = {
     fr: 'Mini CTF', en: 'Mini Capture the Flag', es: 'Mini captura la bandera', pt: 'Mini Captura a Bandeira',

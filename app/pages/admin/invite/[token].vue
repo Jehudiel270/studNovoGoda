@@ -13,6 +13,7 @@ const invitation = ref<{
   inviteeName: string | null
   expiresAt: string
   permissions: {
+    adminScopes?: string[]
     canCreateSites: boolean
     canEdit: boolean
     canPublish: boolean
@@ -26,6 +27,9 @@ const permissionLabels = computed(() => {
   const permissions = invitation.value?.permissions
   if (!permissions) return []
   return [
+    permissions.adminScopes !== undefined
+      ? (permissions.adminScopes.length >= 8 ? 'Tous les périmètres administratifs' : 'Périmètres administratifs sélectionnés')
+      : '',
     permissions.canCreateSites ? 'Créer vos propres sites' : '',
     permissions.canEdit ? 'Modifier le contenu' : '',
     permissions.canPublish ? 'Publier et gérer le lien' : '',
@@ -92,7 +96,7 @@ function formatDate(value: string) {
         <UIcon class="success-icon" name="i-lucide-circle-check" />
         <p class="eyebrow">INVITATION ACCEPTÉE</p>
         <h1 class="serif">Bienvenue <em>dans le studio.</em></h1>
-        <p>Votre compte créateur est prêt. Connectez-vous pour créer vos sites ou gérer ceux qui vous sont partagés.</p>
+        <p>Votre compte administrateur est prêt. Connectez-vous pour accéder uniquement aux périmètres qui vous ont été attribués.</p>
         <NuxtLink to="/admin/login" class="primary-button">Aller à la connexion<UIcon name="i-lucide-arrow-right" /></NuxtLink>
       </template>
       <template v-else-if="loadingInvitation">
@@ -102,12 +106,12 @@ function formatDate(value: string) {
         <p role="status">Vérification de l’invitation et des droits associés…</p>
       </template>
       <template v-else-if="invitation">
-        <p class="eyebrow">ACCÈS CRÉATEUR PRIVÉ</p>
+        <p class="eyebrow">ACCÈS ADMINISTRATEUR PRIVÉ</p>
         <h1 class="serif">Rejoignez <em>le studio.</em></h1>
         <p v-if="invitation.inviteeName" class="addressed-to">Cette invitation est adressée à <strong>{{ invitation.inviteeName }}</strong>.</p>
         <p v-else>Cette invitation vous permet de rejoindre le studio.</p>
         <section class="invitation-details" aria-label="Droits associés à l’invitation">
-          <strong>{{ invitation.permissions.canCreateSites ? 'Accès créateur autonome' : `Accès au site ${invitation.siteName ?? ''}` }}</strong>
+          <strong>{{ invitation.permissions.adminScopes !== undefined ? 'Compte administrateur' : invitation.permissions.canCreateSites ? 'Accès créateur autonome' : `Accès au site ${invitation.siteName ?? ''}` }}</strong>
           <span v-for="permission in permissionLabels" :key="permission" class="permission-chip">{{ permission }}</span>
           <small>Ce lien expire le {{ formatDate(invitation.expiresAt) }} et ne peut être utilisé qu’une fois.</small>
         </section>

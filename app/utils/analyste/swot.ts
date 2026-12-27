@@ -3,11 +3,11 @@ import { shuffle } from './rng.ts'
 
 export type Quadrant = 'S' | 'W' | 'O' | 'T'
 
-export const QUADRANTS: { key: Quadrant; label: string; hint: string }[] = [
-  { key: 'S', label: 'Force', hint: 'Interne, positif' },
-  { key: 'W', label: 'Faiblesse', hint: 'Interne, négatif' },
-  { key: 'O', label: 'Opportunité', hint: 'Externe, positif' },
-  { key: 'T', label: 'Menace', hint: 'Externe, négatif' },
+export const QUADRANTS: { key: Quadrant; label: string; pluralLabel: string; hint: string }[] = [
+  { key: 'S', label: 'Force', pluralLabel: 'Forces', hint: 'Interne, positif' },
+  { key: 'W', label: 'Faiblesse', pluralLabel: 'Faiblesses', hint: 'Interne, négatif' },
+  { key: 'O', label: 'Opportunité', pluralLabel: 'Opportunités', hint: 'Externe, positif' },
+  { key: 'T', label: 'Menace', pluralLabel: 'Menaces', hint: 'Externe, négatif' },
 ]
 
 export interface SwotScenario {

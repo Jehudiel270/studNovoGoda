@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
 
-export const adminRole = pgEnum('admin_role', ['super_admin', 'creator'])
+export const adminRole = pgEnum('admin_role', ['super_admin', 'admin', 'creator'])
 export const siteStatus = pgEnum('gift_site_status', ['draft', 'published', 'suspended'])
 export const recipientGender = pgEnum('recipient_gender', ['female', 'male', 'nonbinary', 'unspecified'])
 export const mediaKind = pgEnum('media_kind', ['image', 'audio', 'video'])
@@ -13,6 +13,12 @@ export const adminUsers = pgTable('admin_users', {
   displayName: varchar('display_name', { length: 120 }).notNull(),
   passwordHash: text('password_hash').notNull(),
   letterMeanings: jsonb('letter_meanings').$type<Record<string, string>>().notNull().default({}),
+  totpSecret: text('totp_secret'),
+  totpPending: text('totp_pending'),
+  totpPendingExpiresAt: timestamp('totp_pending_expires_at', { withTimezone: true }),
+  totpStep: integer('totp_step').notNull().default(0),
+  totpRecovery: jsonb('totp_recovery').$type<string[]>().notNull().default([]),
+  adminScopes: jsonb('admin_scopes').$type<string[]>().notNull().default([]),
   canCreateSites: boolean('can_create_sites').notNull().default(true),
   role: adminRole('role').notNull().default('creator'),
   isActive: boolean('is_active').notNull().default(true),
@@ -35,6 +41,7 @@ export const sites = pgTable('gift_sites', {
   theme: varchar('theme', { length: 48 }).notNull().default('night-gold'),
   typography: varchar('typography', { length: 64 }).notNull().default('dm-serif-dm-sans'),
   introAnimation: varchar('intro_animation', { length: 32 }).notNull().default('cinematic-seal'),
+  newYear: jsonb('new_year').$type<Record<string, unknown>>(),
   passwordHash: text('password_hash'),
   status: siteStatus('status').notNull().default('draft'),
   publishedAt: timestamp('published_at', { withTimezone: true }),
@@ -150,3 +157,12 @@ export const rateLimitEntries = pgTable('studio_rate_limits', {
 }, table => [
   check('studio_rate_limits_count_positive', sql`${table.count} > 0`)
 ])
+
+export const newYearNotes = pgTable('new_year_notes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  siteId: uuid('site_id').notNull().references(() => sites.id, { onDelete: 'cascade' }),
+  author: varchar('author', { length: 60 }).notNull(),
+  message: varchar('message', { length: 400 }).notNull(),
+  approved: boolean('approved').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+})

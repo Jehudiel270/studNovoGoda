@@ -19,7 +19,7 @@ const rules = [
   'Une analyse SWOT classe les éléments qui touchent une entreprise en quatre cases.',
   'Forces et faiblesses sont INTERNES : elles viennent de l’entreprise. Opportunités et menaces sont EXTERNES : elles viennent de son environnement.',
   'Forces et opportunités sont favorables. Faiblesses et menaces sont défavorables.',
-  'Classe chaque affirmation dans la bonne case. Il faut ' + WIN + ' bonnes réponses sur 12.',
+  'Classe chaque affirmation dans la bonne case. Il faut {0} bonnes réponses sur 12.',
 ]
 
 const phase = ref<GamePhase>('intro')
@@ -73,14 +73,16 @@ function next() {
 }
 
 const explain = (q: Quadrant) => ({ S: 'interne et favorable', W: 'interne et défavorable', O: 'externe et favorable', T: 'externe et défavorable' })[q]
-const resultText = computed(() => score.value + ' ' + a('bonne(s) réponse(s) sur 12 pour « ') + a(title.value) + ' ».')
+const resultText = computed(() => a('Score : {0}/12 pour « {1} ».')
+  .replace('{0}', String(score.value))
+  .replace('{1}', a(title.value)))
 
 const _gameLocale = useGameLocale()
 const a = (text: string) => {
   const localized = analysteGameText(_gameLocale(), text)
   return localized === text ? localizeGameText(_gameLocale(), text) : localized
 }
-const localizedRules = computed(() => rules.map(rule => a(rule)))
+const localizedRules = computed(() => rules.map(rule => a(rule).replace('{0}', String(WIN))))
 
 const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGame("swot-express")!, _gameLocale()))
 </script>
@@ -129,7 +131,7 @@ const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGa
       </div>
       <div class="mt-4 grid grid-cols-2 gap-2 text-xs" :aria-label="a('Matrice SWOT en construction')">
         <div v-for="q in QUADRANTS" :key="q.key" class="min-h-16 rounded-xl border p-2" :class="TONE[q.key]">
-          <p class="mb-1 flex items-center gap-1 font-semibold text-slate-100"><component :is="ICONS[q.key]" class="h-3.5 w-3.5" aria-hidden="true" />{{ a(q.label) }}s</p>
+          <p class="mb-1 flex items-center gap-1 font-semibold text-slate-100"><component :is="ICONS[q.key]" class="h-3.5 w-3.5" aria-hidden="true" />{{ a(q.pluralLabel) }}</p>
           <ul class="space-y-0.5 text-slate-300"><li v-for="p in placed.filter((x) => x.quad === q.key)" :key="p.text" class="line-clamp-2">{{ a(p.text) }}</li></ul>
         </div>
       </div>

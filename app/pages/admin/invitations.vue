@@ -11,6 +11,7 @@ type SiteGrant = {
   canManageMedia: boolean
 }
 type InvitationPermissions = {
+  adminScopes?: string[]
   siteId?: string
   canCreateSites: boolean
   canEdit: boolean
@@ -33,6 +34,8 @@ type CreatorItem = {
   id: string
   displayName: string
   email: string
+  role?: 'super_admin' | 'admin' | 'creator'
+  adminScopes?: string[]
   canCreateSites: boolean
   isActive: boolean
   createdAt: string
@@ -41,7 +44,9 @@ type CreatorItem = {
 type InvitationDraft = {
   id: string
   inviteeName: string
-  type: 'creator' | 'collaborator'
+  type: 'admin' | 'creator' | 'collaborator'
+  adminScopes: string[]
+  allScopes: boolean
   siteId: string
   canEdit: boolean
   canPublish: boolean
@@ -49,6 +54,7 @@ type InvitationDraft = {
 }
 type CreatorDraft = {
   canCreateSites: boolean
+  adminScopes: string[]
   isActive: boolean
   siteAccess: SiteGrant[]
   newSiteId: string
@@ -59,6 +65,7 @@ type CreatorDraft = {
 
 const session = useUserSession()
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
+const canManageAccounts = computed(() => isSuperAdmin.value || (Array.isArray(session.user.value?.adminScopes) && (session.user.value.adminScopes as string[]).includes('accounts')))
 const sites = ref<SiteChoice[]>([])
 const invitations = ref<InvitationItem[]>([])
 const creators = ref<CreatorItem[]>([])
@@ -67,7 +74,9 @@ const loading = ref(true)
 const loadingError = ref('')
 const actionError = ref('')
 const notice = ref('')
-const inviteMode = ref<'creator' | 'collaborator'>('creator')
+const inviteMode = ref<'admin' | 'creator' | 'collaborator'>('creator')
+const inviteAdminAllScopes = ref(false)
+const inviteAdminScopes = ref<string[]>(['overview', 'sites'])
 const inviteeName = ref('')
 const siteId = ref('')
 const canEdit = ref(true)
@@ -95,7 +104,7 @@ const availableSites = computed(() => {
 })
 
 async function loadManagement() {
-  if (!isSuperAdmin.value) return
+  if (!canManageAccounts.value) return
   loading.value = true
   loadingError.value = ''
   try {
@@ -133,9 +142,11 @@ async function createInvitation() {
   try {
     const invitation = await $fetch<{ token: string, expiresAt: string }>('/api/admin/invitations', {
       method: 'POST',
-      body: inviteMode.value === 'creator'
-        ? { type: 'creator', inviteeName: inviteeName.value, canCreateSites: true }
-        : {
+      body: inviteMode.value === 'admin'
+        ? { type: 'admin', inviteeName: inviteeName.value, allScopes: inviteAdminAllScopes.value, adminScopes: inviteAdminScopes.value }
+        : inviteMode.value === 'creator'
+          ? { type: 'creator', inviteeName: inviteeName.value, canCreateSites: true }
+          : {
             type: 'collaborator',
             inviteeName: inviteeName.value,
             siteId: siteId.value,
@@ -174,7 +185,13 @@ function beginInvitationEdit(invitation: InvitationItem) {
   invitationDraft.value = {
     id: invitation.id,
     inviteeName: invitation.inviteeName === 'Personne invitée' ? '' : invitation.inviteeName,
-    type: invitation.permissions.canCreateSites ? 'creator' : 'collaborator',
+    adminScopes: invitation.permissions.adminScopes ?? [],
+    allScopes: (invitation.permissions.adminScopes?.length ?? 0) >= 8,
+    type: invitation.permissions.adminScopes !== undefined
+      ? 'admin'
+      : invitation.permissions.canCreateSites
+        ? 'creator'
+        : 'collaborator',
     siteId: invitation.permissions.siteId ?? sites.value[0]?.id ?? '',
     canEdit: invitation.permissions.canEdit,
     canPublish: invitation.permissions.canPublish,
@@ -188,9 +205,11 @@ async function saveInvitationEdit() {
   clearFeedback()
   invitationSavingId.value = draft.id
   try {
-    const body = draft.type === 'creator'
-      ? { type: 'creator', inviteeName: draft.inviteeName, canCreateSites: true }
-      : {
+    const body = draft.type === 'admin'
+      ? { type: 'admin', inviteeName: draft.inviteeName, allScopes: draft.allScopes, adminScopes: draft.adminScopes }
+      : draft.type === 'creator'
+        ? { type: 'creator', inviteeName: draft.inviteeName, canCreateSites: true }
+        : {
           type: 'collaborator',
           inviteeName: draft.inviteeName,
           siteId: draft.siteId,
@@ -236,6 +255,7 @@ function beginCreatorEdit(creator: CreatorItem) {
   editingCreatorId.value = creator.id
   creatorDraft.value = {
     canCreateSites: creator.canCreateSites,
+    adminScopes: creator.adminScopes ?? [],
     isActive: creator.isActive,
     siteAccess: creator.siteAccess.map(grant => ({ ...grant })),
     newSiteId: sites.value.find(site => !creator.siteAccess.some(grant => grant.siteId === site.id))?.id ?? '',
@@ -288,6 +308,7 @@ async function saveCreatorAccess(creator: CreatorItem) {
       method: 'PATCH',
       body: {
         canCreateSites: draft.canCreateSites,
+        adminScopes: draft.adminScopes,
         isActive: draft.isActive,
         siteAccess: draft.siteAccess.map(({ siteId: grantSiteId, canEdit: edit, canPublish: publish, canManageMedia: media }) => ({
           siteId: grantSiteId,
@@ -309,8 +330,11 @@ async function saveCreatorAccess(creator: CreatorItem) {
   }
 }
 
-function permissionLabels(permissions: { canCreateSites?: boolean, canEdit: boolean, canPublish: boolean, canManageMedia: boolean }) {
+function permissionLabels(permissions: { adminScopes?: string[], canCreateSites?: boolean, canEdit: boolean, canPublish: boolean, canManageMedia: boolean }) {
   return [
+    permissions.adminScopes !== undefined
+      ? (permissions.adminScopes.length >= 8 ? 'Tous les périmètres' : permissions.adminScopes.join(', '))
+      : '',
     permissions.canCreateSites ? 'Créer des sites' : '',
     permissions.canEdit ? 'Modifier le contenu' : '',
     permissions.canPublish ? 'Publier et gérer le lien' : '',
@@ -351,7 +375,7 @@ function formatDate(value: string) {
         <p>Invitez une personne par son prénom, suivez l’état de son lien et ajustez ses permissions après son inscription.</p>
       </header>
 
-      <p v-if="!isSuperAdmin" class="feedback error" role="alert">Seul le super-administrateur peut consulter ou modifier les invitations et les accès des comptes.</p>
+      <p v-if="!canManageAccounts" class="feedback error" role="alert">Ce périmètre est réservé au super-administrateur ou à un administrateur avec la permission Comptes & permissions.</p>
       <template v-else>
         <div class="summary-grid" aria-label="Résumé des accès">
           <article class="summary-card"><strong>{{ invitations.filter(item => item.status === 'pending').length }}</strong><span>Invitations en attente</span></article>
@@ -378,6 +402,11 @@ function formatDate(value: string) {
 
           <fieldset class="invite-modes">
             <legend>Type d’accès</legend>
+            <label class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'admin' }">
+              <input v-model="inviteMode" type="radio" value="admin">
+              <span class="mode-icon"><UIcon name="i-lucide-shield-check" /></span>
+              <span><strong>Administrateur</strong><small>Accès au dashboard limité à des zones choisies, ou à toutes les zones sauf les réglages globaux réservés au super-admin.</small></span>
+            </label>
             <label class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'creator' }">
               <input v-model="inviteMode" type="radio" value="creator">
               <span class="mode-icon"><UIcon name="i-lucide-panels-top-left" /></span>
@@ -389,6 +418,32 @@ function formatDate(value: string) {
               <span><strong>Collaborer sur un site</strong><small>La personne ne reçoit que les permissions cochées sur le site choisi.</small></span>
             </label>
           </fieldset>
+
+          <template v-if="inviteMode === 'admin'">
+            <label class="toggle-line">
+              <span><strong>Tout accorder</strong><small>Accès complet aux fonctions administratives. Le compte ne devient pas super-administrateur.</small></span>
+              <input v-model="inviteAdminAllScopes" type="checkbox">
+            </label>
+            <fieldset v-if="!inviteAdminAllScopes" class="permissions">
+              <legend>Périmètres accordés</legend>
+              <label
+                v-for="scope in [
+                ['overview','Vue d’ensemble'],
+                ['sites','Gestion des sites'],
+                ['accounts','Comptes & permissions'],
+                ['replies','Réponses'],
+                ['letters','Dictionnaire A–Z'],
+                ['new-year','Expérience Nouvel An'],
+                ['security','Sécurité du compte'],
+                ['media','Médiathèque']
+                ]"
+                :key="scope[0]"
+              >
+                <input v-model="inviteAdminScopes" type="checkbox" :value="scope[0]">
+                <span><strong>{{ scope[1] }}</strong></span>
+              </label>
+            </fieldset>
+          </template>
 
           <template v-if="inviteMode === 'collaborator'">
             <label class="field-label">Site concerné <span class="required">*</span>
@@ -406,7 +461,7 @@ function formatDate(value: string) {
             <p v-if="!canEdit && !canPublish && !canManageMedia" class="field-help">Choisissez au moins une autorisation pour activer l’invitation.</p>
           </template>
 
-          <button class="primary-button" type="submit" :disabled="creating || !inviteeName.trim() || (inviteMode === 'collaborator' && (!siteId || (!canEdit && !canPublish && !canManageMedia)))">
+          <button class="primary-button" type="submit" :disabled="creating || !inviteeName.trim() || (inviteMode === 'admin' && !inviteAdminAllScopes && !inviteAdminScopes.length) || (inviteMode === 'collaborator' && (!siteId || (!canEdit && !canPublish && !canManageMedia)))">
             <UIcon :name="creating ? 'i-lucide-loader-circle' : 'i-lucide-link'" :class="{ spin: creating }" />
             {{ creating ? 'Création…' : inviteMode === 'creator' ? 'Créer le lien d’invitation' : 'Inviter sur ce site' }}
           </button>
@@ -431,7 +486,7 @@ function formatDate(value: string) {
           <article v-for="invitation in invitations" :key="invitation.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ invitation.inviteeName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
-              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.permissions.canCreateSites ? 'Création autonome' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
+              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.permissions.adminScopes !== undefined ? 'Administrateur' : invitation.permissions.canCreateSites ? 'Création autonome' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
               <span :class="['status-chip', `status-${invitation.status}`]">{{ invitationStatusLabel(invitation.status) }}</span>
             </header>
             <div class="record-details">
@@ -462,8 +517,17 @@ function formatDate(value: string) {
                 </fieldset>
                 <p v-if="!invitationDraft.canEdit && !invitationDraft.canPublish && !invitationDraft.canManageMedia" class="field-help">Au moins une permission est nécessaire.</p>
               </template>
+              <template v-else-if="invitationDraft.type === 'admin'">
+                <label class="toggle-line"><span><strong>Tout accorder</strong><small>Les fonctions administratives disponibles, hors rôle super-admin.</small></span><input v-model="invitationDraft.allScopes" type="checkbox"></label>
+                <fieldset v-if="!invitationDraft.allScopes" class="permissions compact-permissions">
+                  <legend>Périmètres</legend>
+                  <label v-for="scope in [['overview','Vue d’ensemble'],['sites','Sites'],['accounts','Comptes'],['replies','Réponses'],['letters','Lettres'],['new-year','Nouvel An'],['security','Sécurité'],['media','Médiathèque']]" :key="scope[0]">
+                    <input v-model="invitationDraft.adminScopes" type="checkbox" :value="scope[0]"><span><strong>{{ scope[1] }}</strong></span>
+                  </label>
+                </fieldset>
+              </template>
               <div class="record-actions">
-                <button class="primary-button small-button" type="submit" :disabled="invitationSavingId === invitation.id || (invitationDraft.type === 'collaborator' && !invitationDraft.canEdit && !invitationDraft.canPublish && !invitationDraft.canManageMedia)"><UIcon name="i-lucide-check" />{{ invitationSavingId === invitation.id ? 'Enregistrement…' : 'Enregistrer les droits' }}</button>
+                <button class="primary-button small-button" type="submit" :disabled="invitationSavingId === invitation.id || (invitationDraft.type === 'admin' && !invitationDraft.allScopes && !invitationDraft.adminScopes.length) || (invitationDraft.type === 'collaborator' && !invitationDraft.canEdit && !invitationDraft.canPublish && !invitationDraft.canManageMedia)"><UIcon name="i-lucide-check" />{{ invitationSavingId === invitation.id ? 'Enregistrement…' : 'Enregistrer les droits' }}</button>
                 <button class="quiet-button" type="button" @click="invitationDraft = null">Annuler</button>
               </div>
             </form>
@@ -476,17 +540,30 @@ function formatDate(value: string) {
           <article v-for="creator in creators" :key="creator.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ creator.displayName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
-              <div class="person-copy"><strong>{{ creator.displayName }}</strong><small>{{ creator.email }}</small></div>
+              <div class="person-copy"><strong>{{ creator.displayName }}</strong><small>{{ creator.email }} · {{ creator.role === 'admin' ? 'Administrateur' : 'Créateur' }}</small></div>
               <span :class="['status-chip', creator.isActive ? 'status-active' : 'status-revoked']">{{ creator.isActive ? 'Compte actif' : 'Compte bloqué' }}</span>
             </header>
             <div class="record-details">
               <span v-if="creator.canCreateSites" class="permission-chip">Créer des sites</span>
+              <span v-if="creator.role === 'admin'" class="permission-chip">{{ (creator.adminScopes?.length ?? 0) >= 8 ? 'Tous les périmètres administratifs' : `Périmètres : ${creator.adminScopes?.join(', ')}` }}</span>
               <span v-for="grant in creator.siteAccess" :key="grant.siteId" class="permission-chip">{{ grant.siteName }} · {{ permissionLabels(grant).join(', ') }}</span>
               <small v-if="!creator.canCreateSites && !creator.siteAccess.length">Aucun droit de création ou de collaboration n’est attribué.</small>
             </div>
             <button type="button" class="quiet-button" @click="beginCreatorEdit(creator)"><UIcon :name="editingCreatorId === creator.id ? 'i-lucide-chevron-up' : 'i-lucide-settings-2'" />{{ editingCreatorId === creator.id ? 'Fermer la gestion' : 'Gérer les accès' }}</button>
             <form v-if="editingCreatorId === creator.id && creatorDraft" class="inline-editor" @submit.prevent="saveCreatorAccess(creator)">
               <label class="toggle-line"><span><strong>Compte actif</strong><small>Désactivé, ce compte ne peut plus se connecter au studio.</small></span><input v-model="creatorDraft.isActive" type="checkbox"></label>
+              <fieldset v-if="creator.role === 'admin'" class="permissions">
+                <legend>Périmètres administratifs</legend>
+                <label
+                  v-for="scope in [
+                  ['overview','Vue d’ensemble'], ['sites','Gestion des sites'], ['accounts','Comptes & permissions'], ['replies','Réponses'], ['letters','Dictionnaire A–Z'], ['new-year','Expérience Nouvel An'], ['security','Sécurité du compte'], ['media','Médiathèque']
+                  ]"
+                  :key="scope[0]"
+                >
+                  <input v-model="creatorDraft.adminScopes" type="checkbox" :value="scope[0]">
+                  <span><strong>{{ scope[1] }}</strong></span>
+                </label>
+              </fieldset>
               <label class="toggle-line"><span><strong>Créer de nouveaux sites</strong><small>Autoriser la création de sites indépendamment des droits par site.</small></span><input v-model="creatorDraft.canCreateSites" type="checkbox"></label>
               <fieldset class="permissions">
                 <legend>Accès par site</legend>

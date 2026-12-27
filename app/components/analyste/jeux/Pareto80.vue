@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
-import { analysteGameText } from '../../../utils/analyste/analyste-game-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
+import { analysteGameConsumerText } from '../../../utils/analyste/analyste-game-consumer-copy'
 import { findAnalysteGame, localizedAnalysteGameCopy } from '../../../data/analyste-jeux'
 
 import { computed, ref } from 'vue'
@@ -85,10 +85,7 @@ function next() {
 const resultText = computed(() => score.value + ' ' + a('manche(s) réussie(s) sur ') + ROUNDS + '. ' + a('Dans un Pareto, on classe puis on cumule : on s’arrête dès que le seuil est atteint.'))
 
 const _gameLocale = useGameLocale()
-const a = (text: string) => {
-  const localized = analysteGameText(_gameLocale(), text)
-  return localized === text ? localizeGameText(_gameLocale(), text) : localized
-}
+const a = (text: string) => analysteGameConsumerText(_gameLocale(), text)
 const localizedRules = computed(() => rules.map(rule => a(rule)))
 
 const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGame("pareto-80-20")!, _gameLocale()))

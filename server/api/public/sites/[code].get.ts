@@ -5,6 +5,7 @@ import { sanitizeHtml } from '#shared/rich-text'
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops, resolveGiftTravelStops } from '#shared/travel-experience'
+import { publicNewYear } from '../../../../shared/new-year'
 import { siteMedia, siteMusic, siteSections, siteVisits, sites } from '../../../database/schema'
 import { getDatabase } from '../../../utils/database'
 import { hasSiteAccess } from '../../../utils/site-access'
@@ -31,6 +32,7 @@ export default defineEventHandler(async (event) => {
       theme: sites.theme,
       typography: sites.typography,
       introAnimation: sites.introAnimation,
+      newYear: sites.newYear,
       passwordHash: sites.passwordHash,
       status: sites.status
     })
@@ -158,6 +160,7 @@ export default defineEventHandler(async (event) => {
       theme: site.theme,
       typography: site.typography,
       introAnimation: site.introAnimation,
+      newYear: publicNewYear(site.newYear, site.timezone),
       memories: souvenirs,
       sections: sections.map((section) => {
         const html = section.content.html

@@ -49,6 +49,8 @@ const latestPublishedSite = computed(() => publishedSites.value[0])
 const recentSites = computed(() => sites.value.slice(0, 4))
 const displayName = computed(() => session.user.value?.displayName || 'Administrateur')
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
+const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
+const hasAdminScope = (scope: string) => isSuperAdmin.value || adminScopes.value.includes(scope)
 const canCreateOwnSites = computed(() => isSuperAdmin.value || session.user.value?.canCreateSites !== false)
 const initials = computed(() => displayName.value.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join(''))
 const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, {
@@ -196,10 +198,12 @@ onMounted(() => {
       <p class="nav-caption">ESPACE DE TRAVAIL</p>
       <nav class="side-nav" aria-label="Navigation principale">
         <NuxtLink to="/admin" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
-        <NuxtLink to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
-        <NuxtLink to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
-        <NuxtLink to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
-        <NuxtLink v-if="session.user.value?.role === 'super_admin'" to="/admin/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Inviter un créateur</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('sites')" to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
+        <NuxtLink v-if="hasAdminScope('replies')" to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('letters')" to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('new-year')" to="/admin/new-year" class="nav-item"><UIcon name="i-lucide-sparkles" />Expérience nouvel an</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('security')" to="/admin/security" class="nav-item"><UIcon name="i-lucide-shield-check" />Sécurité du compte</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('accounts')" to="/admin/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Comptes & permissions</NuxtLink>
       </nav>
 
       <div class="sidebar-bottom">
@@ -245,7 +249,7 @@ onMounted(() => {
             <h1 class="serif">Bonjour, {{ displayName }} <span>✦</span></h1>
             <p class="welcome-subtitle">Retrouvez vos sites, leurs états et leurs visites réelles.</p>
           </div>
-          <NuxtLink v-if="canCreateOwnSites" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
+          <NuxtLink v-if="canCreateOwnSites && hasAdminScope('sites')" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
         </section>
 
         <section v-if="isSuperAdmin" class="creator-access-card surface" aria-labelledby="creator-access-title">
@@ -331,7 +335,6 @@ onMounted(() => {
                   <div class="row-actions">
                     <NuxtLink :to="`/admin/sites/${site.id}/edit`" class="row-menu" :aria-label="`Modifier le site de ${site.displayName}`" :title="`Modifier ${site.displayName}`"><UIcon name="i-lucide-pencil-line" /></NuxtLink>
                     <button type="button" class="row-menu" :disabled="duplicateSiteId === site.id" :aria-label="`Dupliquer le site de ${site.displayName}`" title="Dupliquer" @click="duplicateSite(site)"><UIcon :name="duplicateSiteId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-copy-plus'" :class="{ 'is-spinning': duplicateSiteId === site.id }" /></button>
-                    <NuxtLink v-if="site.status === 'published'" :to="`/v/${site.code}`" class="row-menu" :aria-label="`Ouvrir le site de ${site.displayName}`" :title="`Ouvrir le site de ${site.displayName}`"><UIcon name="i-lucide-external-link" /></NuxtLink>
                     <button v-if="site.status === 'draft' || site.status === 'suspended'" type="button" class="row-menu row-menu--primary" :disabled="siteActionId === site.id" :aria-label="site.status === 'draft' ? `Publier le site de ${site.displayName}` : `Réactiver le site de ${site.displayName}`" :title="site.status === 'draft' ? 'Publier' : 'Réactiver'" @click="performSiteAction(site, 'publish')"><UIcon :name="siteActionId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': siteActionId === site.id }" /></button>
                     <button v-if="site.status === 'published'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Suspendre le site de ${site.displayName}`" title="Suspendre" @click="performSiteAction(site, 'suspend')"><UIcon name="i-lucide-circle-pause" /></button>
                     <button v-if="site.status !== 'draft'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Renouveler le lien de ${site.displayName}`" title="Renouveler le lien" @click="performSiteAction(site, 'rotate-link')"><UIcon name="i-lucide-link-2-off" /></button>
@@ -348,14 +351,13 @@ onMounted(() => {
           <aside class="right-column">
             <article v-if="latestPublishedSite" class="preview-card surface">
               <header class="panel-heading panel-heading--compact"><div><h2>Dernier site publié</h2><p>Un aperçu réel de votre création.</p></div></header>
-              <NuxtLink :to="`/v/${latestPublishedSite.code}`" class="mini-preview" :aria-label="`Ouvrir le site de ${latestPublishedSite.displayName}`">
+              <div class="mini-preview" :aria-label="`Aperçu du site de ${latestPublishedSite.displayName}`">
                 <span class="mini-stars" aria-hidden="true">✦ ✧ · ✦</span>
                 <span class="mini-label">CRÉÉ POUR</span>
                 <strong class="serif">{{ latestPublishedSite.displayName }}</strong>
                 <span class="mini-seal"><UIcon name="i-lucide-arrow-up-right" /></span>
-              </NuxtLink>
+              </div>
               <div class="preview-meta"><span><i class="status-led" />Publiée</span><span>{{ formatDate(latestPublishedSite.updatedAt) }}</span></div>
-              <NuxtLink :to="`/v/${latestPublishedSite.code}`" class="quiet-button preview-link"><UIcon name="i-lucide-eye" />Ouvrir le site</NuxtLink>
             </article>
             <article v-else class="preview-card surface empty-preview">
               <header class="panel-heading panel-heading--compact"><div><h2>Aucun site publié</h2><p>Les aperçus apparaîtront après publication.</p></div></header>

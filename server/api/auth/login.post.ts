@@ -4,11 +4,13 @@ import { z } from 'zod'
 import { adminUsers } from '../../database/schema'
 import { getDatabase } from '../../utils/database'
 import { clearRateLimit, consumeRateLimit } from '../../utils/rate-limit'
+import { matchSecondFactor } from '../../utils/totp'
 import { verifyAdminPassword } from '../../utils/password.mjs'
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(320),
-  password: z.string().min(1).max(256)
+  password: z.string().min(1).max(256),
+  code: z.string().max(40).default('')
 })
 
 const MAX_ATTEMPTS = 8
@@ -44,27 +46,64 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Identifiants incorrects.' })
   }
 
-  await Promise.all([
-    clearRateLimit('auth:login:email', email),
-    clearRateLimit('auth:login:ip', requestIp)
-  ])
+  const authenticatedAdmin = await getDatabase().transaction(async (transaction) => {
+    const [current] = await transaction
+      .select()
+      .from(adminUsers)
+      .where(eq(adminUsers.id, admin.id))
+      .for('update')
+      .limit(1)
+    if (!current?.isActive || current.passwordHash !== admin.passwordHash) {
+      throw createError({ statusCode: 401, statusMessage: 'Identifiants incorrects.' })
+    }
+
+    if (current.totpSecret) {
+      const match = matchSecondFactor(current, input.data.code)
+      if (!match) {
+        throw createError({ statusCode: 401, statusMessage: 'Code à deux facteurs requis, incorrect ou déjà utilisé.' })
+      }
+      await transaction.update(adminUsers).set(
+        match.type === 'totp'
+          ? { totpStep: match.step }
+          : { totpRecovery: current.totpRecovery.filter(hash => hash !== match.hash) }
+      ).where(eq(adminUsers.id, current.id))
+    }
+
+    return current
+  })
+
   await setUserSession(event, {
     user: {
-      id: admin.id,
-      email: admin.email,
-      displayName: admin.displayName,
-      role: admin.role,
-      canCreateSites: admin.canCreateSites
+      id: authenticatedAdmin.id,
+      email: authenticatedAdmin.email,
+      displayName: authenticatedAdmin.displayName,
+      role: authenticatedAdmin.role,
+      canCreateSites: authenticatedAdmin.canCreateSites,
+      adminScopes: authenticatedAdmin.adminScopes
     }
   })
 
+  const cleanupResults = await Promise.allSettled([
+    clearRateLimit('auth:login:email', email),
+    clearRateLimit('auth:login:ip', requestIp)
+  ])
+  for (const result of cleanupResults) {
+    if (result.status === 'rejected') {
+      const code = result.reason && typeof result.reason === 'object' && 'code' in result.reason && typeof result.reason.code === 'string'
+        ? result.reason.code
+        : 'rate-limit-cleanup-error'
+      console.error(`Unable to clear a login rate limit after successful authentication (${code}).`)
+    }
+  }
+
   return {
     user: {
-      id: admin.id,
-      email: admin.email,
-      displayName: admin.displayName,
-      role: admin.role,
-      canCreateSites: admin.canCreateSites
+      id: authenticatedAdmin.id,
+      email: authenticatedAdmin.email,
+      displayName: authenticatedAdmin.displayName,
+      role: authenticatedAdmin.role,
+      canCreateSites: authenticatedAdmin.canCreateSites,
+      adminScopes: authenticatedAdmin.adminScopes
     }
   }
 })

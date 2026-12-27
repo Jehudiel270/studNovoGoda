@@ -39,3 +39,14 @@ test('stored creator permissions and legacy site-scoped invitations remain disti
   }).success, true)
   assert.equal(storedInvitationPermissionsSchema.safeParse({ canCreateSites: true, siteId: '4c4a8f4c-9bb4-4f58-b38d-8a77ba36e295' }).success, false)
 })
+
+test('admin invitations accept selectable scopes or every scope', () => {
+  const selected = { type: 'admin' as const, inviteeName: 'Jéhudiel', allScopes: false, adminScopes: ['overview', 'accounts'] as ('overview' | 'accounts')[] }
+  assert.equal(invitationRequestSchema.safeParse(selected).success, true)
+  assert.deepEqual(invitationPermissions({ ...selected, type: 'admin' }), { adminScopes: ['overview', 'accounts'] })
+
+  const all = { type: 'admin', inviteeName: 'Jéhudiel', allScopes: true, adminScopes: [] }
+  assert.equal(invitationRequestSchema.safeParse(all).success, true)
+  assert.equal(storedInvitationPermissionsSchema.safeParse({ adminScopes: ['overview', 'accounts'] }).success, true)
+  assert.equal(storedInvitationPermissionsSchema.safeParse({ adminScopes: [] }).success, false)
+})

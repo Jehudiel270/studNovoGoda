@@ -48,8 +48,10 @@ const CATEGORY_LABELS_BY_LOCALE: Record<GameLocale, Record<MiniGameCategory, str
 }
 
 export function miniGameCategoryLabel(category: MiniGameCategory, language: string | null | undefined): string {
-  const locale = (language?.trim().toLowerCase().split(/[-_]/)[0] ?? 'fr') as GameLocale
-  return (CATEGORY_LABELS_BY_LOCALE[locale] ?? CATEGORY_LABELS_BY_LOCALE.fr)[category]
+  const locale = normalizeMiniGameLocale(language)
+  const label = CATEGORY_LABELS_BY_LOCALE[locale][category]
+  if (!label) throw new Error(`Missing mini-game category copy for locale "${locale}" and category "${category}"`)
+  return label
 }
 
 export function localizedMiniGameCopy(game: MiniGame, language: string | null | undefined): { title: string; description: string; category: string; duration: string } {
@@ -60,9 +62,12 @@ export function localizedMiniGameCopy(game: MiniGame, language: string | null | 
     tr:'dk', ar:'دقيقة', hi:'मिनट', zh:'分钟', ja:'分', ko:'분', sw:'dak',
   }
   const duration = game.duration.replace(/min$/, minutes[locale])
+  if (!copy?.title || !copy.description) {
+    throw new Error(`Missing mini-game catalog copy for locale "${locale}" and game "${game.slug}"`)
+  }
   return {
-    title: copy?.title ?? MINI_GAME_COPY[locale]?.[game.slug]?.title ?? (locale === 'fr' ? game.title : MINI_GAME_COPY.en?.[game.slug]?.title) ?? game.title,
-    description: copy?.description ?? MINI_GAME_COPY[locale]?.[game.slug]?.description ?? (locale === 'fr' ? game.description : MINI_GAME_COPY.en?.[game.slug]?.description) ?? game.description,
+    title: copy.title,
+    description: copy.description,
     category: miniGameCategoryLabel(game.category, locale),
     duration,
   }

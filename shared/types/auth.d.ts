@@ -3,8 +3,9 @@ declare module '#auth-utils' {
     id: string
     email: string
     displayName: string
-    role: 'super_admin' | 'creator'
+    role: 'super_admin' | 'admin' | 'creator'
     canCreateSites?: boolean
+    adminScopes?: string[]
   }
 }
 

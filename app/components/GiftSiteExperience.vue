@@ -48,6 +48,7 @@ type GiftSite = {
   theme: string
   typography: string
   introAnimation: string
+  newYear?: Record<string, unknown>
   memories: PublicMemoryAsset[]
   sections: GiftSection[]
   music: { url: string, volume: number, startOnOpen: boolean } | null
@@ -94,6 +95,7 @@ const siteFetch = await useFetch<GiftSiteResponse>(siteEndpoint, {
 const response = computed(() => siteFetch.data.value)
 const site = computed(() => response.value?.site)
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
+const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.kind === 'image').map(asset => asset.url) ?? [])
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
 const illustrationCopy = computed(() => getPublicIllustrationCopy(siteLanguage.value))
 const illustrationOffset = ref(0)
@@ -528,6 +530,16 @@ async function sendReply() {
       @toggle-effects="effectsOn = !effectsOn"
     />
   </main>
+  <NewYearLayer
+    v-if="site.newYear?.enabled && (opened || currentSection?.kind !== 'home')"
+    :name="site.displayName"
+    :language="site.language"
+    :color="designSettings.primaryColor"
+    :code="site.code"
+    :settings="site.newYear"
+    :timezone="site.timezone"
+    :photos="newYearPhotos"
+  />
   </template>
 </template>
 

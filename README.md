@@ -20,6 +20,12 @@ La médiathèque téléverse les images, vidéos et pistes audio vers Cloudinary
 
 La page `/admin/invitations` permet au super-administrateur de nommer la personne invitée, suivre et modifier les invitations en attente, les révoquer, puis gérer les comptes créateurs : compte actif, création de sites et permissions par site. Le lien ne révèle jamais le hash du jeton; la page d’acceptation affiche le prénom et les droits associés. Ces informations sont ajoutées sans casser les invitations antérieures par la migration `0008_invitation_management.sql`.
 
+L’inscription créateur est indépendante de la visibilité des cadeaux : elle est fermée par défaut et seul le super-administrateur peut l’ouvrir. Quand elle est fermée, un visiteur voit la connexion et l’explication pour demander une invitation; une invitation reste utilisable. Les cadeaux publiés sont accessibles par leur lien, sauf s’ils sont protégés par mot de passe, et ne donnent aucun accès au studio.
+
+L’accueil `/` est maintenant une page publique réduite vers l’espace administratif privé. `/admin/invitations` présente des comptes, des invitations et des permissions inspirés de la console Carrelfolio : le super-administrateur peut inviter un administrateur avec des périmètres sélectionnés (`Vue d’ensemble`, `Sites`, `Comptes & permissions`, `Réponses`, `Lettres`, `Nouvel An`, `Sécurité`, `Médiathèque`) ou tous les périmètres sans créer un super-administrateur. Le bouton « Ouvrir le site » a été retiré du tableau de bord; les liens publics des cadeaux restent accessibles uniquement depuis leur propre interface.
+
+L’expérience du Nouvel An est facultative et désactivée par défaut pour préserver les sites existants. `/admin/new-year` permet de l’activer par site, d’en régler les animations et jeux et de modérer les messages du livre d’or avant publication. Le message secret n’est renvoyé par l’API publique qu’à partir du minuit configuré dans le fuseau du destinataire. Voir [docs/nouvel-an.md](./docs/nouvel-an.md).
+
 Sept paires typographiques sont embarquées localement; le catalogue réutilise notamment Cormorant Garamond présent dans la référence Plume d’Ombres. La référence ne contenait pas de fichiers de police source exportables.
 
 Le studio d’ouverture propose onze scènes cinématiques et des contrôles propres à chaque scène. La scène CRT reprend le panneau et le moteur Carrelfolio, avec aperçu rejouable, démarrage automatique sur l’accueil public selon la fréquence choisie, script anti-clignotement avant hydratation, synchronisation audio, durées, effets et palette configurables; son texte vide utilise le prénom du destinataire. L’accueil public est une couverture éditoriale responsive, accordée au thème et personnalisée pour le destinataire. Douze palettes et trois couleurs personnalisables complètent les 32 univers visuels. Les réglages sont validés côté serveur et appliqués au site public. Les catalogues Jeux et Algorithmes proposent recherche, catégories et aperçus interactifs.
@@ -45,7 +51,7 @@ Les services Cloudinary, SMTP, PostgreSQL et la création du premier administrat
 
 Les fichiers audio utilisent le type de ressource Cloudinary `video`; les souvenirs vidéo sont aussi stockés en ressource `video`, avec `media_kind = video` après application de la migration `0007_video_media.sql`. PostgreSQL conserve les identifiants Cloudinary, les URLs sécurisées, métadonnées et réglages de lecture. Les mots de passe destinataire sont hachés côté serveur. Les cookies d’accès sont HTTP-only et signés avec le secret applicatif.
 
-La limitation des tentatives de connexion, déverrouillage et réponse s’appuie sur une table PostgreSQL commune aux instances, à créer via `pnpm db:migrate`. Vérifiez aussi les secrets propres à l’environnement de déploiement; le `.env` local ne configure pas automatiquement la production.
+La double authentification TOTP est activable compte par compte sur `/admin/security`. Le secret TOTP est chiffré en base, les codes de secours sont hachés et à usage unique, et chaque code TOTP ne peut authentifier qu’une seule fois. Le chiffrement utilise `NUXT_SESSION_PASSWORD` en priorité ou `NUXT_APP_SECRET` en solution de repli; conserver la même valeur pour pouvoir déchiffrer les secrets existants. Les migrations SQL, dont les limitations de tentatives, l’expérience du Nouvel An et la 2FA, s’appliquent avec `pnpm db:migrate`. Vérifiez aussi les secrets propres à l’environnement de déploiement; le `.env` local ne configure pas automatiquement la production.
 
 ## Vérification
 
@@ -53,6 +59,8 @@ La limitation des tentatives de connexion, déverrouillage et réponse s’appui
 pnpm typecheck
 pnpm lint
 pnpm test:server
+pnpm test:security
+node --experimental-strip-types --test shared/new-year.test.ts
 pnpm test:algorithms
 pnpm build
 ```

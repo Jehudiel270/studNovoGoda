@@ -5,6 +5,7 @@
   "packageManager": "pnpm@11.15.0",
   "scripts": {
     "admin:create": "node scripts/admin-create.mjs",
+    "admin:reset-totp": "node scripts/totp-reset.mjs",
     "build": "nuxt build",
     "db:migrate": "node scripts/db-migrate.mjs",
     "dev": "nuxt dev",
@@ -14,6 +15,7 @@
     "postinstall": "nuxt prepare",
     "preview": "nuxt preview --dotenv .env",
     "test:algorithms": "node --experimental-strip-types --test app/utils/algorithms/algorithms.test.ts",
+    "test:security": "node --experimental-strip-types --test server/utils/totp.test.ts",
     "test:server": "node --experimental-strip-types --test server/utils/cloudinary.test.ts",
     "typecheck": "nuxt typecheck"
   },

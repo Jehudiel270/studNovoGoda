@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
-import { analysteGameText } from '../../../utils/analyste/analyste-game-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
+import { analysteGameConsumerText } from '../../../utils/analyste/analyste-game-consumer-copy'
 import { findAnalysteGame, localizedAnalysteGameCopy } from '../../../data/analyste-jeux'
 
 import { computed, ref } from 'vue'
@@ -18,7 +18,7 @@ const rules = [
   'Un KPI (indicateur clé de performance) est un chiffre choisi pour suivre un objectif précis.',
   'Chaque situation pose une question à un analyste. Choisis l’indicateur qui y répond VRAIMENT.',
   'Méfie-toi des « métriques de vanité » : des chiffres flatteurs (visites, « j’aime ») qui ne disent pas si l’entreprise va mieux.',
-  COUNT + ' situations. Il faut ' + WIN + ' bonnes réponses.',
+  '{0} situations, il faut {1} bonnes réponses pour gagner.'
 ]
 
 const phase = ref<GamePhase>('intro')
@@ -61,11 +61,8 @@ function next() {
 const resultText = computed(() => score.value + ' ' + a('bonne(s) réponse(s) sur ') + COUNT + '.')
 
 const _gameLocale = useGameLocale()
-const a = (text: string) => {
-  const localized = analysteGameText(_gameLocale(), text)
-  return localized === text ? localizeGameText(_gameLocale(), text) : localized
-}
-const localizedRules = computed(() => rules.map(rule => a(rule)))
+const a = (text: string) => analysteGameConsumerText(_gameLocale(), text)
+const localizedRules = computed(() => rules.map((rule) => a(rule).replace('{0}', String(COUNT)).replace('{1}', String(WIN))))
 
 const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGame("bon-indicateur")!, _gameLocale()))
 </script>

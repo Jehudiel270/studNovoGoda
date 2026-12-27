@@ -19,3 +19,8 @@ test('empty and unknown creator access changes are rejected', () => {
   assert.equal(creatorAccessUpdateSchema.safeParse({}).success, false)
   assert.equal(creatorAccessUpdateSchema.safeParse({ role: 'super_admin' }).success, false)
 })
+
+test('administrator scope updates accept known scopes and reject unknown scopes', () => {
+  assert.equal(creatorAccessUpdateSchema.safeParse({ adminScopes: ['overview', 'accounts'] }).success, true)
+  assert.equal(creatorAccessUpdateSchema.safeParse({ adminScopes: ['super-admin'] }).success, false)
+})

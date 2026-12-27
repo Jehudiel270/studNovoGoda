@@ -1,8 +1,17 @@
 import { z } from 'zod'
+import { adminScopesSchema } from './admin-scopes.ts'
 
 export const inviteeNameSchema = z.string().trim().min(1).max(120)
 
 export const invitationRequestSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('admin'),
+    inviteeName: inviteeNameSchema,
+    adminScopes: adminScopesSchema,
+    allScopes: z.boolean().optional()
+  }).refine(value => value.allScopes || value.adminScopes.length > 0, {
+    message: 'Accordez au moins un périmètre à ce compte administrateur.'
+  }),
   z.object({
     type: z.literal('creator'),
     inviteeName: inviteeNameSchema,
@@ -23,6 +32,9 @@ export const invitationRequestSchema = z.discriminatedUnion('type', [
 export type InvitationRequest = z.infer<typeof invitationRequestSchema>
 
 export function invitationPermissions(input: InvitationRequest) {
+  if (input.type === 'admin') {
+    return { adminScopes: input.allScopes ? ['overview', 'sites', 'accounts', 'replies', 'letters', 'new-year', 'security', 'media'] : input.adminScopes }
+  }
   return input.type === 'creator'
     ? { canCreateSites: true }
     : {
@@ -35,11 +47,19 @@ export function invitationPermissions(input: InvitationRequest) {
 
 export const storedInvitationPermissionsSchema = z.object({
   siteId: z.string().uuid().optional(),
+  adminScopes: z.array(z.string()).optional(),
   canCreateSites: z.boolean().default(false),
   canEdit: z.boolean().default(false),
   canPublish: z.boolean().default(false),
   canManageMedia: z.boolean().default(false)
 }).superRefine((value, context) => {
+  if (value.adminScopes !== undefined) {
+    const parsed = adminScopesSchema.safeParse(value.adminScopes)
+    if (!parsed.success || parsed.data.length === 0) {
+      context.addIssue({ code: 'custom', message: 'Une invitation administrateur doit contenir au moins un périmètre.' })
+    }
+    return
+  }
   const hasSitePermission = value.canEdit || value.canPublish || value.canManageMedia
   if (value.canCreateSites && (value.siteId || hasSitePermission)) {
     context.addIssue({ code: 'custom', message: 'Une invitation créateur ne peut pas contenir de permissions de collaboration.' })

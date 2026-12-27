@@ -4,11 +4,12 @@ import { adminUsers, invitations } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
 import { storedInvitationPermissionsSchema } from '../../../shared/invitation-permissions'
+import { normalizeAdminScopes } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin') {
-    throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut consulter les invitations.' })
+  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
+    throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas consulter les comptes et permissions.' })
   }
 
   const rows = await getDatabase()

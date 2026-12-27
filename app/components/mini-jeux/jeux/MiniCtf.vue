@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
+import { formatGameCopy, threeGameCopy } from '../../../utils/games/three-game-copy'
 import { findMiniGame, localizedMiniGameCopy } from '../../../data/mini-jeux'
 
 import { computed, ref } from 'vue'
@@ -11,17 +12,10 @@ import { formatTime } from '../../../utils/games/format'
 import { useStopwatch } from '../../../utils/games/useStopwatch'
 
 type Tab = 'base64' | 'caesar' | 'binary'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'base64', label: 'Base64' },
-  { key: 'caesar', label: 'César' },
-  { key: 'binary', label: 'Binaire' },
-]
-
-const rules = [
-  'Un CTF (« Capture The Flag ») est un jeu de piratage éthique : on cherche des drapeaux cachés, au format FLAG{…}.',
-  '5 défis très accessibles. Les 4 premiers cachent un drapeau, le dernier te demande de les assembler.',
-  'Une boîte à outils (Base64, César, binaire) t’aide à décoder. Tape le drapeau trouvé et valide.',
-  'Les indices sont gratuits, mais comptés. Tout se passe dans ton navigateur : rien n’est piraté, tout est inventé pour jouer.',
+const TABS: { key: Tab; copyKey: 'tabBase64' | 'tabCaesar' | 'tabBinary' }[] = [
+  { key: 'base64', copyKey: 'tabBase64' },
+  { key: 'caesar', copyKey: 'tabCaesar' },
+  { key: 'binary', copyKey: 'tabBinary' },
 ]
 
 const phase = ref<GamePhase>('intro')
@@ -40,18 +34,22 @@ const finalMs = ref(0)
 const { elapsed, start: startClock, stop: stopClock } = useStopwatch()
 
 const challenge = computed(() => CHALLENGES[index.value]!)
+const gameCopy = computed(() => threeGameCopy(_gameLocale()).ctf)
+const challengeCopy = computed(() => gameCopy.value.challenges[index.value]!)
+const sourceHeading = computed(() => gameCopy.value.ui.sourceHeading)
+const sourceNothing = computed(() => gameCopy.value.ui.sourceNothing)
 const output = computed(() => {
   const text = toolInput.value
   if (text.trim() === '') return ''
-  if (tab.value === 'base64') return fromBase64(text) ?? '⚠ Ce n’est pas du base64 valide.'
-  if (tab.value === 'binary') return binaryToText(text) ?? '⚠ Ce n’est pas du binaire valide (groupes de 8 chiffres 0 ou 1).'
+  if (tab.value === 'base64') return fromBase64(text) ?? gameCopy.value.ui.invalidBase64
+  if (tab.value === 'binary') return binaryToText(text) ?? gameCopy.value.ui.invalidBinary
   return caesar(text, shift.value)
 })
 const foundFlags = computed(() => CHALLENGES.slice(0, 4).filter((_, i) => solved.value[i]).map((c) => c.flag))
 const stats = computed(() => [
-  { label: 'Défi', value: Math.min(index.value + 1, CHALLENGES.length) + '/' + CHALLENGES.length },
-  { label: 'Indices', value: hintsUsed.value },
-  { label: 'Temps', value: formatTime(elapsed.value) },
+  { label: gameCopy.value.ui.statChallenge, value: Math.min(index.value + 1, CHALLENGES.length) + '/' + CHALLENGES.length },
+  { label: gameCopy.value.ui.statHints, value: hintsUsed.value },
+  { label: gameCopy.value.ui.statTime, value: formatTime(elapsed.value) },
 ])
 
 function resetChallengeState() {
@@ -76,7 +74,7 @@ function start() {
 function validate() {
   if (phase.value !== 'playing') return
   if (!checkFlag(challenge.value, answer.value)) {
-    message.value = 'Ce n’est pas le bon drapeau. Vérifie les accolades et les lettres, ou demande un indice.'
+    message.value = gameCopy.value.ui.wrongFlag
     return
   }
   solved.value = solved.value.map((v, i) => v || i === index.value)
@@ -87,7 +85,7 @@ function validate() {
     phase.value = 'won'
     return
   }
-  message.value = '✔ Drapeau validé !'
+  message.value = gameCopy.value.ui.flagValidated
   index.value++
   const keep = message.value
   resetChallengeState()
@@ -99,12 +97,23 @@ function showHint() {
   hintShown.value = true
 }
 
-const resultText = computed(() => 'Les 5 défis résolus en ' + formatTime(finalMs.value) + ' avec ' + hintsUsed.value + ' indice(s). Tu viens de faire du vrai CTF !')
+const resultText = computed(() => formatGameCopy(gameCopy.value.ui.resultText, {
+  time: formatTime(finalMs.value),
+  hints: hintsUsed.value,
+}))
 
 const _gameLocale = useGameLocale()
-const localizedRules = computed(() => rules.map(rule => localizeGameText(_gameLocale(), rule)))
+const localizedRules = computed(() => gameCopy.value.rules)
+const localizedTabs = computed(() => TABS.map(t => ({ key: t.key, label: gameCopy.value.ui[t.copyKey] })))
 
 const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("mini-ctf")!, _gameLocale()))
+const localizedChallengeHeading = computed(() => formatGameCopy(gameCopy.value.ui.challengeHeading, {
+  id: challenge.value.id,
+  title: challengeCopy.value.title,
+}))
+const localizedSourceMaterial = computed(() => challenge.value.material
+  .replace('Bienvenue sur la page de la fête', gameCopy.value.ui.sourceHeading)
+  .replace('Rien à voir ici…', gameCopy.value.ui.sourceNothing))
 </script>
 
 <template>
@@ -114,7 +123,7 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("mini-ctf
     :phase="phase"
     :stats="stats"
     :best="best !== null ? formatTime(best) : null"
-    result-title="Tous les drapeaux capturés !"
+    :result-title="gameCopy.ui.resultTitle"
     :result-text="resultText"
     :intro-text="miniGameCopy.description"
     @start="start"
@@ -133,29 +142,29 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("mini-ctf
         </li>
       </ol>
 
-      <h3 class="text-lg font-bold text-white">Défi {{ challenge.id }} · {{ challenge.title }}</h3>
-      <p class="mb-3 text-sm text-violet-200">{{ challenge.story }}</p>
+      <h3 class="text-lg font-bold text-white">{{ localizedChallengeHeading }}</h3>
+      <p class="mb-3 text-sm text-violet-200">{{ challengeCopy.story }}</p>
 
       <div v-if="challenge.tool === 'source'" class="mb-3 rounded-xl border border-violet-300/20 bg-slate-950 p-3">
-        <p v-if="!showSource" class="text-sm text-violet-100"><strong class="text-white">Bienvenue sur la page de la fête</strong><br />Rien à voir ici…</p>
-        <pre v-else class="overflow-x-auto font-mono text-xs text-emerald-200">{{ challenge.material }}</pre>
-        <GameButton class="mt-3" variant="ghost" small @click="showSource = !showSource">{{ showSource ? 'Revenir à la page' : '🔍 Voir le code source' }}</GameButton>
+        <p v-if="!showSource" class="text-sm text-violet-100"><strong class="text-white">{{ sourceHeading }}</strong><br>{{ sourceNothing }}</p>
+        <pre v-else class="overflow-x-auto font-mono text-xs text-emerald-200">{{ localizedSourceMaterial }}</pre>
+        <GameButton class="mt-3" variant="ghost" small @click="showSource = !showSource">{{ showSource ? gameCopy.ui.returnPage : gameCopy.ui.viewSource }}</GameButton>
       </div>
       <div v-else-if="challenge.tool !== 'none'" class="mb-3 rounded-xl border border-violet-300/20 bg-slate-950 p-3">
-        <p class="mb-1 text-xs uppercase tracking-wide text-violet-400">Message intercepté</p>
+        <p class="mb-1 text-xs uppercase tracking-wide text-violet-400">{{ gameCopy.ui.incomingMessage }}</p>
         <p class="break-all font-mono text-sm text-emerald-200">{{ challenge.material }}</p>
-        <GameButton class="mt-2" variant="ghost" small @click="toolInput = challenge.material">📋 Copier dans la boîte à outils</GameButton>
+        <GameButton class="mt-2" variant="ghost" small @click="toolInput = challenge.material">{{ gameCopy.ui.copyToToolbox }}</GameButton>
       </div>
       <div v-else class="mb-3 rounded-xl border border-violet-300/20 bg-slate-950 p-3 text-sm text-violet-100">
-        <p class="mb-1 text-xs uppercase tracking-wide text-violet-400">Drapeaux déjà capturés</p>
+        <p class="mb-1 text-xs uppercase tracking-wide text-violet-400">{{ gameCopy.ui.capturedFlags }}</p>
         <ul class="font-mono text-emerald-200"><li v-for="f in foundFlags" :key="f">{{ f }}</li></ul>
         <p class="mt-2 text-violet-200">{{ challenge.material }}</p>
       </div>
 
       <div v-if="challenge.tool !== 'none'" class="mb-3 rounded-xl border border-violet-300/20 bg-violet-950/60 p-3">
-        <div class="mb-2 flex gap-2" role="tablist" aria-label="Boîte à outils">
+        <div class="mb-2 flex gap-2" role="tablist" :aria-label="gameCopy.ui.toolboxAria">
           <button
-            v-for="t in TABS"
+            v-for="t in localizedTabs"
             :key="t.key"
             type="button"
             role="tab"
@@ -167,18 +176,31 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("mini-ctf
             {{ t.label }}
           </button>
         </div>
-        <label class="sr-only" for="ctf-outil">Texte à décoder</label>
-        <textarea id="ctf-outil" v-model="toolInput" rows="2" class="w-full rounded-lg border border-violet-300/30 bg-slate-950 p-2 font-mono text-xs text-white focus:border-pink-300 focus:outline-none" placeholder="Colle ici le texte à décoder" />
+        <label class="sr-only" for="ctf-outil">{{ gameCopy.ui.decodeLabel }}</label>
+        <textarea
+          id="ctf-outil"
+          v-model="toolInput"
+          rows="2"
+          class="w-full rounded-lg border border-violet-300/30 bg-slate-950 p-2 font-mono text-xs text-white focus:border-pink-300 focus:outline-none"
+          :placeholder="gameCopy.ui.decodePlaceholder"
+        ></textarea>
         <div v-if="tab === 'caesar'" class="my-2 flex items-center gap-3 text-sm text-violet-100">
-          <label for="ctf-shift">Décalage : {{ shift > 0 ? '+' : '' }}{{ shift }}</label>
-          <input id="ctf-shift" v-model.number="shift" type="range" min="-25" max="25" class="h-8 flex-1 accent-pink-400" />
+          <label for="ctf-shift">{{ formatGameCopy(gameCopy.ui.shiftLabel, { shift: (shift > 0 ? '+' : '') + shift }) }}</label>
+          <input
+            id="ctf-shift"
+            v-model.number="shift"
+            type="range"
+            min="-25"
+            max="25"
+            class="h-8 flex-1 accent-pink-400"
+          >
         </div>
-        <p class="mt-2 text-xs uppercase tracking-wide text-violet-400">Résultat</p>
+        <p class="mt-2 text-xs uppercase tracking-wide text-violet-400">{{ gameCopy.ui.result }}</p>
         <p class="min-h-6 break-all font-mono text-sm text-amber-200" aria-live="polite">{{ output }}</p>
       </div>
 
       <div class="flex gap-2">
-        <label class="sr-only" for="ctf-reponse">Ton drapeau</label>
+        <label class="sr-only" for="ctf-reponse">{{ gameCopy.ui.answerLabel }}</label>
         <input
           id="ctf-reponse"
           v-model="answer"
@@ -187,15 +209,15 @@ const miniGameCopy = computed(() => localizedMiniGameCopy(findMiniGame("mini-ctf
           autocapitalize="off"
           spellcheck="false"
           class="min-h-11 w-full rounded-xl border border-violet-300/30 bg-violet-950 px-3 font-mono text-white placeholder-violet-400 focus:border-pink-300 focus:outline-none"
-          placeholder="FLAG{…}"
+          :placeholder="gameCopy.ui.flagPlaceholder"
           @keydown.enter.prevent="validate"
-        />
-        <GameButton @click="validate">Valider</GameButton>
+        >
+        <GameButton @click="validate">{{ gameCopy.ui.validate }}</GameButton>
       </div>
       <p v-if="message" class="mt-2 text-sm" :class="message.startsWith('✔') ? 'text-emerald-300' : 'text-amber-200'" role="status">{{ message }}</p>
       <div class="mt-3">
-        <GameButton variant="ghost" small @click="showHint">💡 Indice</GameButton>
-        <p v-if="hintShown" class="mt-2 rounded-xl bg-violet-900/60 p-3 text-sm text-violet-100">{{ challenge.hint }}</p>
+        <GameButton variant="ghost" small @click="showHint">💡 {{ gameCopy.ui.hint }}</GameButton>
+        <p v-if="hintShown" class="mt-2 rounded-xl bg-violet-900/60 p-3 text-sm text-violet-100">{{ challengeCopy.hint }}</p>
       </div>
     </div>
   </GameShell>

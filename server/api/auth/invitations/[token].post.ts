@@ -6,6 +6,7 @@ import { adminUsers, invitations, siteCreatorAccess, sites } from '../../../data
 import { getDatabase } from '../../../utils/database'
 import { hashAdminPassword } from '../../../utils/password.mjs'
 import { storedInvitationPermissionsSchema } from '../../../../shared/invitation-permissions'
+import { normalizeAdminScopes } from '../../../../shared/admin-scopes'
 
 const registrationSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
@@ -64,7 +65,8 @@ export default defineEventHandler(async (event) => {
           displayName: input.data.displayName,
           passwordHash,
           canCreateSites: permissions.data.canCreateSites,
-          role: 'creator'
+          adminScopes: normalizeAdminScopes(permissions.data.adminScopes),
+          role: permissions.data.adminScopes !== undefined ? 'admin' : 'creator'
         })
         .returning({ id: adminUsers.id })
       if (!created) throw createError({ statusCode: 500, statusMessage: 'Le compte créateur n’a pas pu être créé.' })

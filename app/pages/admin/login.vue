@@ -3,9 +3,12 @@ definePageMeta({ middleware: 'admin-auth' })
 
 const email = ref('')
 const password = ref('')
+const code = ref('')
 const pending = ref(false)
 const errorMessage = ref('')
 const registrationOpen = ref(false)
+const registrationStatusLoaded = ref(false)
+const registrationStatusError = ref('')
 const route = useRoute()
 const { fetch: refreshSession } = useUserSession()
 const accountCreated = computed(() => route.query.created === '1')
@@ -19,8 +22,10 @@ onMounted(async () => {
   try {
     const status = await $fetch<{ open: boolean }>('/api/auth/registration-status')
     registrationOpen.value = status.open
+    registrationStatusLoaded.value = true
   } catch (error) {
     console.error('Impossible de vérifier si les inscriptions au studio sont ouvertes.', error)
+    registrationStatusError.value = 'L’état des inscriptions n’a pas pu être vérifié. Réessayez plus tard.'
   }
 })
 
@@ -32,9 +37,10 @@ async function signIn() {
   try {
     await $fetch('/api/auth/login', {
       method: 'POST',
-      body: { email: email.value, password: password.value }
+      body: { email: email.value, password: password.value, code: code.value }
     })
     password.value = ''
+    code.value = ''
     await refreshSession()
     await navigateTo('/admin')
   } catch (error) {
@@ -42,11 +48,17 @@ async function signIn() {
       ? error as { status?: number, statusCode?: number }
       : {}
     const statusCode = response.statusCode ?? response.status
+    const details = error && typeof error === 'object'
+      ? error as { data?: { statusMessage?: unknown }, statusMessage?: unknown }
+      : {}
+    const serverMessage = details.data?.statusMessage ?? details.statusMessage
     errorMessage.value = statusCode === 429
       ? 'Trop de tentatives de connexion. Attendez quelques minutes avant de réessayer.'
-      : statusCode === 401
-        ? 'Adresse e-mail ou mot de passe incorrect.'
-        : 'Le service de connexion est momentanément indisponible. Réessayez dans un instant.'
+      : statusCode === 401 && typeof serverMessage === 'string'
+        ? serverMessage
+        : statusCode === 401
+          ? 'Adresse e-mail, mot de passe ou code incorrect.'
+          : 'Le service de connexion est momentanément indisponible. Réessayez dans un instant.'
   } finally {
     pending.value = false
   }
@@ -77,13 +89,18 @@ async function signIn() {
           Mot de passe
           <input v-model="password" class="field-control" type="password" autocomplete="current-password" required maxlength="256">
         </label>
+        <label class="field-label">
+          Code d’authentification ou code de secours <span>(requis si activée)</span>
+          <input v-model="code" class="field-control" type="text" autocomplete="one-time-code" maxlength="40">
+        </label>
         <p v-if="errorMessage" class="login-error" role="alert">{{ errorMessage }}</p>
         <button class="primary-button login-submit" type="submit" :disabled="pending || !email || !password">
           <UIcon :name="pending ? 'i-lucide-loader-circle' : 'i-lucide-lock-keyhole'" :class="{ 'is-spinning': pending }" />
           {{ pending ? 'Connexion…' : 'Se connecter' }}
         </button>
       </form>
-      <NuxtLink v-if="registrationOpen" to="/admin/register" class="register-link"><UIcon name="i-lucide-user-round-plus" />Créer mon compte créateur</NuxtLink>
+      <p v-if="registrationStatusError" class="login-note" role="status">{{ registrationStatusError }}</p>
+      <p v-else-if="registrationStatusLoaded" class="login-note">Les inscriptions publiques sont fermées. Demandez au super-administrateur un accès nominatif ou un lien d’invitation. Les cadeaux publiés restent accessibles séparément.</p>
       <p class="login-note"><UIcon name="i-lucide-shield-check" />Connexion sécurisée à votre espace privé.</p>
     </section>
   </main>

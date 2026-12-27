@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { localizeGameText, useGameLocale } from '../../../utils/games/localized-copy'
-import { analysteGameText } from '../../../utils/analyste/analyste-game-copy'
+import { useGameLocale } from '../../../utils/games/localized-copy'
+import { analysteGameConsumerText } from '../../../utils/analyste/analyste-game-consumer-copy'
 import { findAnalysteGame, localizedAnalysteGameCopy } from '../../../data/analyste-jeux'
 
 import { computed, ref } from 'vue'
@@ -17,7 +17,7 @@ const rules = [
   'La méthode des « 5 pourquoi » consiste à demander « pourquoi ? » plusieurs fois de suite pour passer d’un symptôme à une cause racine, sur laquelle on peut agir.',
   'Pour chaque problème, choisis à chaque niveau l’explication qui remonte le mieux la chaîne.',
   'Méfie-toi des fausses pistes : accuser une personne, ou citer un fait qui ne permet aucune action.',
-  '3 problèmes, 4 niveaux chacun : il faut ' + WIN + ' bonnes réponses sur 12.',
+  '3 problèmes, 4 niveaux chacun : il faut {0} bonnes réponses sur 12.'
 ]
 
 const phase = ref<GamePhase>('intro')
@@ -83,11 +83,8 @@ function next() {
 const resultText = computed(() => score.value + ' ' + a('bonne(s) réponse(s) sur 12.') )
 
 const _gameLocale = useGameLocale()
-const a = (text: string) => {
-  const localized = analysteGameText(_gameLocale(), text)
-  return localized === text ? localizeGameText(_gameLocale(), text) : localized
-}
-const localizedRules = computed(() => rules.map(rule => a(rule)))
+const a = (text: string) => analysteGameConsumerText(_gameLocale(), text)
+const localizedRules = computed(() => rules.map((rule) => a(rule).replace('{0}', String(WIN))))
 
 const analysteGameCopy = computed(() => localizedAnalysteGameCopy(findAnalysteGame("cinq-pourquoi")!, _gameLocale()))
 </script>

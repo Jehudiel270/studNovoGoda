@@ -5,10 +5,11 @@ import { adminUsers, siteCreatorAccess, sites } from '../../../database/schema'
 import { requireAdmin } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 import { creatorAccessUpdateSchema } from '../../../../shared/creator-access'
+import { normalizeAdminScopes } from '../../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin') {
+  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
     throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut modifier les accès créateurs.' })
   }
 
@@ -28,12 +29,13 @@ export default defineEventHandler(async (event) => {
       .where(eq(adminUsers.id, id.data))
       .limit(1)
     if (!creator) throw createError({ statusCode: 404, statusMessage: 'Ce compte créateur n’existe pas.' })
-    if (creator.role !== 'creator') {
+    if (creator.role === 'super_admin') {
       throw createError({ statusCode: 403, statusMessage: 'Le compte super-administrateur ne peut pas être modifié ici.' })
     }
 
-    const userChanges: { canCreateSites?: boolean, isActive?: boolean, updatedAt: Date } = { updatedAt: new Date() }
+    const userChanges: { canCreateSites?: boolean, adminScopes?: string[], isActive?: boolean, updatedAt: Date } = { updatedAt: new Date() }
     if (input.data.canCreateSites !== undefined) userChanges.canCreateSites = input.data.canCreateSites
+    if (input.data.adminScopes !== undefined) userChanges.adminScopes = normalizeAdminScopes(input.data.adminScopes)
     if (input.data.isActive !== undefined) userChanges.isActive = input.data.isActive
     await transaction.update(adminUsers).set(userChanges).where(eq(adminUsers.id, creator.id))
 

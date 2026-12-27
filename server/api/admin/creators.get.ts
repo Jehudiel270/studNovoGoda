@@ -3,11 +3,12 @@ import { createError, defineEventHandler } from 'h3'
 import { adminUsers, siteCreatorAccess, sites } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
+import { normalizeAdminScopes } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin') {
-    throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut gérer les comptes créateurs.' })
+  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
+    throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas gérer les comptes et permissions.' })
   }
 
   const db = getDatabase()
@@ -17,11 +18,13 @@ export default defineEventHandler(async (event) => {
       displayName: adminUsers.displayName,
       email: adminUsers.email,
       canCreateSites: adminUsers.canCreateSites,
+      role: adminUsers.role,
+      adminScopes: adminUsers.adminScopes,
       isActive: adminUsers.isActive,
       createdAt: adminUsers.createdAt
     })
     .from(adminUsers)
-    .where(eq(adminUsers.role, 'creator'))
+    .where(inArray(adminUsers.role, ['creator', 'admin']))
     .orderBy(desc(adminUsers.createdAt))
 
   if (!creators.length) return []
