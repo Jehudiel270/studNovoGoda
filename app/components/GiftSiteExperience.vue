@@ -5,7 +5,7 @@ import { normalizeGiftGameSettings } from '#shared/game-experience'
 import { normalizeGalleryLayout, type PublicGiftGalleryItem } from '#shared/gallery-experience'
 import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, isIntroAnimation } from '#shared/intro-animation'
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
-import { sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
+import { buildCinematicBootScript, sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { giftPublicCopy, giftRecipientGreeting } from '#shared/gift-public-copy'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
@@ -62,7 +62,6 @@ const sitePassword = ref('')
 const unlockError = ref('')
 const unlocking = ref(false)
 const openedSites = useState<Record<string, boolean>>('gift-site-opened-sites', () => ({}))
-const mountedCinematicIntros = useState<Record<string, boolean>>('gift-site-mounted-cinematic-intros', () => ({}))
 const opened = computed({
   get: () => openedSites.value[code.value] ?? false,
   set: (value: boolean) => {
@@ -126,13 +125,6 @@ const publicCinematicIntroSettings = computed(() => sanitizeCinematicIntroSettin
   ...cinematicIntro.value,
   text: cinematicIntro.value.text || site.value?.displayName || 'Un mot pour toi'
 }))
-useHead(() => ({
-  htmlAttrs: {
-    lang: siteLanguage.value,
-    dir: siteLanguage.value.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr',
-    style: `--scrollbar-accent:${designSettings.value.primaryColor};--scrollbar-track:${designSettings.value.backgroundColor}`
-  }
-}))
 const siteTypography = computed<TypographyPreset>(() => {
   const value = site.value?.typography
   return typeof value === 'string' && isTypographyPreset(value) ? value : DEFAULT_TYPOGRAPHY
@@ -142,6 +134,21 @@ const introAnimation = computed(() => {
   if (value && isIntroAnimation(value)) return value
   return DEFAULT_INTRO_ANIMATION
 })
+const cinematicBootScript = computed(() => site.value
+  && currentSection.value?.kind === 'home'
+  && introAnimation.value === 'crt-reveal'
+  ? buildCinematicBootScript(cinematicIntro.value, code.value)
+  : undefined)
+useHead(() => ({
+  htmlAttrs: {
+    lang: siteLanguage.value,
+    dir: siteLanguage.value.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr',
+    style: `--scrollbar-accent:${designSettings.value.primaryColor};--scrollbar-track:${designSettings.value.backgroundColor}`
+  },
+  script: cinematicBootScript.value
+    ? [{ key: `gift-cinematic-intro-${code.value}`, innerHTML: cinematicBootScript.value, tagPosition: 'head' }]
+    : []
+}))
 const introSceneSettings = computed(() => designSettings.value.sceneSettings[introAnimation.value] ?? {})
 const gameSettings = computed(() => normalizeGiftGameSettings(currentSection.value?.content.gameSettings))
 const letterMeanings = computed(() => resolveGiftLetterMeanings(
@@ -277,13 +284,7 @@ async function openIntroduction() {
   if (opened.value) return
   opened.value = true
   if (site.value?.music?.startOnOpen && musicElement.value?.paused) void toggleMusic()
-  if (introAnimation.value === 'crt-reveal') {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (effectsOn.value || (reducedMotion && cinematicIntro.value.reducedMotion === 'minimal')) {
-      mountedCinematicIntros.value = { ...mountedCinematicIntros.value, [code.value]: true }
-    }
-    return
-  }
+  if (introAnimation.value === 'crt-reveal') return
   if (!effectsOn.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   introAnimationActive.value = true
   introAnimationTimer = setTimeout(stopIntroAnimation, designSettings.value.duration)
@@ -383,11 +384,11 @@ async function sendReply() {
     </div>
   <main v-else class="gift-page" :class="[`gift-page--${site.theme}`, { 'gift-page--quiet': !effectsOn, 'gift-page--no-decor': !designSettings.decorations }]" :style="siteStyles">
     <FloatingIcons :enabled="designSettings.decorations && effectsOn" :intensity="designSettings.intensity" :color="designSettings.primaryColor" />
-    <CinematicIntro v-if="mountedCinematicIntros[code]" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
+    <CinematicIntro v-if="currentSection?.kind === 'home' && introAnimation === 'crt-reveal'" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
     <audio v-if="site.music" ref="musicElement" class="gift-audio" :src="site.music.url" preload="none" loop />
     <header class="gift-header">
-      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span>✦</span> STUDIO DE VŒUX</NuxtLink>
-      <span class="gift-edition">UNE ATTENTION, RIEN QUE POUR TOI</span>
+      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDIO DE VŒUX</span></NuxtLink>
+      <span class="gift-edition"><span aria-hidden="true" />{{ publicCopy.personalSite }} · {{ site.displayName }}</span>
     </header>
 
     <section v-if="currentSection?.kind === 'home'" class="gift-home" :class="introAnimationActive ? `gift-home--${introAnimation}` : ''">
@@ -403,18 +404,25 @@ async function sendReply() {
       </div>
       <template v-if="!opened">
         <div class="gift-intro-copy">
-          <p class="eyebrow">{{ publicCopy.personalSite }} · {{ site.displayName.toLocaleUpperCase(site.language) }}</p>
+          <p class="gift-intro-kicker"><span aria-hidden="true">01</span>{{ publicCopy.personalSite }}</p>
           <h1 class="serif">{{ publicCopy.introTitle }}</h1>
           <p>{{ publicCopy.introText }}</p>
+          <p class="gift-intro-recipient">{{ publicCopy.footer }} <strong>{{ site.displayName }}</strong></p>
           <button class="primary-button" type="button" @click="openIntroduction"><UIcon name="i-lucide-sparkles" />{{ publicCopy.discover }}<UIcon name="i-lucide-arrow-right" /></button>
         </div>
         <figure class="gift-seal" :class="{ 'gift-seal--galaxy': site.theme === 'galaxy' }" :aria-label="illustrationCopy.title">
-          <img :key="selectedIllustration.id" class="gift-seal-art" :src="`/illustrations/2d/${selectedIllustration.id}.png`" alt="" width="64" height="64" fetchpriority="high">
-          <span>✦</span><strong class="serif">{{ site.displayName.slice(0, 1).toUpperCase() }}</strong><small>POUR TOI</small>
-          <figcaption class="gift-seal-controls">
-            <button type="button" :aria-label="illustrationCopy.previous" @click="changeIllustration(-1)"><UIcon name="i-lucide-chevron-left" /></button>
-            <span aria-live="polite" aria-atomic="true">{{ selectedIllustrationIndex + 1 }} / {{ PUBLIC_ILLUSTRATIONS.length }}</span>
-            <button type="button" :aria-label="illustrationCopy.next" @click="changeIllustration(1)"><UIcon name="i-lucide-chevron-right" /></button>
+          <div class="gift-seal__art">
+            <span class="gift-seal__spark gift-seal__spark--one" aria-hidden="true">✦</span>
+            <span class="gift-seal__spark gift-seal__spark--two" aria-hidden="true">✧</span>
+            <img :key="selectedIllustration.id" class="gift-seal-art" :src="`/illustrations/2d/${selectedIllustration.id}.png`" alt="" width="256" height="256" fetchpriority="high">
+          </div>
+          <figcaption class="gift-seal__caption">
+            <div class="gift-seal__recipient"><span>{{ publicCopy.personalSite }}</span><strong>{{ site.displayName }}</strong></div>
+            <div class="gift-seal-controls">
+              <button type="button" :aria-label="illustrationCopy.previous" @click="changeIllustration(-1)"><UIcon name="i-lucide-chevron-left" /></button>
+              <span aria-live="polite" aria-atomic="true">{{ selectedIllustrationIndex + 1 }} / {{ PUBLIC_ILLUSTRATIONS.length }}</span>
+              <button type="button" :aria-label="illustrationCopy.next" @click="changeIllustration(1)"><UIcon name="i-lucide-chevron-right" /></button>
+            </div>
           </figcaption>
         </figure>
       </template>
@@ -547,9 +555,13 @@ async function sendReply() {
 .form-error{margin:0;color:#f1a0a7;font-size:.63rem;line-height:1.5}
 .private-note{display:flex;align-items:center;gap:.35rem;margin-top:.35rem;color:#858b98;font-size:.55rem}
 .private-note :deep(svg){width:.8rem;color:var(--gold)}
-.gift-header{display:flex;align-items:center;justify-content:space-between;width:min(1240px,100%);margin:0 auto}
-.gift-edition{color:#737884;font-size:.53rem;letter-spacing:.12em}
-.gift-home{position:relative;display:flex;width:min(1100px,100%);min-height:calc(100svh - 9rem);align-items:center;justify-content:space-between;gap:2rem;margin:0 auto}
+.gift-header{display:flex;align-items:center;justify-content:space-between;width:min(1240px,100%);min-height:2.5rem;margin:0 auto}
+.gift-brand{text-decoration:none}
+.gift-brand>span:first-child{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 42%,transparent);border-radius:50%;background:color-mix(in srgb,var(--gift-primary) 8%,transparent);color:var(--gift-primary)}
+.gift-edition{display:flex;align-items:center;gap:.55rem;color:var(--theme-muted-text);font-size:.55rem;letter-spacing:.1em;text-transform:uppercase}
+.gift-edition>span{width:.38rem;height:.38rem;flex:none;border-radius:50%;background:var(--gift-secondary);box-shadow:0 0 .7rem color-mix(in srgb,var(--gift-secondary) 62%,transparent)}
+.gift-home{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(18rem,.8fr);align-items:center;width:min(1160px,100%);min-height:calc(100svh - 9rem);gap:clamp(2rem,7vw,6.5rem);margin:0 auto}
+.gift-home::after{position:absolute;z-index:-1;top:50%;right:-4%;width:min(58%,38rem);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-primary) 12%,transparent),color-mix(in srgb,var(--gift-secondary) 8%,transparent) 38%,transparent 70%);filter:blur(12px);transform:translateY(-50%);pointer-events:none;content:""}
 .gift-home--cinematic-seal{animation:cinematic-reveal var(--intro-duration) cubic-bezier(.18,.75,.22,1) both}
 .gift-home--fireworks{animation:fireworks-reveal var(--intro-duration) cubic-bezier(.2,.8,.2,1) both}
 .gift-home--stardust{animation:stardust-reveal var(--intro-duration) ease-out both}
@@ -571,35 +583,45 @@ async function sendReply() {
 .gift-intro-copy,.gift-seal,.gift-home>h1,.gift-home>p,.gift-home>.primary-button{position:relative;z-index:1}
 .gift-home--none{animation:none}
 .gift-home--snowfall .gift-seal{animation:snow-seal 2.8s ease-in-out infinite alternate}
-.gift-intro-copy{max-width:34rem}
-.gift-intro-copy .eyebrow,.chapter-heading .eyebrow{font-size:.57rem}
-.gift-intro-copy h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
+.gift-intro-copy{max-width:37rem;padding:clamp(1rem,3vw,2rem) 0}
+.gift-intro-kicker{display:flex;align-items:center;gap:.7rem;margin:0 0 1.25rem;color:var(--theme-muted-text);font-size:.57rem;font-weight:650;letter-spacing:.16em;text-transform:uppercase}
+.gift-intro-kicker>span{display:grid;width:1.7rem;height:1.7rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 38%,transparent);border-radius:50%;color:var(--gift-primary);font-size:.52rem;letter-spacing:0}
+.chapter-heading .eyebrow{font-size:.57rem}
+.gift-intro-copy h1{max-width:10ch;margin:0 0 1rem;font-size:clamp(3.25rem,7vw,6rem);font-weight:500;line-height:.94;letter-spacing:-.055em;text-wrap:balance}
 .gift-intro-copy h1 em,.gift-home h1 em{color:var(--gold-bright);font-weight:500}
-.gift-intro-copy>p:not(.eyebrow),.gift-home>p:not(.eyebrow){max-width:28rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
-.gift-intro-copy .primary-button{margin-top:1.1rem}
+.gift-intro-copy>p:not(.gift-intro-kicker):not(.gift-intro-recipient),.gift-home>p:not(.eyebrow){max-width:29rem;margin:0;color:var(--theme-muted-text);font-size:.87rem;line-height:1.85}
+.gift-intro-recipient{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:1.35rem 0 0;color:var(--theme-muted-text);font-size:.57rem;letter-spacing:.12em}
+.gift-intro-recipient strong{color:var(--gift-primary);font-weight:650}
+.gift-intro-copy .primary-button{margin-top:1.45rem}
 .gift-opened-message{position:relative;z-index:1;max-width:34rem}
 .gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
 .gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
-.gift-home:has(.gift-opened-message){min-height:calc(100svh - 13rem);flex-direction:row;justify-content:space-around;text-align:left}
-.gift-home:has(.gift-opened-message) .gift-opened-message{flex:none}
-.gift-home:has(.gift-opened-message) .gift-home-illustration{flex:none}
-.gift-seal{position:relative;display:grid;width:min(24rem,42vw);aspect-ratio:1;flex:none;align-content:center;justify-items:center;gap:.4rem;margin:0;border:1px solid color-mix(in srgb,var(--gift-primary) 35%,transparent);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-secondary) 24%,transparent),transparent 65%);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 4%,transparent),0 30px 80px rgba(0,0,0,.22);color:var(--gift-primary);transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
-.gift-seal:hover{transform:translateY(-.3rem);border-color:color-mix(in srgb,var(--gift-primary) 72%,white);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 7%,transparent),0 34px 86px color-mix(in srgb,var(--gift-primary) 20%,transparent)}
-.gift-seal-art{position:relative;z-index:1;width:min(70%,12rem);height:min(70%,12rem);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 .45rem .8rem color-mix(in srgb,var(--gift-primary) 32%,transparent));transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .24s ease;animation:illustration-enter .28s ease both}
-.gift-seal:hover .gift-seal-art{transform:translateY(-.12rem) rotate(-4deg) scale(1.08);filter:drop-shadow(0 .65rem 1rem color-mix(in srgb,var(--gift-primary) 50%,transparent))}
+.gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr) minmax(18rem,.9fr);min-height:calc(100svh - 13rem);gap:clamp(1.5rem,6vw,5rem);text-align:left}
+.gift-home:has(.gift-opened-message) .gift-opened-message{max-width:36rem}
+.gift-home:has(.gift-opened-message) .gift-home-illustration{justify-self:center}
+.gift-seal{position:relative;display:grid;width:min(100%,31rem);min-height:25rem;aspect-ratio:.94;grid-template-rows:minmax(0,1fr) auto;gap:1rem;margin:0;padding:clamp(1.15rem,3vw,2rem);overflow:hidden;border:1px solid color-mix(in srgb,var(--gift-primary) 34%,transparent);border-radius:2rem;background:linear-gradient(145deg,color-mix(in srgb,var(--gift-primary) 7%,var(--gift-background)),color-mix(in srgb,var(--gift-background) 90%,var(--gift-secondary)));box-shadow:0 2rem 5rem rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06);transition:transform .3s ease,border-color .3s ease,box-shadow .3s ease}
+.gift-seal::before{position:absolute;inset:0;background:linear-gradient(135deg,color-mix(in srgb,var(--gift-primary) 9%,transparent),transparent 38%,color-mix(in srgb,var(--gift-secondary) 8%,transparent));pointer-events:none;content:""}
+.gift-seal:hover{transform:translateY(-.3rem);border-color:color-mix(in srgb,var(--gift-primary) 72%,white);box-shadow:0 2.2rem 5.2rem color-mix(in srgb,var(--gift-primary) 14%,transparent),inset 0 1px rgba(255,255,255,.1)}
+.gift-seal--galaxy{background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--gift-secondary) 18%,transparent),transparent 54%),linear-gradient(145deg,color-mix(in srgb,var(--gift-primary) 7%,var(--gift-background)),var(--gift-background))}
+.gift-seal__art{position:relative;display:grid;min-height:0;place-items:center;isolation:isolate}
+.gift-seal__art::before,.gift-seal__art::after{position:absolute;z-index:-1;top:50%;left:50%;width:78%;aspect-ratio:1;border:1px solid color-mix(in srgb,var(--gift-primary) 19%,transparent);border-radius:50%;transform:translate(-50%,-50%);content:""}
+.gift-seal__art::after{width:60%;border-style:dashed;opacity:.48;transform:translate(-50%,-50%) rotate(-16deg)}
+.gift-seal__spark{position:absolute;color:var(--gift-secondary);font-size:1.35rem;text-shadow:0 0 1rem color-mix(in srgb,var(--gift-secondary) 55%,transparent)}
+.gift-seal__spark--one{top:17%;right:17%}
+.gift-seal__spark--two{bottom:18%;left:15%;font-size:1rem}
+.gift-seal-art{position:relative;z-index:1;width:min(76%,18rem);height:auto;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 .7rem 1.2rem color-mix(in srgb,var(--gift-primary) 34%,transparent));transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .24s ease;animation:illustration-enter .28s ease both}
+.gift-seal:hover .gift-seal-art{transform:translateY(-.12rem) rotate(-4deg) scale(1.08);filter:drop-shadow(0 .8rem 1.25rem color-mix(in srgb,var(--gift-primary) 50%,transparent))}
 .gift-seal:active .gift-seal-art{transform:scale(.94) rotate(2deg)}
-.gift-seal>span,.gift-seal>strong,.gift-seal>small{position:relative;z-index:1}
-.gift-seal--galaxy>strong,.gift-seal--galaxy>small{text-shadow:0 1px 8px var(--gift-background)}
-.gift-seal::before,.gift-seal::after{position:absolute;inset:9%;border:1px solid color-mix(in srgb,var(--gift-primary) 24%,transparent);border-radius:50%;content:""}
-.gift-seal::after{inset:16%;border-style:dashed;opacity:.7}
-.gift-seal>span{font-size:1.2rem}
-.gift-seal strong{font-size:3rem;font-weight:500;line-height:.9}
-.gift-seal small{font-size:.48rem;letter-spacing:.2em}
+.gift-seal__caption{position:relative;display:flex;align-items:end;justify-content:space-between;gap:.75rem;padding-top:.9rem;border-top:1px solid color-mix(in srgb,var(--gift-primary) 22%,transparent)}
+.gift-seal__recipient{display:grid;min-width:0;gap:.35rem}
+.gift-seal__recipient>span{color:var(--theme-muted-text);font-size:.49rem;letter-spacing:.14em;text-transform:uppercase}
+.gift-seal__recipient strong{overflow:hidden;color:var(--theme-heading);font-family:var(--font-display);font-size:clamp(1rem,2vw,1.35rem);font-weight:500;text-overflow:ellipsis;white-space:nowrap}
 .gift-seal-controls{position:relative;z-index:2;display:flex;align-items:center;gap:.4rem}
 .gift-seal-controls button{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 38%,transparent);border-radius:50%;background:color-mix(in srgb,var(--gift-background) 76%,transparent);color:var(--theme-heading);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
 .gift-seal-controls button:hover{transform:translateY(-2px) scale(1.08);border-color:var(--gift-primary);background:color-mix(in srgb,var(--gift-primary) 20%,var(--gift-background));color:var(--gift-primary)}
 .gift-seal-controls button:active{transform:scale(.92)}
 .gift-seal-controls button:focus-visible{outline:2px solid var(--gift-primary);outline-offset:2px}
+.gift-seal-controls button:disabled{cursor:not-allowed;opacity:.45}
 .gift-seal-controls button :deep(svg){width:.8rem}
 .gift-seal-controls>span{min-width:2.4rem;color:var(--theme-muted-text);font-size:.53rem;font-variant-numeric:tabular-nums;text-align:center}
 .chapter-artwork{display:block;width:clamp(3.5rem,8vw,5rem);height:clamp(3.5rem,8vw,5rem);margin:0 auto .55rem;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 .35rem .7rem color-mix(in srgb,var(--gift-primary) 25%,transparent));transition:transform .24s ease,filter .24s ease}
@@ -695,8 +717,7 @@ async function sendReply() {
 @keyframes quiet-reveal{from{opacity:.55}to{opacity:1}}
 @keyframes illustration-enter{from{opacity:0;transform:scale(.78) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @keyframes snow-seal{from{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.025),0 30px 80px rgba(0,0,0,.22)}to{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.08),0 30px 80px rgba(178,218,231,.2)}}
-@media(max-width:700px){.gift-page{padding:1rem .95rem 7rem}.gift-header{gap:.5rem}.gift-brand,.gift-edition{font-size:.46rem}.gift-home{min-height:calc(100svh - 10rem);flex-direction:column;justify-content:center;gap:1.8rem;padding:2.5rem 0 1rem}.gift-intro-copy{text-align:center}.gift-intro-copy h1{font-size:3.25rem}.gift-intro-copy>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-seal{width:min(15rem,65vw)}.gift-seal strong{font-size:3.5rem}.gift-chapter{padding:2.5rem 0 1rem}.chapter-heading h1{font-size:2.5rem}.game-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.game-picker__choice{justify-content:flex-start}.gift-footer{font-size:.42rem}.music-error-toast{right:.6rem;left:.6rem;text-align:center}}
-@media(max-width:700px){.gift-home:has(.gift-opened-message){flex-direction:column;gap:1rem;text-align:center}.gift-opened-message h1{font-size:3.25rem}.gift-opened-message>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-home:has(.gift-opened-message) .gift-home-illustration{margin:.25rem auto 0}}
-@media(max-width:700px){.gift-seal-art{width:6.25rem;height:6.25rem}}
+@media(max-width:700px){.gift-page{padding:1rem .95rem 7rem}.gift-header{gap:.5rem}.gift-brand,.gift-edition{font-size:.46rem}.gift-edition{max-width:48%;text-align:right;line-height:1.45}.gift-home{grid-template-columns:minmax(0,1fr);min-height:calc(100svh - 8rem);gap:1.3rem;padding:2.3rem 0 1rem;text-align:center}.gift-home::after{top:36%;right:-25%;width:125%}.gift-intro-copy{order:1;margin:auto;padding:.35rem 0}.gift-intro-kicker,.gift-intro-recipient{justify-content:center}.gift-intro-copy h1{max-width:12ch;margin-right:auto;margin-left:auto;font-size:clamp(2.8rem,12vw,4rem)}.gift-intro-copy>p:not(.gift-intro-kicker):not(.gift-intro-recipient){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-intro-copy .primary-button{margin-top:1.1rem}.gift-seal{order:2;width:min(100%,25rem);min-height:clamp(17rem,78vw,22rem);aspect-ratio:1.08;margin:0 auto;padding:1rem}.gift-seal-art{width:min(68%,13rem)}.gift-chapter{padding:2.5rem 0 1rem}.chapter-heading h1{font-size:2.5rem}.game-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.game-picker__choice{justify-content:flex-start}.gift-footer{font-size:.42rem}.music-error-toast{right:.6rem;left:.6rem;text-align:center}}
+@media(max-width:700px){.gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr);min-height:auto;gap:1rem;text-align:center}.gift-opened-message h1{font-size:3.25rem}.gift-opened-message>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-home:has(.gift-opened-message) .gift-home-illustration{margin:.25rem auto 0}}
 @media(prefers-reduced-motion:reduce){.gift-page :deep(*),.gift-page :deep(*::before),.gift-page :deep(*::after){scroll-behavior:auto;animation-duration:.01ms;transition-duration:.01ms}}
 </style>

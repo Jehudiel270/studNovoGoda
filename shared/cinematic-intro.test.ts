@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  buildCinematicBootScript,
   cloneCinematicIntroSettings,
   cinematicIntroStorageKey,
   defaultCinematicIntroSettings,
@@ -49,4 +50,23 @@ test('cinematic visit frequency keys are isolated per gift site while preserving
   assert.equal(cinematicIntroStorageKey(2), 'carrelfolio:intro:r2')
   assert.equal(cinematicIntroStorageKey(2, 'site/one'), 'gift-site:site%2Fone:intro:r2')
   assert.notEqual(cinematicIntroStorageKey(2, 'site/one'), cinematicIntroStorageKey(2, 'site/two'))
+})
+
+test('cinematic boot script honors per-site visit frequency before hydration', () => {
+  const sessionScript = buildCinematicBootScript({
+    frequency: 'session',
+    revision: 3,
+    reducedMotion: 'skip'
+  }, 'site/one')
+  const firstVisitScript = buildCinematicBootScript({
+    frequency: 'first-visit',
+    revision: 3,
+    reducedMotion: 'minimal'
+  }, 'site/two')
+
+  assert.match(sessionScript, /sessionStorage/)
+  assert.match(sessionScript, /gift-site:site%2Fone:intro:r3/)
+  assert.match(sessionScript, /prefers-reduced-motion/)
+  assert.match(firstVisitScript, /localStorage/)
+  assert.match(firstVisitScript, /gift-site:site%2Ftwo:intro:r3/)
 })

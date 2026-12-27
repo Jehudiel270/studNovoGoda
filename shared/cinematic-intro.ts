@@ -21,6 +21,22 @@ export function cinematicIntroStorageKey(revision: number, scope?: string): stri
   return `${namespace}:intro:r${revision}`;
 }
 
+/** Marks previously-seen intros before first paint so their overlay never flashes during hydration. */
+export function buildCinematicBootScript(
+  settings: Pick<CinematicIntroSettings, 'frequency' | 'revision' | 'reducedMotion'>,
+  scope?: string
+): string {
+  const frequency = settings.frequency === 'always' || settings.frequency === 'first-visit' ? settings.frequency : 'session';
+  const revision = Math.max(1, Math.min(9999, Math.trunc(Number(settings.revision)) || 1));
+  const skipOnReduced = settings.reducedMotion === 'skip' ? 1 : 0;
+  const key = JSON.stringify(cinematicIntroStorageKey(revision, scope));
+  return `(function(){var d=document.documentElement;try{var f="${frequency}",s=0;`
+    + `if(f==="session")s=sessionStorage.getItem(${key})==="1";`
+    + `else if(f==="first-visit")s=localStorage.getItem(${key})==="1";`
+    + `var r=${skipOnReduced}&&window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;`
+    + `d.setAttribute("data-cinematic-intro",s||r?"skip":"pending")}catch(e){d.setAttribute("data-cinematic-intro","pending")}})();`;
+}
+
 export interface CinematicIntroPalette {
   background: string;
   text: string;

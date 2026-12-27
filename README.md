@@ -4,7 +4,7 @@ Application Nuxt 4 destinée à créer et gérer plusieurs sites-cadeaux personn
 
 ## Démarrer
 
-1. Installer Node.js 24 et pnpm 11.
+1. Installer Node.js 24 et pnpm 11.15. Le champ `packageManager` de `package.json` épingle cette version pour Corepack et les déploiements Vercel.
 2. Copier `.env.example` vers `.env`, puis renseigner les secrets dans un gestionnaire local. Ne jamais afficher ni versionner `.env`.
 3. Installer les paquets : `pnpm install`.
 4. Appliquer le schéma : `pnpm db:migrate`.
@@ -22,7 +22,7 @@ La page `/admin/invitations` permet au super-administrateur de nommer la personn
 
 Sept paires typographiques sont embarquées localement; le catalogue réutilise notamment Cormorant Garamond présent dans la référence Plume d’Ombres. La référence ne contenait pas de fichiers de police source exportables.
 
-Le studio d’ouverture propose onze scènes cinématiques et des contrôles propres à chaque scène. La scène CRT reprend le panneau et le moteur Carrelfolio, avec aperçu rejouable, synchronisation audio, durées, effets et palette configurables; son texte vide utilise le prénom du destinataire. Douze palettes et trois couleurs personnalisables complètent les 32 univers visuels. Les réglages sont validés côté serveur et appliqués au site public. Les catalogues Jeux et Algorithmes proposent recherche, catégories et aperçus interactifs.
+Le studio d’ouverture propose onze scènes cinématiques et des contrôles propres à chaque scène. La scène CRT reprend le panneau et le moteur Carrelfolio, avec aperçu rejouable, démarrage automatique sur l’accueil public selon la fréquence choisie, script anti-clignotement avant hydratation, synchronisation audio, durées, effets et palette configurables; son texte vide utilise le prénom du destinataire. L’accueil public est une couverture éditoriale responsive, accordée au thème et personnalisée pour le destinataire. Douze palettes et trois couleurs personnalisables complètent les 32 univers visuels. Les réglages sont validés côté serveur et appliqués au site public. Les catalogues Jeux et Algorithmes proposent recherche, catégories et aperçus interactifs.
 
 L’envoi SMTP n’est pas branché à un formulaire de contact dans cette application. Les tentatives de connexion, déverrouillage et réponse sont limitées dans PostgreSQL de façon atomique et partagée entre instances. Les migrations SQL, dont les dictionnaires A–Z et la liste complète des animations d’ouverture, sont appliquées avec `pnpm db:migrate`. Consultez le [cahier des charges](./docs/cahier-des-charges.md) et [TODO.md](./TODO.md) pour les vérifications visuelles et interactives restantes.
 

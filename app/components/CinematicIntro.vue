@@ -5,7 +5,7 @@
  * Séquence : lettres une à une → glitch numérique synchronisé avec le son → maintien → extinction CRT.
  * Le site est déjà rendu derrière l'overlay ; la transition le révèle sans recharger la page.
  *
- * Usage public (app.vue)      : <CinematicIntro :settings="introSettings" />
+ * Usage public (GiftSiteExperience.vue) : <CinematicIntro :settings="introSettings" />
  * Usage Dashboard (aperçu)    : <CinematicIntro preview :settings="formValues" @done="…" />
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';

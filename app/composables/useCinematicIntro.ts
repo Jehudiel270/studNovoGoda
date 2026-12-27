@@ -434,24 +434,6 @@ export function decideCinematicIntroStart(settings: CinematicIntroSettings, ctx:
   return 'play';
 }
 
-/**
- * Petit script inline exécuté dans <head> AVANT le premier affichage : il pose
- * `data-cinematic-intro="pending" | "skip"` sur <html>, ce qui évite qu'un visiteur déjà passé voie
- * l'overlay clignoter pendant l'hydratation. Il n'embarque que des valeurs validées (énumération,
- * entier) — aucun texte libre, donc aucune injection possible.
- */
-export function buildCinematicBootScript(settings: Pick<CinematicIntroSettings, 'frequency' | 'revision' | 'reducedMotion'>, scope?: string): string {
-  const frequency = settings.frequency === 'always' || settings.frequency === 'first-visit' ? settings.frequency : 'session';
-  const revision = Math.max(1, Math.min(9999, Math.trunc(Number(settings.revision)) || 1));
-  const skipOnReduced = settings.reducedMotion === 'skip' ? 1 : 0;
-  const key = JSON.stringify(cinematicIntroStorageKey(revision, scope));
-  return `(function(){var d=document.documentElement;try{var f="${frequency}",s=0;`
-    + `if(f==="session")s=sessionStorage.getItem(${key})==="1";`
-    + `else if(f==="first-visit")s=localStorage.getItem(${key})==="1";`
-    + `var r=${skipOnReduced}&&window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;`
-    + `d.setAttribute("data-cinematic-intro",s||r?"skip":"pending")}catch(e){d.setAttribute("data-cinematic-intro","pending")}})();`;
-}
-
 /* ================================================================== */
 /* 2. Orchestration navigateur                                         */
 /* ================================================================== */

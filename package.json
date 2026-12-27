@@ -2,7 +2,7 @@
   "name": "studio-de-voeux-2027",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.12.0",
+  "packageManager": "pnpm@11.15.0",
   "scripts": {
     "admin:create": "node scripts/admin-create.mjs",
     "build": "nuxt build",
