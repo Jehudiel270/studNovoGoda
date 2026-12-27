@@ -9,7 +9,7 @@ import {
 export const DESIGN_PALETTES = [
   { value: 'champagne', label: 'Champagne', primary: '#e6c98d', secondary: '#e8a8b4', background: '#171923' },
   { value: 'rose', label: 'Rose poudré', primary: '#ef9eaa', secondary: '#c79bea', background: '#211721' },
-  { value: 'ocean', label: 'Océan', primary: '#75c9db', secondary: '#7895ef', background: '#101c2a' },
+  { value: 'ocean', label: 'Bleu lumineux', primary: '#0066ff', secondary: '#ffffff', background: '#050b18' },
   { value: 'forest', label: 'Forêt', primary: '#9bc99c', secondary: '#e3c785', background: '#17211d' },
   { value: 'lavender', label: 'Lavande', primary: '#c2a5f0', secondary: '#f0a9cf', background: '#1d1829' },
   { value: 'sunset', label: 'Coucher de soleil', primary: '#ffad7b', secondary: '#ec7f97', background: '#231923' },
@@ -49,10 +49,10 @@ function normalizeSceneSettings(value: unknown): Record<string, Record<string, n
 }
 
 export const DEFAULT_GIFT_DESIGN_SETTINGS = {
-  palette: 'champagne' as DesignPalette,
-  primaryColor: '#e6c98d',
-  secondaryColor: '#e8a8b4',
-  backgroundColor: '#171923',
+  palette: 'ocean' as DesignPalette,
+  primaryColor: '#0066ff',
+  secondaryColor: '#ffffff',
+  backgroundColor: '#050b18',
   duration: 1300,
   intensity: 72,
   particleCount: 64,

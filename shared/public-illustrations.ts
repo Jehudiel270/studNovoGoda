@@ -29,7 +29,6 @@ export const PUBLIC_ILLUSTRATIONS = [
 export type PublicIllustration = typeof PUBLIC_ILLUSTRATIONS[number]
 
 const THEME_ILLUSTRATIONS: Record<string, PublicIllustration['id']> = {
-  'night-gold': 'envelope',
   snow: 'snowflake',
   aurora: 'orbit-planet',
   'city-fireworks': 'fireworks',
@@ -64,7 +63,7 @@ const THEME_ILLUSTRATIONS: Record<string, PublicIllustration['id']> = {
 }
 
 export function getPublicIllustrationForTheme(theme: string | undefined): PublicIllustration {
-  const id = THEME_ILLUSTRATIONS[theme ?? 'night-gold'] ?? 'envelope'
+  const id = THEME_ILLUSTRATIONS[theme ?? 'midnight-blue'] ?? 'envelope'
   return PUBLIC_ILLUSTRATIONS.find(illustration => illustration.id === id) ?? PUBLIC_ILLUSTRATIONS[0]!
 }
 

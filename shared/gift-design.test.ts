@@ -29,6 +29,14 @@ test('gift CRT defaults use the recipient name instead of a hard-coded portfolio
   assert.equal(normalizeGiftDesignSettings({ cinematicIntro: { effects: { glitch: 30 } } }).cinematicIntro.text, '')
 })
 
+test('gift design defaults use a blue and white glow palette without gold', () => {
+  assert.equal(DEFAULT_GIFT_DESIGN_SETTINGS.palette, 'ocean')
+  assert.equal(DEFAULT_GIFT_DESIGN_SETTINGS.primaryColor, '#0066ff')
+  assert.equal(DEFAULT_GIFT_DESIGN_SETTINGS.secondaryColor, '#ffffff')
+  assert.equal(DEFAULT_GIFT_DESIGN_SETTINGS.backgroundColor, '#050b18')
+  assert.doesNotMatch(JSON.stringify(DEFAULT_GIFT_DESIGN_SETTINGS), /e6c98d|d7b778/)
+})
+
 test('scene-specific values are normalized independently and clamped to their own ranges', () => {
   const settings = normalizeGiftDesignSettings({
     sceneSettings: {

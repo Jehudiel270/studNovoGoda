@@ -39,7 +39,7 @@ export const sites = pgTable('gift_sites', {
   tone: varchar('tone', { length: 40 }).notNull().default('warm'),
   formality: varchar('formality', { length: 24 }).notNull().default('informal'),
   timezone: varchar('timezone', { length: 64 }).notNull().default('Europe/Paris'),
-  theme: varchar('theme', { length: 48 }).notNull().default('night-gold'),
+  theme: varchar('theme', { length: 48 }).notNull().default('midnight-blue'),
   typography: varchar('typography', { length: 64 }).notNull().default('dm-serif-dm-sans'),
   introAnimation: varchar('intro_animation', { length: 32 }).notNull().default('cinematic-seal'),
   newYear: jsonb('new_year').$type<Record<string, unknown>>(),

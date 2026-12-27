@@ -48,7 +48,7 @@ const createSiteSchema = z.object({
   tone: z.string().trim().min(1).max(40).default('warm'),
   formality: z.string().trim().min(1).max(24).default('informal'),
   timezone: z.string().trim().min(1).max(64).default('Europe/Paris'),
-  theme: z.string().trim().min(1).max(48).default('night-gold'),
+  theme: z.string().trim().min(1).max(48).default('midnight-blue'),
   typography: z.string().refine(isTypographyPreset).default(DEFAULT_TYPOGRAPHY),
   introAnimation: z.string().refine(isIntroAnimation).default(DEFAULT_INTRO_ANIMATION),
   keepForever: z.boolean().default(false),

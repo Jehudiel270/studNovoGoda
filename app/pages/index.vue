@@ -7,33 +7,47 @@ useSeoMeta({
 
 <template>
   <main class="public-home">
-    <section class="public-home__card surface">
-      <p class="eyebrow">STUDIO DE VŒUX</p>
-      <h1>Des cadeaux personnels,<em> vraiment mémorables.</em></h1>
-      <p class="public-home__lead">Photos, souvenirs, messages et expériences interactives réunis dans un cadeau privé qui garde la main sur son public.</p>
-      <div class="public-home__actions">
-        <NuxtLink to="/admin/login" class="primary-button"><UIcon name="i-lucide-log-in" />Accès administrateur</NuxtLink>
+    <section class="public-home__hero">
+      <div class="public-home__copy">
+        <p class="eyebrow">STUDIO DE VŒUX</p>
+        <h1>Un cadeau numérique,<em> pensé pour une personne.</em></h1>
+        <p class="public-home__lead">Réunissez des photos, des mots, des souvenirs et des expériences interactives dans une page privée, puis partagez-la uniquement avec la personne concernée.</p>
+        <p class="public-home__privacy"><UIcon name="i-lucide-shield-check" />La création et les comptes restent réservés aux personnes invitées.</p>
       </div>
-      <p class="public-home__note"><UIcon name="i-lucide-shield-check" />Les invitations et les comptes restent privés.</p>
-      <NuxtLink to="/confidentialite" class="privacy-link">Confidentialité et suppression des données</NuxtLink>
+      <div class="public-home__visual" aria-hidden="true">
+        <span class="public-home__orb public-home__orb--one" />
+        <span class="public-home__orb public-home__orb--two" />
+        <div class="public-home__preview">
+          <span>POUR TOI</span>
+          <strong>Une surprise<br><em>rien que pour toi.</em></strong>
+          <i><UIcon name="i-lucide-heart" /> Préparez vos souvenirs</i>
+        </div>
+      </div>
     </section>
+
+    <section class="public-home__features" aria-label="Ce que permet le Studio de Vœux">
+      <article><UIcon name="i-lucide-images" /><div><h2>Vos souvenirs</h2><p>Photos, vidéos et musique réunies dans une histoire qui suit votre rythme.</p></div></article>
+      <article><UIcon name="i-lucide-message-circle-heart" /><div><h2>Vos mots</h2><p>Une lettre, des vœux et des messages personnels, sans modèle impersonnel.</p></div></article>
+      <article><UIcon name="i-lucide-sparkles" /><div><h2>Votre expérience</h2><p>Des scènes, des jeux et des surprises configurables pour une personne précise.</p></div></article>
+    </section>
+
+    <footer class="public-home__footer">
+      <span>Une expérience privée, personnalisée et sauvegardée.</span>
+      <NuxtLink to="/confidentialite" class="privacy-link">Confidentialité et suppression des données</NuxtLink>
+    </footer>
   </main>
 </template>
 
 <style scoped>
-.public-home{display:grid;min-height:100vh;place-items:center;padding:1.25rem;background:radial-gradient(ellipse at 50% 20%,rgba(139,103,135,.16),transparent 34rem),var(--page)}
-.public-home__card{display:grid;width:min(100%,38rem);gap:1rem;padding:clamp(1.5rem,7vw,3.25rem);text-align:center}
-.eyebrow{margin:0;color:var(--gold);font-size:.58rem;font-weight:800;letter-spacing:.18em}
-.public-home h1{margin:.25rem 0;font-family:var(--font-display);font-size:clamp(2.2rem,8vw,4.6rem);font-weight:500;line-height:.98;letter-spacing:-.055em}
-.public-home h1 em{display:block;color:var(--gold-bright);font-weight:500}
-.public-home__lead{max-width:31rem;margin:.25rem auto 0;color:var(--muted);font-size:.82rem;line-height:1.75}
-.public-home__actions{display:flex;justify-content:center;margin-top:.5rem}
-.primary-button{display:inline-flex;min-height:2.8rem;align-items:center;justify-content:center;gap:.55rem;padding:.65rem 1rem;border-radius:.72rem;background:var(--gold);color:#1a1712;font-size:.72rem;font-weight:750;text-decoration:none}
-.primary-button:hover{background:var(--gold-bright)}
-.primary-button:focus-visible{outline:2px solid var(--gold-bright);outline-offset:3px}
-.public-home__note{display:flex;align-items:center;justify-content:center;gap:.45rem;margin:.25rem 0 0;color:var(--muted);font-size:.62rem}
-.public-home__note :deep(svg){width:.9rem;color:var(--green)}
-.privacy-link{color:var(--muted);font-size:.58rem;text-decoration:underline;text-underline-offset:.2em}
-@media(max-width:600px){.public-home{place-items:start center;padding-top:4.5rem}.public-home h1{font-size:clamp(2.1rem,12vw,3.2rem)}}
-@media(prefers-reduced-motion:reduce){.primary-button{transition:none}}
+.public-home{--home-blue:#0066ff;--home-blue-soft:#73a8ff;--home-white:#fff;min-height:100vh;padding:clamp(2.2rem,7vw,5.5rem) clamp(1rem,5vw,4.5rem) 2rem;background:radial-gradient(circle at 78% 16%,rgba(0,102,255,.22),transparent 28rem),radial-gradient(circle at 12% 82%,rgba(115,168,255,.12),transparent 24rem),var(--page);color:var(--ink)}
+.public-home__hero{display:grid;width:min(78rem,100%);grid-template-columns:minmax(0,1fr) minmax(18rem,.78fr);align-items:center;gap:clamp(2rem,7vw,6rem);margin:0 auto}
+.public-home__copy{max-width:44rem}.eyebrow{margin:0;color:var(--home-blue-soft);font-size:.64rem;font-weight:800;letter-spacing:.19em}.public-home h1{margin:.75rem 0 1rem;font-family:var(--font-display);font-size:clamp(2.8rem,7vw,6.2rem);font-weight:500;line-height:.94;letter-spacing:-.055em}.public-home h1 em{display:block;color:var(--home-blue-soft);font-weight:500}
+.public-home__lead{max-width:38rem;margin:0;color:var(--muted);font-size:clamp(.83rem,1.4vw,1rem);line-height:1.75}.public-home__privacy{display:flex;align-items:flex-start;gap:.55rem;margin:1.25rem 0 0;color:var(--muted);font-size:.67rem}.public-home__privacy :deep(svg){width:1rem;flex:none;margin-top:.05rem;color:var(--home-blue-soft)}
+.public-home__visual{position:relative;display:grid;min-height:25rem;place-items:center;isolation:isolate}.public-home__orb{position:absolute;border-radius:50%;filter:blur(6px);opacity:.75}.public-home__orb--one{width:17rem;height:17rem;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9),rgba(0,102,255,.7) 32%,rgba(0,102,255,.08) 69%,transparent 72%);animation:home-pulse 6s ease-in-out infinite}.public-home__orb--two{width:8rem;height:8rem;right:8%;bottom:8%;background:radial-gradient(circle,#fff,rgba(115,168,255,.8) 24%,transparent 68%);animation:home-pulse 4.5s ease-in-out infinite reverse}
+.public-home__preview{position:relative;display:grid;width:min(19rem,90%);gap:.8rem;padding:2.2rem;border:1px solid rgba(115,168,255,.28);border-radius:1.4rem;background:linear-gradient(145deg,rgba(10,23,48,.92),rgba(4,10,20,.97));box-shadow:0 28px 90px rgba(0,102,255,.24);text-align:left}.public-home__preview>span{color:#73a8ff;font-size:.58rem;font-weight:800;letter-spacing:.18em}.public-home__preview strong{font-family:var(--font-display);font-size:clamp(1.8rem,4vw,3rem);font-weight:500;line-height:1}.public-home__preview strong em{color:#73a8ff;font-weight:500}.public-home__preview i{display:flex;align-items:center;gap:.45rem;color:#becbea;font-size:.62rem;font-style:normal}.public-home__preview i :deep(svg){width:.85rem;color:#73a8ff}
+.public-home__features{display:grid;width:min(78rem,100%);grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:clamp(2.5rem,8vw,5rem) auto 0}.public-home__features article{display:flex;gap:.8rem;padding:1.1rem;border:1px solid var(--line);border-radius:.95rem;background:rgba(10,23,48,.24)}.public-home__features article> :deep(svg){width:1.25rem;flex:none;color:var(--home-blue-soft)}.public-home__features h2{margin:0;color:var(--ink);font-size:.78rem}.public-home__features p{margin:.35rem 0 0;color:var(--muted);font-size:.64rem;line-height:1.55}
+.public-home__footer{display:flex;width:min(78rem,100%);align-items:center;justify-content:space-between;gap:1rem;margin:2.2rem auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.61rem}.privacy-link{color:var(--home-blue-soft);text-decoration:underline;text-underline-offset:.22em}
+@keyframes home-pulse{50%{transform:scale(1.08);opacity:.55}}
+@media(max-width:760px){.public-home{padding-top:2.2rem}.public-home__hero{grid-template-columns:1fr}.public-home__visual{min-height:20rem}.public-home__features{grid-template-columns:1fr}.public-home__footer{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.public-home__orb{animation:none}}
 </style>

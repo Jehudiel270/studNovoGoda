@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
+  DEFAULT_GIFT_DESIGN_SETTINGS,
   DESIGN_PALETTES,
   normalizeGiftDesignSettings,
   type GiftDesignSettings
 } from '#shared/gift-design'
-import { introAnimationCssVariables, INTRO_ANIMATION_CHOICES, INTRO_ANIMATION_CONTROLS, type IntroAnimation, type IntroAnimationControl } from '#shared/intro-animation'
+import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, INTRO_ANIMATION_CHOICES, INTRO_ANIMATION_CONTROLS, type IntroAnimation, type IntroAnimationControl } from '#shared/intro-animation'
 import CinematicIntroSettingsPanel from './CinematicIntroSettingsPanel.vue'
 
 const animation = defineModel<IntroAnimation>('animation', { required: true })
@@ -92,6 +93,12 @@ function replayPreview() {
   previewKey.value++
 }
 
+function resetDefaults() {
+  settings.value = normalizeGiftDesignSettings(DEFAULT_GIFT_DESIGN_SETTINGS)
+  animation.value = DEFAULT_INTRO_ANIMATION
+  previewKey.value++
+}
+
 watch(
   () => [animation.value, settings.value.duration, settings.value.intensity, settings.value.particleCount, settings.value.primaryColor, settings.value.secondaryColor, settings.value.backgroundColor, settings.value.decorations, JSON.stringify(settings.value.sceneSettings), JSON.stringify(settings.value.cinematicIntro)],
   () => {
@@ -114,7 +121,10 @@ onBeforeUnmount(() => {
         <h2 id="gift-design-heading">Composez la première scène</h2>
         <p>Réglez le mouvement et la lumière ; l’aperçu se met à jour pendant vos réglages.</p>
       </div>
-      <span class="gift-design-studio__count"><UIcon name="i-lucide-sparkles" /> 11 scènes</span>
+      <div class="gift-design-studio__heading-actions">
+        <button type="button" class="gift-design-studio__reset" @click="resetDefaults"><UIcon name="i-lucide-rotate-ccw" />Rétablir les couleurs par défaut</button>
+        <span class="gift-design-studio__count"><UIcon name="i-lucide-sparkles" /> 11 scènes</span>
+      </div>
     </header>
 
     <div class="gift-design-studio__layout">
@@ -295,8 +305,7 @@ onBeforeUnmount(() => {
 .gift-design-studio__crt-palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.7rem}
 .gift-design-studio__crt-palette label{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.3rem;color:#bcb8b1;font-size:.55rem}
 .gift-design-studio__crt-palette input{width:1.75rem;height:1.65rem;padding:0;border:0;background:transparent;cursor:pointer}
-.gift-design-studio__reset{justify-self:start;padding:.4rem .55rem;border:1px solid rgba(215,183,120,.3);border-radius:.4rem;background:transparent;color:#e4cea2;font-size:.57rem;cursor:pointer}
-.gift-design-studio__reset:hover{background:rgba(215,183,120,.09)}
+.gift-design-studio__heading-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}.gift-design-studio__reset{display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .62rem;border:1px solid rgba(0,102,255,.45);border-radius:.48rem;background:rgba(0,102,255,.08);color:#73a8ff;font-size:.58rem;cursor:pointer}.gift-design-studio__reset:hover{background:rgba(0,102,255,.16)}.gift-design-studio__reset :deep(svg){width:.8rem}
 .gift-design-studio__audio{width:100%;height:2.35rem;margin-top:.45rem}
 .gift-design-studio__range{display:grid;gap:.28rem}
 .gift-design-studio__range>span{display:flex;justify-content:space-between;gap:.5rem;color:#ddd7cb;font-size:.58rem}

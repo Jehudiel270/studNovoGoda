@@ -106,7 +106,7 @@ const form = reactive({
   sectionSlugs: ['accueil', 'lettre', 'voeux', 'jeux', 'surprise', 'reponse'],
   message: '',
   signature: '',
-  theme: 'night-gold',
+  theme: 'midnight-blue',
   typography: DEFAULT_TYPOGRAPHY as TypographyPreset,
   introAnimation: DEFAULT_INTRO_ANIMATION as IntroAnimation
 })
@@ -157,7 +157,7 @@ function setDraft(value: Record<string, unknown>) {
   if (!Array.isArray(form.sectionSlugs)) form.sectionSlugs = ['accueil', 'lettre']
   form.sectionSlugs = form.sectionSlugs.filter(slug => sectionOptions.some(section => section.slug === slug))
   if (!form.sectionSlugs.includes('accueil')) form.sectionSlugs.unshift('accueil')
-  if (!GIFT_THEME_CHOICES.some(theme => theme.value === form.theme)) form.theme = 'night-gold'
+  if (!GIFT_THEME_CHOICES.some(theme => theme.value === form.theme)) form.theme = 'midnight-blue'
   if (!isTypographyPreset(form.typography)) form.typography = DEFAULT_TYPOGRAPHY
   if (!isIntroAnimation(form.introAnimation)) form.introAnimation = DEFAULT_INTRO_ANIMATION
   if ('galleryLayout' in value) galleryLayout.value = normalizeGalleryLayout(value.galleryLayout)
@@ -228,7 +228,7 @@ function restoreDraft() {
     form.theme = oldTheme === 'Féerie enneigée' ? 'snow'
       : oldTheme === 'Aurore boréale' ? 'aurora'
         : oldTheme === 'Minimaliste chic' ? 'minimal'
-          : 'night-gold'
+          : 'midnight-blue'
     draftMessage.value = 'Votre ancien brouillon a été importé. Le mot de passe du site devra être saisi à nouveau.'
   } catch {
     draftMessage.value = 'Le brouillon local n’a pas pu être lu.'
