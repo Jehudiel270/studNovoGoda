@@ -3,7 +3,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { z } from 'zod'
 import { giftLetterMeaningsSchema, normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { adminUsers } from '../../database/schema'
-import { requireAdmin } from '../../utils/admin'
+import { requireAdminScope } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
 
 const bodySchema = z.object({
@@ -11,7 +11,7 @@ const bodySchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  const admin = await requireAdmin(event)
+  const admin = await requireAdminScope(event, 'letters')
   const parsed = bodySchema.safeParse(await readBody(event))
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: 'Le dictionnaire doit contenir des lettres A–Z et des textes de 800 caractères maximum.' })

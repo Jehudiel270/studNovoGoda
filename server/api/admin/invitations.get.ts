@@ -4,11 +4,11 @@ import { adminUsers, invitations } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
 import { storedInvitationPermissionsSchema } from '../../../shared/invitation-permissions'
-import { normalizeAdminScopes } from '../../../shared/admin-scopes'
+import { hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
+  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
     throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas consulter les comptes et permissions.' })
   }
 
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
     .select({
       id: invitations.id,
       inviteeName: invitations.inviteeName,
+      inviteeEmail: invitations.inviteeEmail,
       permissions: invitations.permissions,
       expiresAt: invitations.expiresAt,
       usedAt: invitations.usedAt,
@@ -47,6 +48,7 @@ export default defineEventHandler(async (event) => {
     return {
       id: row.id,
       inviteeName: row.inviteeName ?? 'Personne invitée',
+      inviteeEmail: row.inviteeEmail,
       permissions: permissions.data,
       expiresAt: row.expiresAt,
       usedAt: row.usedAt,

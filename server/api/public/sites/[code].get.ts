@@ -6,6 +6,7 @@ import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops, resolveGiftTravelStops } from '#shared/travel-experience'
 import { publicNewYear } from '../../../../shared/new-year'
+import { isSiteRetentionExpired } from '../../../../shared/site-retention'
 import { siteMedia, siteMusic, siteSections, siteVisits, sites } from '../../../database/schema'
 import { getDatabase } from '../../../utils/database'
 import { hasSiteAccess } from '../../../utils/site-access'
@@ -34,13 +35,14 @@ export default defineEventHandler(async (event) => {
       introAnimation: sites.introAnimation,
       newYear: sites.newYear,
       passwordHash: sites.passwordHash,
-      status: sites.status
+      status: sites.status,
+      retentionExpiresAt: sites.retentionExpiresAt
     })
     .from(sites)
     .where(eq(sites.code, code))
     .limit(1)
 
-  if (!site || site.status !== 'published') {
+  if (!site || site.status !== 'published' || isSiteRetentionExpired(site.retentionExpiresAt)) {
     throw createError({ statusCode: 404, statusMessage: 'Ce site n’est pas disponible.' })
   }
 

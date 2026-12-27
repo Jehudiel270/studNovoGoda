@@ -1,16 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
-import { validateSiteMediaUpload } from '../../../../../../shared/site-media-upload'
+import { MAX_SITE_MEDIA_BYTES, validateSiteMediaUpload } from '../../../../../../shared/site-media-upload'
 import { requireSitePermission } from '../../../../../utils/admin'
 import { getCloudinary } from '../../../../../utils/cloudinary'
-
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 const uploadSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   contentType: z.string().trim().toLowerCase().max(100),
-  bytes: z.number().int().positive().max(MAX_VIDEO_BYTES),
+  bytes: z.number().int().positive().max(MAX_SITE_MEDIA_BYTES.video),
   kind: z.enum(['image', 'video']).default('image')
 })
 
@@ -30,7 +28,7 @@ export default defineEventHandler(async (event) => {
       statusMessage: validationError === 'size'
         ? input.data.kind === 'image'
           ? 'Choisissez une image JPEG, PNG ou WebP de 12 Mo maximum.'
-          : 'Choisissez une vidéo MP4, WebM ou MOV de 100 Mo maximum.'
+          : 'Choisissez une vidéo MP4, WebM ou MOV de 100 Mio maximum.'
         : 'L’extension et le type du média sont invalides.'
     })
   }

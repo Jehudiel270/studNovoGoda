@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useColorMode } from '@vueuse/core'
 import type { TypographyPreset } from '#shared/typography'
 import { DEFAULT_TYPOGRAPHY, isTypographyPreset, typographyStyles } from '#shared/typography'
 import { normalizeGiftGameSettings } from '#shared/game-experience'
@@ -58,6 +59,12 @@ type GiftSiteResponse = { locked: boolean, language?: string, site?: GiftSite }
 
 const route = useRoute()
 const code = computed(() => String(route.params.code ?? ''))
+const colorMode = useColorMode({
+  attribute: 'data-color-mode',
+  initialValue: 'dark',
+  modes: { dark: 'dark', light: 'light' },
+  storageKey: 'studio-color-mode'
+})
 const activeSlug = computed(() => typeof route.params.section === 'string' ? route.params.section : 'accueil')
 const sitePassword = ref('')
 const unlockError = ref('')
@@ -162,17 +169,23 @@ const siteStyles = computed(() => ({
   ...typographyStyles(siteTypography.value),
   '--gift-primary': designSettings.value.primaryColor,
   '--gift-secondary': designSettings.value.secondaryColor,
-  '--gift-background': designSettings.value.backgroundColor,
+  '--gift-background': colorMode.value === 'light'
+    ? `color-mix(in srgb, ${designSettings.value.backgroundColor} 28%, #fff)`
+    : designSettings.value.backgroundColor,
   '--primary-color': designSettings.value.primaryColor,
   '--accent-color': designSettings.value.secondaryColor,
   '--primary-color-rgb': colorRgbChannels(designSettings.value.primaryColor),
   '--accent-color-rgb': colorRgbChannels(designSettings.value.secondaryColor),
   '--theme-panel': `color-mix(in srgb, ${designSettings.value.backgroundColor} 88%, ${designSettings.value.primaryColor})`,
   '--theme-panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 93%, ${designSettings.value.primaryColor})`,
-  '--theme-heading': '#fff8f1',
-  '--theme-muted-text': 'color-mix(in srgb, #ffffff 72%, var(--gift-background))',
-  '--text-color': '#fff8f1',
-  '--muted-color': 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
+  '--theme-heading': colorMode.value === 'light' ? '#28232b' : '#fff8f1',
+  '--theme-muted-text': colorMode.value === 'light'
+    ? 'color-mix(in srgb, #28232b 72%, var(--gift-background))'
+    : 'color-mix(in srgb, #ffffff 72%, var(--gift-background))',
+  '--text-color': colorMode.value === 'light' ? '#28232b' : '#fff8f1',
+  '--muted-color': colorMode.value === 'light'
+    ? 'color-mix(in srgb, #28232b 66%, var(--gift-background))'
+    : 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
   '--theme-soft-primary': `color-mix(in srgb, ${designSettings.value.backgroundColor} 82%, ${designSettings.value.primaryColor})`,
   '--theme-accent-text': 'var(--gift-secondary)',
   '--border-color': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
@@ -182,8 +195,10 @@ const siteStyles = computed(() => ({
   '--game-accent': 'var(--gift-secondary)',
   '--game-line': 'var(--border-color)',
   '--game-ink': 'var(--theme-heading)',
-  '--ink': '#f8f6fc',
-  '--muted': 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
+  '--ink': colorMode.value === 'light' ? '#28232b' : '#f8f6fc',
+  '--muted': colorMode.value === 'light'
+    ? 'color-mix(in srgb, #28232b 66%, var(--gift-background))'
+    : 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
   '--line': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
   '--panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 92%, ${designSettings.value.primaryColor})`,
   '--danger': '#ef8290',
@@ -515,6 +530,7 @@ async function sendReply() {
 
     <footer class="gift-footer">
       <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
+      <NuxtLink to="/confidentialite">Confidentialité</NuxtLink>
     </footer>
     <p v-if="musicError" class="music-error-toast" role="status">{{ musicError }}</p>
     <GiftSiteDock

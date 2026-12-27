@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
 
 export const adminRole = pgEnum('admin_role', ['super_admin', 'admin', 'creator'])
 export const siteStatus = pgEnum('gift_site_status', ['draft', 'published', 'suspended'])
@@ -20,6 +20,7 @@ export const adminUsers = pgTable('admin_users', {
   totpRecovery: jsonb('totp_recovery').$type<string[]>().notNull().default([]),
   adminScopes: jsonb('admin_scopes').$type<string[]>().notNull().default([]),
   canCreateSites: boolean('can_create_sites').notNull().default(true),
+  canCreatePermanentSites: boolean('can_create_permanent_sites').notNull().default(false),
   role: adminRole('role').notNull().default('creator'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -45,12 +46,14 @@ export const sites = pgTable('gift_sites', {
   passwordHash: text('password_hash'),
   status: siteStatus('status').notNull().default('draft'),
   publishedAt: timestamp('published_at', { withTimezone: true }),
+  retentionExpiresAt: timestamp('retention_expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, table => [
   check('gift_sites_code_format', sql`${table.code} ~ '^[a-z0-9-]{6,32}$'`),
   check('gift_sites_language_nonempty', sql`length(${table.language}) > 0`),
-  check('gift_sites_intro_animation_check', sql`${table.introAnimation} IN ('cinematic-seal', 'fireworks', 'stardust', 'soft-focus', 'snowfall', 'crt-reveal', 'paper-unfold', 'aurora-wave', 'petal-bloom', 'heart-orbit', 'none')`)
+  check('gift_sites_intro_animation_check', sql`${table.introAnimation} IN ('cinematic-seal', 'fireworks', 'stardust', 'soft-focus', 'snowfall', 'crt-reveal', 'paper-unfold', 'aurora-wave', 'petal-bloom', 'heart-orbit', 'none')`),
+  index('gift_sites_retention_expires_at_idx').on(table.retentionExpiresAt)
 ])
 
 export const siteCreatorAccess = pgTable('site_creator_access', {
@@ -70,6 +73,8 @@ export const invitations = pgTable('admin_invitations', {
   role: adminRole('role').notNull().default('creator'),
   permissions: jsonb('permissions').$type<Record<string, unknown>>().notNull().default({}),
   inviteeName: varchar('invitee_name', { length: 120 }),
+  inviteeEmail: varchar('invitee_email', { length: 320 }),
+  temporaryPasswordHash: text('temporary_password_hash'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   usedAt: timestamp('used_at', { withTimezone: true }),
   acceptedBy: uuid('accepted_by').references(() => adminUsers.id, { onDelete: 'set null' }),
@@ -141,6 +146,20 @@ export const siteReplies = pgTable('gift_site_replies', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   moderatedAt: timestamp('moderated_at', { withTimezone: true })
 })
+
+export const privacyRequests = pgTable('privacy_requests', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: varchar('email', { length: 320 }).notNull(),
+  requestType: varchar('request_type', { length: 24 }).$type<'account' | 'site' | 'content'>().notNull(),
+  siteCode: varchar('site_code', { length: 32 }),
+  details: varchar('details', { length: 1200 }),
+  status: varchar('status', { length: 16 }).$type<'pending' | 'processing' | 'completed'>().notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true })
+}, table => [
+  check('privacy_requests_type_check', sql`${table.requestType} IN ('account', 'site', 'content')`),
+  check('privacy_requests_status_check', sql`${table.status} IN ('pending', 'processing', 'completed')`)
+])
 
 export const siteVisits = pgTable('gift_site_visits', {
   id: uuid('id').defaultRandom().primaryKey(),

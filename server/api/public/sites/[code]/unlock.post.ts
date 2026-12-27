@@ -6,6 +6,7 @@ import { getDatabase } from '../../../../utils/database'
 import { verifyAdminPassword } from '../../../../utils/password.mjs'
 import { clearRateLimit, consumeRateLimit } from '../../../../utils/rate-limit'
 import { grantSiteAccess } from '../../../../utils/site-access'
+import { isSiteRetentionExpired } from '../../../../../shared/site-retention'
 
 const unlockSchema = z.object({
   password: z.string().min(1).max(256)
@@ -29,13 +30,14 @@ export default defineEventHandler(async (event) => {
     .select({
       code: sites.code,
       passwordHash: sites.passwordHash,
-      status: sites.status
+      status: sites.status,
+      retentionExpiresAt: sites.retentionExpiresAt
     })
     .from(sites)
     .where(eq(sites.code, code))
     .limit(1)
 
-  if (!site || site.status !== 'published' || !site.passwordHash) {
+  if (!site || site.status !== 'published' || !site.passwordHash || isSiteRetentionExpired(site.retentionExpiresAt)) {
     throw createError({ statusCode: 404, statusMessage: 'Ce site n’est pas disponible.' })
   }
 

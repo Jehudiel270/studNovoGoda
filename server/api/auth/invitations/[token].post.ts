@@ -4,14 +4,15 @@ import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { adminUsers, invitations, siteCreatorAccess, sites } from '../../../database/schema'
 import { getDatabase } from '../../../utils/database'
-import { hashAdminPassword } from '../../../utils/password.mjs'
+import { hashAdminPassword, verifyAdminPassword } from '../../../utils/password.mjs'
 import { storedInvitationPermissionsSchema } from '../../../../shared/invitation-permissions'
 import { normalizeAdminScopes } from '../../../../shared/admin-scopes'
 
 const registrationSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(320),
-  password: z.string().min(12).max(256)
+  password: z.string().min(12).max(256),
+  temporaryPassword: z.string().max(256).optional().default('')
 })
 
 export default defineEventHandler(async (event) => {
@@ -44,6 +45,17 @@ export default defineEventHandler(async (event) => {
         .limit(1)
       if (!invitation) throw createError({ statusCode: 410, statusMessage: 'Cette invitation est invalide, déjà utilisée ou expirée.' })
 
+      const normalizedEmail = input.data.email.toLowerCase()
+      if (invitation.inviteeEmail && invitation.inviteeEmail !== normalizedEmail) {
+        throw createError({ statusCode: 403, statusMessage: 'L’adresse e-mail ou le mot de passe temporaire ne correspond pas à cette invitation.' })
+      }
+      if (invitation.temporaryPasswordHash) {
+        const temporaryPasswordMatches = await verifyAdminPassword(input.data.temporaryPassword, invitation.temporaryPasswordHash)
+        if (!temporaryPasswordMatches) {
+          throw createError({ statusCode: 403, statusMessage: 'L’adresse e-mail ou le mot de passe temporaire ne correspond pas à cette invitation.' })
+        }
+      }
+
       const permissions = storedInvitationPermissionsSchema.safeParse(invitation.permissions)
       if (!permissions.success) {
         throw createError({ statusCode: 500, statusMessage: 'Les permissions de cette invitation sont invalides.' })
@@ -61,7 +73,7 @@ export default defineEventHandler(async (event) => {
       const [created] = await transaction
         .insert(adminUsers)
         .values({
-          email: input.data.email.toLowerCase(),
+          email: normalizedEmail,
           displayName: input.data.displayName,
           passwordHash,
           canCreateSites: permissions.data.canCreateSites,

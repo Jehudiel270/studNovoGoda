@@ -2,11 +2,16 @@ import { z } from 'zod'
 import { adminScopesSchema } from './admin-scopes.ts'
 
 export const inviteeNameSchema = z.string().trim().min(1).max(120)
+const invitationIdentitySchema = {
+  inviteeName: inviteeNameSchema,
+  inviteeEmail: z.string().trim().email().max(320).transform(value => value.toLowerCase()),
+  temporaryPassword: z.string().min(12).max(256)
+}
 
 export const invitationRequestSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('admin'),
-    inviteeName: inviteeNameSchema,
+    ...invitationIdentitySchema,
     adminScopes: adminScopesSchema,
     allScopes: z.boolean().optional()
   }).refine(value => value.allScopes || value.adminScopes.length > 0, {
@@ -14,12 +19,44 @@ export const invitationRequestSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('creator'),
-    inviteeName: inviteeNameSchema,
+    ...invitationIdentitySchema,
     canCreateSites: z.literal(true)
   }),
   z.object({
     type: z.literal('collaborator'),
-    inviteeName: inviteeNameSchema,
+    ...invitationIdentitySchema,
+    siteId: z.string().uuid(),
+    canEdit: z.boolean(),
+    canPublish: z.boolean(),
+    canManageMedia: z.boolean()
+  }).refine(value => value.canEdit || value.canPublish || value.canManageMedia, {
+    message: 'Accordez au moins une permission.'
+  })
+])
+
+const invitationUpdateIdentitySchema = {
+  inviteeName: inviteeNameSchema,
+  inviteeEmail: z.string().trim().email().max(320).transform(value => value.toLowerCase()).optional(),
+  temporaryPassword: z.string().min(12).max(256).optional()
+}
+
+export const invitationUpdateRequestSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('admin'),
+    ...invitationUpdateIdentitySchema,
+    adminScopes: adminScopesSchema,
+    allScopes: z.boolean().optional()
+  }).refine(value => value.allScopes || value.adminScopes.length > 0, {
+    message: 'Accordez au moins un périmètre à ce compte administrateur.'
+  }),
+  z.object({
+    type: z.literal('creator'),
+    ...invitationUpdateIdentitySchema,
+    canCreateSites: z.literal(true)
+  }),
+  z.object({
+    type: z.literal('collaborator'),
+    ...invitationUpdateIdentitySchema,
     siteId: z.string().uuid(),
     canEdit: z.boolean(),
     canPublish: z.boolean(),
@@ -30,8 +67,12 @@ export const invitationRequestSchema = z.discriminatedUnion('type', [
 ])
 
 export type InvitationRequest = z.infer<typeof invitationRequestSchema>
+type InvitationPermissionInput =
+  | { type: 'admin', adminScopes: z.infer<typeof adminScopesSchema>, allScopes?: boolean }
+  | { type: 'creator', canCreateSites: true }
+  | { type: 'collaborator', siteId: string, canEdit: boolean, canPublish: boolean, canManageMedia: boolean }
 
-export function invitationPermissions(input: InvitationRequest) {
+export function invitationPermissions(input: InvitationPermissionInput) {
   if (input.type === 'admin') {
     return { adminScopes: input.allScopes ? ['overview', 'sites', 'accounts', 'replies', 'letters', 'new-year', 'security', 'media'] : input.adminScopes }
   }

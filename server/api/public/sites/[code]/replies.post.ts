@@ -5,6 +5,7 @@ import { siteReplies, sites } from '../../../../database/schema'
 import { getDatabase } from '../../../../utils/database'
 import { hasSiteAccess } from '../../../../utils/site-access'
 import { consumeRateLimit } from '../../../../utils/rate-limit'
+import { isSiteRetentionExpired } from '../../../../../shared/site-retention'
 
 const replySchema = z.object({
   senderName: z.string().trim().min(1).max(120),
@@ -26,12 +27,12 @@ export default defineEventHandler(async (event) => {
   }
 
   const [site] = await getDatabase()
-    .select({ id: sites.id, code: sites.code, status: sites.status, passwordHash: sites.passwordHash })
+    .select({ id: sites.id, code: sites.code, status: sites.status, passwordHash: sites.passwordHash, retentionExpiresAt: sites.retentionExpiresAt })
     .from(sites)
     .where(eq(sites.code, code))
     .limit(1)
 
-  if (!site || site.status !== 'published') {
+  if (!site || site.status !== 'published' || isSiteRetentionExpired(site.retentionExpiresAt)) {
     throw createError({ statusCode: 404, statusMessage: 'Ce site n’est pas disponible.' })
   }
   if (site.passwordHash && !hasSiteAccess(event, site.code)) {

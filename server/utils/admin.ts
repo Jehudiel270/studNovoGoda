@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { adminUsers, siteCreatorAccess, sites } from '../database/schema'
+import { canAccessAdminScope, hasGlobalSitePermission, type AdminScope } from '../../shared/admin-scopes'
 import { getDatabase } from './database'
 
 export async function requireAdmin(event: Parameters<typeof clearUserSession>[0]) {
@@ -25,25 +26,38 @@ export async function requireAdmin(event: Parameters<typeof clearUserSession>[0]
   return admin
 }
 
+export async function requireAdminScope(
+  event: Parameters<typeof clearUserSession>[0],
+  scope: AdminScope
+) {
+  const admin = await requireAdmin(event)
+  if (!canAccessAdminScope(admin.role, admin.adminScopes, scope)) {
+    throw createError({ statusCode: 403, statusMessage: 'Votre compte ne possède pas le périmètre requis.' })
+  }
+  return admin
+}
+
 export async function requireSitePermission(
   event: Parameters<typeof clearUserSession>[0],
   siteId: string,
-  permission: 'canEdit' | 'canPublish' | 'canManageMedia'
+  permission: 'canEdit' | 'canPublish' | 'canManageMedia' | 'canManageNewYear'
 ) {
   const admin = await requireAdmin(event)
   const db = getDatabase()
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1)
 
   if (!site) throw createError({ statusCode: 404, statusMessage: 'Ce site n’existe pas.' })
-  if (admin.role === 'super_admin' || site.ownerId === admin.id) return { admin, site }
+  const hasGlobalScope = hasGlobalSitePermission(admin.role, admin.adminScopes, permission)
+  if (admin.role === 'super_admin' || site.ownerId === admin.id || hasGlobalScope) return { admin, site }
 
+  const sitePermission = permission === 'canManageNewYear' ? 'canEdit' : permission
   const [grant] = await db
-    .select({ allowed: siteCreatorAccess[permission] })
+    .select({ allowed: siteCreatorAccess[sitePermission] })
     .from(siteCreatorAccess)
     .where(and(
       eq(siteCreatorAccess.siteId, site.id),
       eq(siteCreatorAccess.creatorId, admin.id),
-      eq(siteCreatorAccess[permission], true)
+      eq(siteCreatorAccess[sitePermission], true)
     ))
     .limit(1)
 

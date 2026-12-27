@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { TYPOGRAPHY_CHOICES } from '#shared/typography'
+import { SITE_RETENTION_REMINDER_DAYS } from '#shared/site-retention'
+import { apiStatusMessage } from '~/utils/api-status-message'
 
 definePageMeta({ middleware: 'admin-auth' })
 
@@ -14,12 +16,18 @@ type DashboardSite = {
   status: 'draft' | 'published' | 'suspended'
   updatedAt: string
   visitCount: number
+  retentionExpiresAt: string | null
+  retentionDaysRemaining: number | null
+  canExtendRetention: boolean
 }
 
 const { locale } = useI18n()
 const session = useUserSession()
 const search = ref('')
 const filter = ref('all')
+const sort = ref<'updated-desc' | 'updated-asc' | 'name-asc'>('updated-desc')
+const page = ref(1)
+const pageSize = 8
 const { preset: dashboardTypography, error: typographyError } = useDashboardTypography()
 const sites = ref<DashboardSite[]>([])
 const loading = ref(true)
@@ -28,6 +36,8 @@ const logoutError = ref('')
 const siteActionError = ref('')
 const siteActionId = ref('')
 const duplicateSiteId = ref('')
+const retentionActionId = ref('')
+const retentionNotice = ref('')
 const creatorRegistrationOpen = ref(false)
 const creatorAccessLoading = ref(false)
 const creatorAccessSaving = ref(false)
@@ -38,15 +48,24 @@ useSeoMeta({
   description: 'Gérez vos sites-cadeaux personnalisés pour la nouvelle année.'
 })
 
-const filteredSites = computed(() => sites.value.filter((site) =>
-  `${site.recipientName} ${site.displayName}`.toLocaleLowerCase(locale.value).includes(search.value.toLocaleLowerCase(locale.value))
-  && (filter.value === 'all' || site.status === filter.value)
-))
+const filteredSites = computed(() => {
+  const result = sites.value.filter((site) =>
+    `${site.recipientName} ${site.displayName}`.toLocaleLowerCase(locale.value).includes(search.value.toLocaleLowerCase(locale.value))
+    && (filter.value === 'all' || site.status === filter.value)
+  )
+  return result.sort((left, right) => sort.value === 'name-asc'
+    ? left.displayName.localeCompare(right.displayName, locale.value)
+    : sort.value === 'updated-asc'
+      ? new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime()
+      : new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())
+})
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredSites.value.length / pageSize)))
+const visibleSites = computed(() => filteredSites.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+const firstVisibleSite = computed(() => filteredSites.value.length ? (page.value - 1) * pageSize + 1 : 0)
+const lastVisibleSite = computed(() => Math.min(page.value * pageSize, filteredSites.value.length))
 const publishedSites = computed(() => sites.value.filter(site => site.status === 'published'))
 const draftSites = computed(() => sites.value.filter(site => site.status === 'draft'))
 const totalVisits = computed(() => sites.value.reduce((total, site) => total + site.visitCount, 0))
-const latestPublishedSite = computed(() => publishedSites.value[0])
-const recentSites = computed(() => sites.value.slice(0, 4))
 const displayName = computed(() => session.user.value?.displayName || 'Administrateur')
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
 const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
@@ -59,6 +78,11 @@ const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, {
   month: 'long',
   year: 'numeric'
 }).format(new Date()).toLocaleUpperCase(locale.value))
+
+watch([search, filter, sort], () => { page.value = 1 })
+watch(pageCount, (count) => {
+  if (page.value > count) page.value = count
+})
 
 function statusLabel(status: DashboardSite['status']) {
   return status === 'published' ? 'Publiée' : status === 'suspended' ? 'Suspendue' : 'Brouillon'
@@ -79,6 +103,13 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
+function retentionLabel(site: DashboardSite) {
+  if (site.retentionExpiresAt === null) return 'Conservation à vie'
+  if (site.retentionDaysRemaining === null || site.retentionDaysRemaining <= 0) return 'Échéance dépassée · suppression planifiée'
+  if (site.retentionDaysRemaining === 1) return 'Expire dans 1 jour'
+  return `Expire dans ${site.retentionDaysRemaining} jours`
+}
+
 async function loadSites() {
   loading.value = true
   loadError.value = ''
@@ -89,6 +120,22 @@ async function loadSites() {
     loadError.value = 'Les sites n’ont pas pu être chargés. Réessayez dans un instant.'
   } finally {
     loading.value = false
+  }
+}
+
+async function extendRetention(site: DashboardSite) {
+  retentionNotice.value = ''
+  siteActionError.value = ''
+  retentionActionId.value = site.id
+  try {
+    const updated = await $fetch<{ retentionExpiresAt: string }>(`/api/admin/sites/${site.id}/retention`, { method: 'POST' })
+    await loadSites()
+    retentionNotice.value = `Conservation prolongée jusqu’au ${formatDate(updated.retentionExpiresAt)}.`
+  } catch (error) {
+    console.error('Impossible de prolonger la conservation du site.', error)
+    siteActionError.value = apiStatusMessage(error) || 'La conservation n’a pas pu être prolongée. Réessayez.'
+  } finally {
+    retentionActionId.value = ''
   }
 }
 
@@ -133,16 +180,6 @@ async function signOut() {
     console.error('Impossible de fermer la session administrateur.', error)
     logoutError.value = 'La déconnexion a échoué. Réessayez.'
   }
-}
-
-function apiStatusMessage(error: unknown) {
-  if (!error || typeof error !== 'object') return ''
-  const fetchError = error as { data?: unknown, statusMessage?: unknown }
-  if (fetchError.data && typeof fetchError.data === 'object') {
-    const data = fetchError.data as { statusMessage?: unknown }
-    if (typeof data.statusMessage === 'string' && data.statusMessage.trim()) return data.statusMessage
-  }
-  return typeof fetchError.statusMessage === 'string' ? fetchError.statusMessage : ''
 }
 
 async function performSiteAction(site: DashboardSite, action: 'publish' | 'suspend' | 'rotate-link') {
@@ -201,9 +238,11 @@ onMounted(() => {
         <NuxtLink v-if="hasAdminScope('sites')" to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
         <NuxtLink v-if="hasAdminScope('replies')" to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
         <NuxtLink v-if="hasAdminScope('letters')" to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('media')" to="/admin/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
         <NuxtLink v-if="hasAdminScope('new-year')" to="/admin/new-year" class="nav-item"><UIcon name="i-lucide-sparkles" />Expérience nouvel an</NuxtLink>
         <NuxtLink v-if="hasAdminScope('security')" to="/admin/security" class="nav-item"><UIcon name="i-lucide-shield-check" />Sécurité du compte</NuxtLink>
         <NuxtLink v-if="hasAdminScope('accounts')" to="/admin/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Comptes & permissions</NuxtLink>
+        <NuxtLink v-if="isSuperAdmin" to="/admin/privacy-requests" class="nav-item"><UIcon name="i-lucide-shield" />Confidentialité</NuxtLink>
       </nav>
 
       <div class="sidebar-bottom">
@@ -215,7 +254,7 @@ onMounted(() => {
         </div>
         <button class="profile-button" type="button" aria-label="Se déconnecter" @click="signOut">
           <span class="profile-avatar">{{ initials }}</span>
-          <span class="profile-copy"><strong>{{ displayName }}</strong><small>{{ session.user.value?.role === 'super_admin' ? 'Super administrateur' : 'Créateur' }}</small></span>
+          <span class="profile-copy"><strong>{{ displayName }}</strong><small>{{ session.user.value?.role === 'super_admin' ? 'Super administrateur' : session.user.value?.role === 'admin' ? 'Administrateur' : 'Créateur' }}</small></span>
           <UIcon name="i-lucide-log-out" />
         </button>
       </div>
@@ -241,6 +280,7 @@ onMounted(() => {
       <p v-if="typographyError" class="typography-error" role="status">{{ typographyError }}</p>
       <p v-if="logoutError" class="logout-error" role="alert">{{ logoutError }}</p>
       <p v-if="siteActionError" class="site-action-error" role="alert">{{ siteActionError }}</p>
+      <p v-if="retentionNotice" class="site-retention-notice" role="status">{{ retentionNotice }}</p>
 
       <div class="page-content">
         <section class="welcome-row fade-up">
@@ -302,7 +342,7 @@ onMounted(() => {
           <ScrollReveal class="dashboard-reveal">
           <div id="sites" class="cards-panel surface">
             <header class="panel-heading">
-              <div><h2>Vos sites</h2><p>Vos expériences personnelles, réunies au même endroit.</p></div>
+              <div><h2>Vos sites</h2><p>Recherchez, filtrez et gérez vos expériences.</p></div>
             </header>
             <div class="card-tools">
               <label class="search-control"><UIcon name="i-lucide-search" /><input v-model="search" type="search" placeholder="Rechercher une personne…" aria-label="Rechercher un site"></label>
@@ -311,6 +351,11 @@ onMounted(() => {
                 <option value="draft">Brouillon</option>
                 <option value="published">Publiée</option>
                 <option value="suspended">Suspendue</option>
+              </select>
+              <select v-model="sort" class="filter-control sort-control" aria-label="Trier les sites">
+                <option value="updated-desc">Plus récents</option>
+                <option value="updated-asc">Plus anciens</option>
+                <option value="name-asc">Nom A à Z</option>
               </select>
             </div>
             <div class="cards-list">
@@ -326,9 +371,18 @@ onMounted(() => {
                 <p>{{ canCreateOwnSites ? 'Aucun site n’est encore associé à votre compte.' : 'Aucun site ne vous a encore été partagé. Demandez à un super-administrateur de vous inviter comme collaborateur.' }}</p>
               </div>
               <template v-else>
-                <article v-for="site in filteredSites" :key="site.id" class="person-card">
+                <article v-for="site in visibleSites" :key="site.id" class="person-card">
                   <span class="person-avatar" :class="{ 'person-avatar--green': site.status === 'published', 'person-avatar--rose': site.status === 'suspended' }">{{ site.recipientName.slice(0, 1).toUpperCase() }}<i /></span>
-                  <div class="person-details"><strong>{{ site.displayName }}</strong><small>{{ site.recipientName }} · {{ relationshipLabel(site.relationship) }}</small></div>
+                  <div class="person-details">
+                    <strong>{{ site.displayName }}</strong>
+                    <small>{{ site.recipientName }} · {{ relationshipLabel(site.relationship) }}</small>
+                    <div class="retention-meta" :class="{ 'retention-meta--warning': site.retentionDaysRemaining !== null && site.retentionDaysRemaining <= SITE_RETENTION_REMINDER_DAYS && site.retentionDaysRemaining > 0, 'retention-meta--expired': site.retentionDaysRemaining !== null && site.retentionDaysRemaining <= 0 }">
+                      <small>{{ retentionLabel(site) }}</small>
+                      <button v-if="site.canExtendRetention && site.retentionDaysRemaining !== null && site.retentionDaysRemaining > 0" type="button" :disabled="retentionActionId === site.id" @click="extendRetention(site)">
+                        {{ retentionActionId === site.id ? 'Prolongation…' : '+30 jours' }}
+                      </button>
+                    </div>
+                  </div>
                   <div class="person-style"><span>{{ site.theme }}</span><small>Modifié le {{ formatDate(site.updatedAt) }}</small></div>
                   <span class="status-chip" :class="`status-chip--${site.status}`"><i />{{ statusLabel(site.status) }}</span>
                   <span class="open-count"><UIcon name="i-lucide-eye" />{{ site.visitCount }}</span>
@@ -343,38 +397,15 @@ onMounted(() => {
               </template>
               <p v-if="!loading && !loadError && sites.length > 0 && filteredSites.length === 0" class="empty-search">Aucun site ne correspond à ces critères.</p>
             </div>
-            <footer v-if="!loading && !loadError && sites.length > 0" class="cards-footer"><span>{{ filteredSites.length }} sur {{ sites.length }} site{{ sites.length > 1 ? 's' : '' }}</span></footer>
+            <footer v-if="!loading && !loadError && sites.length > 0" class="cards-footer">
+              <span>{{ firstVisibleSite }}–{{ lastVisibleSite }} sur {{ filteredSites.length }} résultat{{ filteredSites.length > 1 ? 's' : '' }} · {{ sites.length }} site{{ sites.length > 1 ? 's' : '' }} au total</span>
+              <nav v-if="pageCount > 1" class="pagination" aria-label="Pagination des sites">
+                <button type="button" class="pagination-button" :disabled="page === 1" aria-label="Page précédente" @click="page--"><UIcon name="i-lucide-chevron-left" /></button>
+                <span>Page {{ page }} / {{ pageCount }}</span>
+                <button type="button" class="pagination-button" :disabled="page === pageCount" aria-label="Page suivante" @click="page++"><UIcon name="i-lucide-chevron-right" /></button>
+              </nav>
+            </footer>
           </div>
-          </ScrollReveal>
-
-          <ScrollReveal class="dashboard-reveal" :delay="90">
-          <aside class="right-column">
-            <article v-if="latestPublishedSite" class="preview-card surface">
-              <header class="panel-heading panel-heading--compact"><div><h2>Dernier site publié</h2><p>Un aperçu réel de votre création.</p></div></header>
-              <div class="mini-preview" :aria-label="`Aperçu du site de ${latestPublishedSite.displayName}`">
-                <span class="mini-stars" aria-hidden="true">✦ ✧ · ✦</span>
-                <span class="mini-label">CRÉÉ POUR</span>
-                <strong class="serif">{{ latestPublishedSite.displayName }}</strong>
-                <span class="mini-seal"><UIcon name="i-lucide-arrow-up-right" /></span>
-              </div>
-              <div class="preview-meta"><span><i class="status-led" />Publiée</span><span>{{ formatDate(latestPublishedSite.updatedAt) }}</span></div>
-            </article>
-            <article v-else class="preview-card surface empty-preview">
-              <header class="panel-heading panel-heading--compact"><div><h2>Aucun site publié</h2><p>Les aperçus apparaîtront après publication.</p></div></header>
-              <div class="empty-preview-mark"><UIcon name="i-lucide-panels-top-left" /></div>
-            </article>
-
-            <article class="activity-card surface">
-              <header class="panel-heading panel-heading--compact"><div><h2>Modifications récentes</h2><p>Basées sur les dates réelles des sites.</p></div></header>
-              <div class="activity-list">
-                <div v-for="site in recentSites" :key="site.id" class="activity-item">
-                  <span class="activity-icon" :class="site.status === 'published' ? 'activity-icon--rose' : 'activity-icon--gold'"><UIcon :name="site.status === 'published' ? 'i-lucide-send' : 'i-lucide-pen-line'" /></span>
-                  <div><strong>{{ site.displayName }}</strong><p>{{ statusLabel(site.status) }} · {{ relationshipLabel(site.relationship) }}</p><small>{{ formatDate(site.updatedAt) }}</small></div>
-                </div>
-                <p v-if="recentSites.length === 0" class="empty-activity">Aucune modification à afficher.</p>
-              </div>
-            </article>
-          </aside>
           </ScrollReveal>
         </section>
       </div>
@@ -413,10 +444,11 @@ onMounted(() => {
 .person-card:hover{background:linear-gradient(90deg,rgba(215,183,120,.055),transparent 82%);border-bottom-color:rgba(215,183,120,.2)}
 .person-avatar{position:relative;display:grid;width:2.15rem;height:2.15rem;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:.72rem;background:#343027;color:#e8c98d;font-family:var(--font-display);font-size:.95rem}.person-avatar--rose{background:#36252e;color:#e1a3b2}.person-avatar--blue{background:#252d3b;color:#b0bfd8}.person-avatar--green{background:#29352f;color:#b1c4a4}.person-avatar i{position:absolute;right:-.14rem;bottom:-.12rem;width:.42rem;height:.42rem;border:2px solid #1b1e29;border-radius:50%;background:#a6c58e}
 .person-details,.person-style{display:grid;min-width:0;gap:.22rem}.person-details strong{overflow:hidden;color:#e4e0d9;font-size:.71rem;font-weight:630;text-overflow:ellipsis;white-space:nowrap}.person-details small,.person-style small{overflow:hidden;color:#828896;font-size:.59rem;text-overflow:ellipsis;white-space:nowrap}.person-style>span{overflow:hidden;color:#c0b9ab;font-size:.64rem;text-overflow:ellipsis;white-space:nowrap}
+.retention-meta{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.retention-meta>small{color:#818895;font-size:.53rem}.retention-meta--warning>small{color:#e2bf79}.retention-meta--expired>small{color:#e5a5b3}.retention-meta button{padding:.1rem .32rem;border:1px solid rgba(215,183,120,.22);border-radius:.3rem;background:rgba(215,183,120,.07);color:#dfc28c;font-size:.51rem;cursor:pointer}.retention-meta button:hover:not(:disabled){background:rgba(215,183,120,.16)}.retention-meta button:disabled{cursor:wait;opacity:.6}
 .status-chip{display:inline-flex;align-items:center;gap:.35rem;width:max-content;padding:.3rem .48rem;border:1px solid transparent;border-radius:999px;font-size:.58rem}.status-chip i{width:.32rem;height:.32rem;border-radius:50%;background:currentColor}.status-chip--published{border-color:rgba(141,167,143,.16);background:rgba(141,167,143,.08);color:#a8c1a8}.status-chip--draft{border-color:rgba(215,183,120,.15);background:rgba(215,183,120,.07);color:#d9bf8d}
 .status-chip--suspended{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.08);color:#e5a5b3}
 .open-count{display:flex;align-items:center;gap:.3rem;color:#9297a3;font-size:.62rem}.open-count :deep(svg){width:.8rem}.row-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:.12rem;flex-wrap:wrap}.row-menu{display:grid;flex:none;width:1.95rem;height:1.95rem;place-items:center;border:1px solid transparent;border-radius:.55rem;background:transparent;color:#959ba8;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}.row-menu:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(215,183,120,.2);background:rgba(215,183,120,.1);color:#f3dfb6;box-shadow:0 5px 14px rgba(0,0,0,.18)}.row-menu:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}.row-menu:disabled{cursor:wait;opacity:.55}.row-menu :deep(svg){width:.9rem}.row-menu--primary{color:var(--gold-bright)}.row-menu--primary:hover{background:rgba(215,183,120,.16);color:#fff0c8}.cards-footer{display:flex;align-items:center;justify-content:space-between;padding:.75rem .1rem .15rem;color:#777e8b;font-size:.59rem}.empty-search{padding:1.5rem 0;color:#979ba7;font-size:.72rem;text-align:center}
-.empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}
+.empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}.site-retention-notice{margin:.6rem 0 0;color:#a8c1a8;font-size:.6rem}
 .refresh-button{min-height:2rem;padding:.4rem .65rem;font-size:.63rem}.refresh-button :deep(svg){width:.85rem}.is-spinning{animation:spin 1s linear infinite}.empty-preview-mark{display:grid;min-height:11rem;place-items:center;margin:.9rem 0;color:rgba(215,183,120,.45)}.empty-preview-mark :deep(svg){width:2.1rem;height:2.1rem}.empty-activity{padding:.8rem 0;color:var(--muted);font-size:.63rem}
 @keyframes spin{to{transform:rotate(360deg)}}
 .right-column{display:grid;gap:1rem}.preview-card,.activity-card{padding:1rem}.panel-heading--compact h2{font-size:.78rem}.panel-heading--compact p{font-size:.62rem}.mini-preview{position:relative;display:grid;min-height:13rem;align-content:center;justify-items:center;overflow:hidden;margin-top:.9rem;padding:1.1rem;border:1px solid rgba(231,207,156,.2);border-radius:.78rem;background:radial-gradient(ellipse at 50% 30%,rgba(128,97,135,.5),transparent 60%),linear-gradient(155deg,#292536,#1b1b2b 59%,#25221f);text-align:center;isolation:isolate}
@@ -433,6 +465,13 @@ onMounted(() => {
 @media(max-width:600px){.crumb{flex:1;min-width:0;overflow:hidden;white-space:nowrap}.top-actions{min-width:0;flex:none}.help-action{display:none}.typography-control select{width:4.5rem}}
 @media(prefers-reduced-motion:reduce){.fade-up{animation:none}.stat-card,.person-card,.row-menu{transition:none}.stat-card:hover,.row-menu:hover:not(:disabled){transform:none}}
 @media(prefers-reduced-motion:reduce){.is-spinning{animation:none}}
+.dashboard-grid{display:block}
+.cards-footer{flex-wrap:wrap}
+.pagination{display:flex;align-items:center;gap:.55rem}
+.pagination-button{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid var(--line);border-radius:.5rem;background:var(--panel-solid);color:var(--ink);cursor:pointer}
+.pagination-button:disabled{cursor:not-allowed;opacity:.4}
+.pagination-button:not(:disabled):hover{border-color:var(--gold);color:var(--gold-bright)}
+@media(max-width:600px){.card-tools{flex-wrap:wrap}.search-control{flex-basis:100%}.filter-control{flex:1;max-width:none}.cards-footer{align-items:flex-start;flex-direction:column}.pagination{align-self:flex-end}}
 @media(max-width:1400px){
   .person-card{grid-template-columns:2.2rem minmax(0,1fr) 5.3rem minmax(0,10.7rem)}
   .person-style,.open-count{display:none}

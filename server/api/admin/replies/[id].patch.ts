@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm'
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { siteReplies } from '../../../database/schema'
-import { requireSitePermission } from '../../../utils/admin'
+import { requireAdmin, requireSitePermission } from '../../../utils/admin'
+import { hasAdminScope } from '../../../../shared/admin-scopes'
 import { getDatabase } from '../../../utils/database'
 
 const moderationSchema = z.object({
@@ -24,7 +25,10 @@ export default defineEventHandler(async (event) => {
     .limit(1)
   if (!reply) throw createError({ statusCode: 404, statusMessage: 'Cette réponse n’existe pas.' })
 
-  await requireSitePermission(event, reply.siteId, 'canEdit')
+  const admin = await requireAdmin(event)
+  if (!(admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'replies'))) {
+    await requireSitePermission(event, reply.siteId, 'canEdit')
+  }
   const [updated] = await db
     .update(siteReplies)
     .set({

@@ -1,15 +1,19 @@
 import { and, desc, eq, inArray, or } from 'drizzle-orm'
-import { defineEventHandler } from 'h3'
+import { createError, defineEventHandler } from 'h3'
 import { siteCreatorAccess, siteReplies, sites } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
+import { hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
+  if (admin.role === 'admin' && !hasAdminScope(admin.adminScopes, 'replies') && !hasAdminScope(admin.adminScopes, 'sites')) {
+    throw createError({ statusCode: 403, statusMessage: 'Votre compte ne possède pas le périmètre requis.' })
+  }
   const db = getDatabase()
 
   let scope
-  if (admin.role !== 'super_admin') {
+  if (admin.role !== 'super_admin' && !(admin.role === 'admin' && (hasAdminScope(admin.adminScopes, 'replies') || hasAdminScope(admin.adminScopes, 'sites')))) {
     const editableSites = await db
       .select({ siteId: siteCreatorAccess.siteId })
       .from(siteCreatorAccess)

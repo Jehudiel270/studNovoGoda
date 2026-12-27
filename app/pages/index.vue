@@ -15,6 +15,7 @@ useSeoMeta({
         <NuxtLink to="/admin/login" class="primary-button"><UIcon name="i-lucide-log-in" />Accès administrateur</NuxtLink>
       </div>
       <p class="public-home__note"><UIcon name="i-lucide-shield-check" />Les invitations et les comptes restent privés.</p>
+      <NuxtLink to="/confidentialite" class="privacy-link">Confidentialité et suppression des données</NuxtLink>
     </section>
   </main>
 </template>
@@ -32,6 +33,7 @@ useSeoMeta({
 .primary-button:focus-visible{outline:2px solid var(--gold-bright);outline-offset:3px}
 .public-home__note{display:flex;align-items:center;justify-content:center;gap:.45rem;margin:.25rem 0 0;color:var(--muted);font-size:.62rem}
 .public-home__note :deep(svg){width:.9rem;color:var(--green)}
+.privacy-link{color:var(--muted);font-size:.58rem;text-decoration:underline;text-underline-offset:.2em}
 @media(max-width:600px){.public-home{place-items:start center;padding-top:4.5rem}.public-home h1{font-size:clamp(2.1rem,12vw,3.2rem)}}
 @media(prefers-reduced-motion:reduce){.primary-button{transition:none}}
 </style>

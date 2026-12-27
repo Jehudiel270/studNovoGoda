@@ -120,6 +120,79 @@ html[data-contrast="high"] {
   --line: rgba(255,255,255,.32);
 }
 
+html[data-color-mode="light"] {
+  color-scheme: light;
+  --page: #f6f3ed;
+  --page-soft: #ece8df;
+  --panel: rgba(255, 255, 255, .9);
+  --panel-solid: #fffdf9;
+  --panel-raised: #f3efe7;
+  --ink: #26252b;
+  --muted: #686a73;
+  --line: rgba(75, 64, 45, .17);
+  --gold: #8f6a24;
+  --gold-bright: #76551b;
+  --scrollbar-accent: #9a7430;
+  --scrollbar-track: #e9e4da;
+  --primary-color: #8f6a24;
+  --rose: #b7526a;
+  --green: #547b59;
+  --danger: #b83f50;
+  --shadow: 0 24px 70px rgba(53, 42, 25, .12);
+}
+
+html[data-color-mode="light"] body {
+  background:
+    radial-gradient(ellipse at 82% 4%, rgba(107, 89, 134, .07), transparent 30rem),
+    radial-gradient(ellipse at 7% 55%, rgba(116, 94, 65, .06), transparent 27rem),
+    var(--page);
+  color: var(--ink);
+}
+
+html[data-color-mode="light"] .admin-shell .sidebar,
+html[data-color-mode="light"] .admin-shell .topbar,
+html[data-color-mode="light"] .edit-topbar,
+html[data-color-mode="light"] .replies-topbar,
+html[data-color-mode="light"] .invite-topbar {
+  background: rgba(250, 248, 243, .94);
+}
+
+html[data-color-mode="light"] .admin-shell :is(.panel-heading h2, .person-details strong, .person-style > span, .activity-item strong),
+html[data-color-mode="light"] .field-label,
+html[data-color-mode="light"] .edit-page .field-label,
+html[data-color-mode="light"] .replies-page .reply-message {
+  color: var(--ink);
+}
+
+select {
+  appearance: none;
+  padding-right: 2.25rem;
+  color-scheme: inherit;
+  border-color: var(--line);
+  border-radius: .65rem;
+  background-color: var(--panel-solid);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23d7b778' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right .75rem center !important;
+  background-size: .85rem !important;
+  color: var(--ink);
+  accent-color: var(--gold);
+}
+
+html[data-color-mode="light"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238f6a24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+select option {
+  background: var(--panel-solid);
+  color: var(--ink);
+}
+
+select:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 html[data-effects="reduced"] *,
 html[data-effects="reduced"] *::before,
 html[data-effects="reduced"] *::after {

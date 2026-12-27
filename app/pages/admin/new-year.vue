@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { newYearDefaults, newYearRanges, type NewYearSettings } from '~~/shared/new-year'
 definePageMeta({ middleware: 'admin-auth' })
-const { data: sites } = await useFetch<{ id: string, recipientName?: string, displayName?: string, code?: string }[]>('/api/admin/sites')
+const { data: sites } = await useFetch<{ id: string, recipientName?: string, displayName?: string, code?: string }[]>('/api/admin/new-year/sites')
 const id = ref(''), message = ref('')
 const form = ref<Record<string, string | number | boolean>>({ ...newYearDefaults })
 const busy = ref(false)

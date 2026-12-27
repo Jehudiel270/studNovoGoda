@@ -80,6 +80,24 @@ export function normalizeGiftGalleryItems(value: unknown): GiftGallerySelection[
   return result
 }
 
+export function gallerySelectionsFromHtml(
+  html: unknown,
+  media: Array<{ id: string, secureUrl: string }>
+): GiftGallerySelection[] {
+  if (typeof html !== 'string' || !html.trim()) return []
+
+  const sources = new Set<string>()
+  const imageSourcePattern = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
+  for (const match of html.matchAll(imageSourcePattern)) {
+    const source = (match[1] ?? match[2] ?? match[3] ?? '').replace(/&amp;/gi, '&').trim()
+    if (source) sources.add(source)
+  }
+
+  return media
+    .filter(asset => sources.has(asset.secureUrl))
+    .map(asset => ({ mediaId: asset.id, caption: '', animation: 'fade-up' }))
+}
+
 export function resolveGiftGalleryItems(
   selections: unknown,
   media: Array<{

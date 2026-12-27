@@ -3,11 +3,11 @@ import { createError, defineEventHandler } from 'h3'
 import { adminUsers, siteCreatorAccess, sites } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
-import { normalizeAdminScopes } from '../../../shared/admin-scopes'
+import { hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && !normalizeAdminScopes(admin.adminScopes).includes('accounts')) {
+  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
     throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas gérer les comptes et permissions.' })
   }
 
@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
       displayName: adminUsers.displayName,
       email: adminUsers.email,
       canCreateSites: adminUsers.canCreateSites,
+      canCreatePermanentSites: adminUsers.canCreatePermanentSites,
       role: adminUsers.role,
       adminScopes: adminUsers.adminScopes,
       isActive: adminUsers.isActive,

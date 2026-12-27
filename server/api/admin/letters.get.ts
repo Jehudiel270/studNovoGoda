@@ -1,9 +1,9 @@
 import { defineEventHandler } from 'h3'
 import { DEFAULT_GIFT_LETTER_MEANINGS, normalizeGiftLetterMeanings } from '#shared/letter-experience'
-import { requireAdmin } from '../../utils/admin'
+import { requireAdminScope } from '../../utils/admin'
 
 export default defineEventHandler(async (event) => {
-  const admin = await requireAdmin(event)
+  const admin = await requireAdminScope(event, 'letters')
   return {
     meanings: {
       ...DEFAULT_GIFT_LETTER_MEANINGS,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { normalizeGiftGalleryItems, resolveGiftGalleryItems } from './gallery-experience.ts'
+import { gallerySelectionsFromHtml, normalizeGiftGalleryItems, resolveGiftGalleryItems } from './gallery-experience.ts'
 
 const firstId = 'c0a80101-0000-4000-8000-000000000001'
 const secondId = 'c0a80101-0000-4000-8000-000000000002'
@@ -34,6 +34,18 @@ test('resolves only selected image assets owned by the requested site', () => {
     caption: 'Notre moment',
     animation: 'zoom-in'
   }])
+})
+
+test('migrates images previously inserted as rich text into gallery selections', () => {
+  const selections = gallerySelectionsFromHtml(
+    '<p><img src="https://images.example/one.jpg?width=800&amp;quality=auto" alt="Souvenir"></p><img src="https://external.example/photo.jpg">',
+    [
+      { id: firstId, secureUrl: 'https://images.example/one.jpg?width=800&quality=auto' },
+      { id: secondId, secureUrl: 'https://images.example/two.jpg' }
+    ]
+  )
+
+  assert.deepEqual(selections, [{ mediaId: firstId, caption: '', animation: 'fade-up' }])
 })
 
 test('keeps rich captions safe and accepts galleries larger than the former 100-image cap', () => {

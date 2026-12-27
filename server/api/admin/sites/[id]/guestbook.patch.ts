@@ -5,7 +5,7 @@ import { requireSitePermission } from '../../../../utils/admin'
 import { getDatabase } from '../../../../utils/database'
 
 export default defineEventHandler(async (event) => {
-  const { site } = await requireSitePermission(event, z.string().uuid().parse(getRouterParam(event, 'id')), 'canEdit')
+  const { site } = await requireSitePermission(event, z.string().uuid().parse(getRouterParam(event, 'id')), 'canManageNewYear')
   const db = getDatabase()
   const { entry, action } = await readValidatedBody(event, z.object({ entry: z.string().uuid(), action: z.enum(['approve', 'delete']) }).parse)
   const own = and(eq(n.id, entry), eq(n.siteId, site.id))

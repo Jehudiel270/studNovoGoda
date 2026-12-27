@@ -8,7 +8,7 @@ import { GIFT_THEME_CHOICES } from '#shared/gift-themes'
 import { htmlToPlainText } from '#shared/rich-text'
 import { lettersForName, normalizeGiftLetterMeanings, resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { isSecureGiftImageUrl, normalizeGiftTravelStops } from '#shared/travel-experience'
-import { validateSiteMediaUpload } from '#shared/site-media-upload'
+import { MAX_SITE_MEDIA_BYTES, validateSiteMediaUpload } from '#shared/site-media-upload'
 import { z } from 'zod'
 
 definePageMeta({ middleware: 'admin-auth' })
@@ -68,6 +68,7 @@ const galleryUploadMessage = ref('')
 const galleryUploadError = ref('')
 const galleryUploaded = ref(false)
 const galleryLayout = ref<GalleryLayout>('masonry')
+const keepForever = ref(false)
 const selectedVideoFiles = ref<File[]>([])
 const videoPreviewUrls = ref<string[]>([])
 const videoAltTexts = ref<string[]>([])
@@ -87,6 +88,10 @@ const designSettings = ref<GiftDesignSettings>(normalizeGiftDesignSettings(DEFAU
 const hydrated = ref(false)
 const password = ref('')
 const passwordConfirmation = ref('')
+const session = useUserSession()
+const canChoosePermanentRetention = computed(() =>
+  session.user.value?.role === 'super_admin' || session.user.value?.canCreatePermanentSites === true
+)
 const gameSettings = ref<GiftGameSettings>(normalizeGiftGameSettings(DEFAULT_GIFT_GAME_SETTINGS))
 const activeContentSlug = ref('lettre')
 const form = reactive({
@@ -455,6 +460,7 @@ async function createDraft() {
         theme: form.theme,
         typography: form.typography,
         introAnimation: form.introAnimation,
+        keepForever: canChoosePermanentRetention.value && keepForever.value,
         password: password.value,
         sections: buildSections(false)
       }
@@ -634,7 +640,7 @@ function selectVideos(event: Event) {
       continue
     }
     if (validationError === 'size') {
-      videoUploadError.value = 'Chaque vidéo doit peser 100 Mo maximum.'
+      videoUploadError.value = `Chaque vidéo doit peser ${MAX_SITE_MEDIA_BYTES.video / 1024 / 1024} Mio maximum.`
       continue
     }
     validFiles.push(file)
@@ -1079,7 +1085,7 @@ async function copyRecipientPassword() {
                 <label class="gallery-file-drop" for="souvenir-videos">
                   <UIcon name="i-lucide-video" />
                   <strong>Choisir des vidéos</strong>
-                  <small>MP4, WebM ou MOV · 100 Mo par vidéo · 10 minutes maximum</small>
+                  <small>MP4, WebM ou MOV · 100 Mio par vidéo · 10 minutes maximum</small>
                   <input id="souvenir-videos" class="gallery-file-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" multiple :disabled="Boolean(createdDraft) || videosUploading" @change="selectVideos">
                 </label>
                 <div v-if="selectedVideoFiles.length" class="gallery-upload-grid">
@@ -1355,6 +1361,11 @@ async function copyRecipientPassword() {
                 <div><dt>Message principal</dt><dd>{{ messageText.length }} caractères</dd></div>
                 <div v-if="form.sectionSlugs.includes('jeux')"><dt>Activités</dt><dd>{{ gameSettings.enabledGames.length }} sélectionnée{{ gameSettings.enabledGames.length === 1 ? '' : 's' }}</dd></div>
               </dl>
+              <label v-if="canChoosePermanentRetention" class="lifetime-choice">
+                <input v-model="keepForever" type="checkbox" :disabled="Boolean(createdDraft)">
+                <span><strong>Conserver ce site à vie</strong><small>Cette décision est appliquée lors de la création et ne peut pas être modifiée ensuite.</small></span>
+              </label>
+              <p v-else class="retention-note">Le site sera conservé 30 jours. Vous pourrez le prolonger depuis le tableau de bord avant son échéance.</p>
             </div>
           </template>
 
@@ -1418,6 +1429,7 @@ async function copyRecipientPassword() {
 .required-legend span{color:#e99faa;font-size:.7rem;font-weight:700}
 .field-help{color:#858b98;font-size:.58rem;font-weight:400;line-height:1.5}
 .section-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.62rem}
+.lifetime-choice{display:flex;align-items:flex-start;gap:.65rem;margin-top:.9rem;padding:.8rem;border:1px solid rgba(215,183,120,.22);border-radius:.72rem;background:rgba(215,183,120,.05);cursor:pointer}.lifetime-choice input{margin:.18rem 0 0;accent-color:var(--gold)}.lifetime-choice span{display:grid;gap:.22rem}.lifetime-choice strong{color:var(--ink);font-size:.66rem}.lifetime-choice small,.retention-note{color:var(--muted);font-size:.59rem;line-height:1.5}.retention-note{margin:.8rem 0 0}
 .section-choice{display:flex;min-height:4.5rem;align-items:center;gap:.65rem;padding:.65rem;border:1px solid rgba(226,205,161,.12);border-radius:.78rem;background:rgba(7,9,15,.24);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
 .section-choice:hover{transform:translateY(-2px);border-color:rgba(215,183,120,.34)}
 .section-choice--selected{border-color:rgba(215,183,120,.42);background:rgba(215,183,120,.055)}

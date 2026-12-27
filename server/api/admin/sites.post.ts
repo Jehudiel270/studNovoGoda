@@ -10,6 +10,8 @@ import { createError, defineEventHandler, readBody } from 'h3'
 import { hashAdminPassword } from '../../utils/password.mjs'
 import { getDatabase } from '../../utils/database'
 import { requireAdmin } from '../../utils/admin'
+import { hasAdminScope } from '../../../shared/admin-scopes'
+import { createSiteRetentionExpiry } from '../../../shared/site-retention'
 import { siteSections, sites } from '../../database/schema'
 
 const sectionSchema = z.object({
@@ -49,6 +51,7 @@ const createSiteSchema = z.object({
   theme: z.string().trim().min(1).max(48).default('night-gold'),
   typography: z.string().refine(isTypographyPreset).default(DEFAULT_TYPOGRAPHY),
   introAnimation: z.string().refine(isIntroAnimation).default(DEFAULT_INTRO_ANIMATION),
+  keepForever: z.boolean().default(false),
   password: z.string().min(12).max(256),
   sections: z.array(sectionSchema).max(20).default([])
 })
@@ -59,7 +62,10 @@ function createSiteCode() {
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && !admin.canCreateSites) {
+  if (admin.role === 'admin' && !hasAdminScope(admin.adminScopes, 'sites')) {
+    throw createError({ statusCode: 403, statusMessage: 'Le périmètre de gestion des sites est requis pour créer un site.' })
+  }
+  if (admin.role === 'creator' && !admin.canCreateSites) {
     throw createError({ statusCode: 403, statusMessage: 'Ce compte est invité comme collaborateur et ne peut pas créer de sites.' })
   }
   const input = createSiteSchema.safeParse(await readBody(event))
@@ -70,9 +76,13 @@ export default defineEventHandler(async (event) => {
       data: input.error.flatten()
     })
   }
+  if (input.data.keepForever && admin.role !== 'super_admin' && !admin.canCreatePermanentSites) {
+    throw createError({ statusCode: 403, statusMessage: 'Le super-administrateur doit autoriser la conservation à vie pour ce compte.' })
+  }
 
   const db = getDatabase()
   const passwordHash = await hashAdminPassword(input.data.password)
+  const createdAt = new Date()
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = createSiteCode()
@@ -94,9 +104,11 @@ export default defineEventHandler(async (event) => {
             theme: input.data.theme,
             typography: input.data.typography,
             introAnimation: input.data.introAnimation,
-            passwordHash
+            passwordHash,
+            createdAt,
+            retentionExpiresAt: createSiteRetentionExpiry(createdAt, input.data.keepForever)
           })
-          .returning({ id: sites.id, code: sites.code, status: sites.status, createdAt: sites.createdAt })
+          .returning({ id: sites.id, code: sites.code, status: sites.status, createdAt: sites.createdAt, retentionExpiresAt: sites.retentionExpiresAt })
 
         if (!site) throw createError({ statusCode: 500, statusMessage: 'Le site créé n’a pas pu être relu.' })
 

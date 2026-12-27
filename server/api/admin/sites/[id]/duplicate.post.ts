@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { siteSections, sites } from '../../../../database/schema'
 import { requireSitePermission } from '../../../../utils/admin'
 import { getDatabase } from '../../../../utils/database'
+import { createSiteRetentionExpiry } from '../../../../../shared/site-retention'
 
 function createSiteCode() {
   return randomBytes(6).toString('hex')
@@ -15,6 +16,7 @@ export default defineEventHandler(async (event) => {
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Identifiant de site invalide.' })
   const { admin, site } = await requireSitePermission(event, id.data, 'canEdit')
   const db = getDatabase()
+  const createdAt = new Date()
 
   const sections = await db
     .select({
@@ -48,7 +50,9 @@ export default defineEventHandler(async (event) => {
             typography: site.typography,
             introAnimation: site.introAnimation,
             passwordHash: site.passwordHash,
-            status: 'draft'
+            status: 'draft',
+            createdAt,
+            retentionExpiresAt: createSiteRetentionExpiry(createdAt, false)
           })
           .returning({ id: sites.id, code: sites.code })
         if (!copy) throw createError({ statusCode: 500, statusMessage: 'La copie du site n’a pas pu être créée.' })

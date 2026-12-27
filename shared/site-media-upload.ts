@@ -6,7 +6,7 @@ const EXPECTED_TYPES: Record<SiteMediaKind, Record<string, string>> = {
   video: { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }
 }
 
-const MAX_BYTES: Record<SiteMediaKind, number> = {
+export const MAX_SITE_MEDIA_BYTES: Record<SiteMediaKind, number> = {
   image: 12 * 1024 * 1024,
   video: 100 * 1024 * 1024
 }
@@ -20,6 +20,6 @@ export function validateSiteMediaUpload(
   const contentType = file.contentType.trim().toLowerCase()
 
   if (!expectedType || (contentType !== '' && contentType !== 'application/octet-stream' && contentType !== expectedType)) return 'type'
-  if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > MAX_BYTES[kind]) return 'size'
+  if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > MAX_SITE_MEDIA_BYTES[kind]) return 'size'
   return null
 }

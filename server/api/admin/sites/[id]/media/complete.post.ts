@@ -5,9 +5,10 @@ import { siteMedia, sites } from '../../../../../database/schema'
 import { requireSitePermission } from '../../../../../utils/admin'
 import { getCloudinary, isCloudinaryResourceInFolder } from '../../../../../utils/cloudinary'
 import { getDatabase } from '../../../../../utils/database'
+import { MAX_SITE_MEDIA_BYTES } from '../../../../../../shared/site-media-upload'
 
-const MAX_IMAGE_BYTES = 12 * 1024 * 1024
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024
+const MAX_IMAGE_BYTES = MAX_SITE_MEDIA_BYTES.image
+const MAX_VIDEO_BYTES = MAX_SITE_MEDIA_BYTES.video
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp'])
 const VIDEO_FORMATS = new Set(['mp4', 'webm', 'mov'])
 

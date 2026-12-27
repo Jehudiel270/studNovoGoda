@@ -79,6 +79,7 @@ export default defineEventHandler(async (event) => {
       displayName: authenticatedAdmin.displayName,
       role: authenticatedAdmin.role,
       canCreateSites: authenticatedAdmin.canCreateSites,
+      canCreatePermanentSites: authenticatedAdmin.canCreatePermanentSites,
       adminScopes: authenticatedAdmin.adminScopes
     }
   })
@@ -103,6 +104,7 @@ export default defineEventHandler(async (event) => {
       displayName: authenticatedAdmin.displayName,
       role: authenticatedAdmin.role,
       canCreateSites: authenticatedAdmin.canCreateSites,
+      canCreatePermanentSites: authenticatedAdmin.canCreatePermanentSites,
       adminScopes: authenticatedAdmin.adminScopes
     }
   }

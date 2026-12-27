@@ -23,3 +23,23 @@ export function normalizeAdminScopes(value: unknown): AdminScope[] {
 export function hasAdminScope(scopes: unknown, scope: AdminScope): boolean {
   return normalizeAdminScopes(scopes).includes(scope)
 }
+
+export function canGrantAdminScopes(granted: unknown, requested: unknown): boolean {
+  const available = new Set(normalizeAdminScopes(granted))
+  return normalizeAdminScopes(requested).every(scope => available.has(scope))
+}
+
+export function canAccessAdminScope(role: string, scopes: unknown, scope: AdminScope): boolean {
+  return role === 'super_admin' || (role === 'admin' && hasAdminScope(scopes, scope))
+}
+
+export function hasGlobalSitePermission(
+  role: string,
+  scopes: unknown,
+  permission: 'canEdit' | 'canPublish' | 'canManageMedia' | 'canManageNewYear'
+): boolean {
+  if (role !== 'admin') return false
+  if (hasAdminScope(scopes, 'sites')) return true
+  if (permission === 'canManageMedia' && hasAdminScope(scopes, 'media')) return true
+  return permission === 'canManageNewYear' && hasAdminScope(scopes, 'new-year')
+}

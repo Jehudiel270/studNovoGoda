@@ -5,8 +5,8 @@ import { z } from 'zod'
 import { htmlToPlainText } from '#shared/rich-text'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops } from '#shared/travel-experience'
-import { normalizeGiftGalleryItems } from '#shared/gallery-experience'
-import { siteSections, sites } from '../../../database/schema'
+import { gallerySelectionsFromHtml, normalizeGiftGalleryItems } from '#shared/gallery-experience'
+import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 
@@ -64,6 +64,7 @@ export default defineEventHandler(async (event) => {
 
   const sections = await db
     .select({
+      id: siteSections.id,
       slug: siteSections.slug,
       kind: siteSections.kind,
       content: siteSections.content
@@ -73,6 +74,26 @@ export default defineEventHandler(async (event) => {
 
   if (!sections.some(section => section.slug === 'accueil')) {
     throw createError({ statusCode: 409, statusMessage: 'Ajoutez un chapitre Accueil avant la publication.' })
+  }
+
+  const gallerySections = sections.filter(section => section.kind === 'gallery')
+  if (gallerySections.some(section => normalizeGiftGalleryItems(section.content.galleryItems).length === 0)) {
+    const images = await db
+      .select({ id: siteMedia.id, secureUrl: siteMedia.secureUrl })
+      .from(siteMedia)
+      .where(and(eq(siteMedia.siteId, site.id), eq(siteMedia.kind, 'image')))
+
+    for (const section of gallerySections) {
+      if (normalizeGiftGalleryItems(section.content.galleryItems).length) continue
+      const migratedItems = gallerySelectionsFromHtml(section.content.html, images)
+      if (!migratedItems.length) continue
+
+      section.content.galleryItems = migratedItems
+      await db
+        .update(siteSections)
+        .set({ content: section.content, updatedAt: new Date() })
+        .where(eq(siteSections.id, section.id))
+    }
   }
 
   const incompleteSection = sections.find((section) => {

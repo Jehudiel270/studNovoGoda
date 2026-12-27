@@ -6,6 +6,7 @@ const showFloatingActionDock = computed(() => !route.path.startsWith('/v/'))
 <template>
   <UApp>
     <NuxtPage />
+    <ColorModeToggle />
     <FloatingActionDock v-if="showFloatingActionDock" />
   </UApp>
 </template>

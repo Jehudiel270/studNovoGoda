@@ -10,6 +10,16 @@ type SiteGrant = {
   canPublish: boolean
   canManageMedia: boolean
 }
+
+async function copyTemporaryPassword() {
+  try {
+    await navigator.clipboard.writeText(lastTemporaryPassword.value)
+    notice.value = 'Mot de passe temporaire copié. Transmettez-le séparément du lien.'
+  } catch (error) {
+    console.error('Impossible de copier le mot de passe temporaire.', error)
+    actionError.value = 'La copie du mot de passe a échoué. Sélectionnez-le pour le copier manuellement.'
+  }
+}
 type InvitationPermissions = {
   adminScopes?: string[]
   siteId?: string
@@ -21,6 +31,7 @@ type InvitationPermissions = {
 type InvitationItem = {
   id: string
   inviteeName: string
+  inviteeEmail: string | null
   permissions: InvitationPermissions
   expiresAt: string
   usedAt: string | null
@@ -37,6 +48,7 @@ type CreatorItem = {
   role?: 'super_admin' | 'admin' | 'creator'
   adminScopes?: string[]
   canCreateSites: boolean
+  canCreatePermanentSites: boolean
   isActive: boolean
   createdAt: string
   siteAccess: SiteGrant[]
@@ -44,6 +56,8 @@ type CreatorItem = {
 type InvitationDraft = {
   id: string
   inviteeName: string
+  inviteeEmail: string
+  temporaryPassword: string
   type: 'admin' | 'creator' | 'collaborator'
   adminScopes: string[]
   allScopes: boolean
@@ -54,6 +68,7 @@ type InvitationDraft = {
 }
 type CreatorDraft = {
   canCreateSites: boolean
+  canCreatePermanentSites: boolean
   adminScopes: string[]
   isActive: boolean
   siteAccess: SiteGrant[]
@@ -78,6 +93,8 @@ const inviteMode = ref<'admin' | 'creator' | 'collaborator'>('creator')
 const inviteAdminAllScopes = ref(false)
 const inviteAdminScopes = ref<string[]>(['overview', 'sites'])
 const inviteeName = ref('')
+const inviteeEmail = ref('')
+const temporaryPassword = ref('')
 const siteId = ref('')
 const canEdit = ref(true)
 const canPublish = ref(false)
@@ -86,6 +103,8 @@ const creating = ref(false)
 const inviteUrl = ref('')
 const expiresAt = ref('')
 const lastInviteeName = ref('')
+const lastInviteeEmail = ref('')
+const lastTemporaryPassword = ref('')
 const copied = ref(false)
 const invitationDraft = ref<InvitationDraft | null>(null)
 const invitationSavingId = ref('')
@@ -139,16 +158,20 @@ async function createInvitation() {
   inviteUrl.value = ''
   copied.value = false
   lastInviteeName.value = inviteeName.value
+  lastInviteeEmail.value = inviteeEmail.value
+  lastTemporaryPassword.value = temporaryPassword.value
   try {
     const invitation = await $fetch<{ token: string, expiresAt: string }>('/api/admin/invitations', {
       method: 'POST',
       body: inviteMode.value === 'admin'
-        ? { type: 'admin', inviteeName: inviteeName.value, allScopes: inviteAdminAllScopes.value, adminScopes: inviteAdminScopes.value }
+        ? { type: 'admin', inviteeName: inviteeName.value, inviteeEmail: inviteeEmail.value, temporaryPassword: temporaryPassword.value, allScopes: inviteAdminAllScopes.value, adminScopes: inviteAdminScopes.value }
         : inviteMode.value === 'creator'
-          ? { type: 'creator', inviteeName: inviteeName.value, canCreateSites: true }
+          ? { type: 'creator', inviteeName: inviteeName.value, inviteeEmail: inviteeEmail.value, temporaryPassword: temporaryPassword.value, canCreateSites: true }
           : {
             type: 'collaborator',
             inviteeName: inviteeName.value,
+            inviteeEmail: inviteeEmail.value,
+            temporaryPassword: temporaryPassword.value,
             siteId: siteId.value,
             canEdit: canEdit.value,
             canPublish: canPublish.value,
@@ -158,6 +181,8 @@ async function createInvitation() {
     inviteUrl.value = `${window.location.origin}/admin/invite/${invitation.token}`
     expiresAt.value = invitation.expiresAt
     inviteeName.value = ''
+    inviteeEmail.value = ''
+    temporaryPassword.value = ''
     activeTab.value = 'invitations'
     notice.value = 'Invitation créée. Copiez son lien et transmettez-le à la personne indiquée.'
     await loadManagement()
@@ -182,9 +207,13 @@ async function copyInvitation() {
 
 function beginInvitationEdit(invitation: InvitationItem) {
   clearFeedback()
+  inviteUrl.value = ''
+  lastTemporaryPassword.value = ''
   invitationDraft.value = {
     id: invitation.id,
     inviteeName: invitation.inviteeName === 'Personne invitée' ? '' : invitation.inviteeName,
+    inviteeEmail: invitation.inviteeEmail ?? '',
+    temporaryPassword: '',
     adminScopes: invitation.permissions.adminScopes ?? [],
     allScopes: (invitation.permissions.adminScopes?.length ?? 0) >= 8,
     type: invitation.permissions.adminScopes !== undefined
@@ -203,15 +232,21 @@ async function saveInvitationEdit() {
   const draft = invitationDraft.value
   if (!draft) return
   clearFeedback()
+  const changedTemporaryPassword = draft.temporaryPassword
   invitationSavingId.value = draft.id
   try {
+    const identity = {
+      inviteeName: draft.inviteeName,
+      inviteeEmail: draft.inviteeEmail,
+      temporaryPassword: draft.temporaryPassword || undefined
+    }
     const body = draft.type === 'admin'
-      ? { type: 'admin', inviteeName: draft.inviteeName, allScopes: draft.allScopes, adminScopes: draft.adminScopes }
+      ? { type: 'admin', ...identity, allScopes: draft.allScopes, adminScopes: draft.adminScopes }
       : draft.type === 'creator'
-        ? { type: 'creator', inviteeName: draft.inviteeName, canCreateSites: true }
+        ? { type: 'creator', ...identity, canCreateSites: true }
         : {
           type: 'collaborator',
-          inviteeName: draft.inviteeName,
+          ...identity,
           siteId: draft.siteId,
           canEdit: draft.canEdit,
           canPublish: draft.canPublish,
@@ -219,7 +254,13 @@ async function saveInvitationEdit() {
         }
     await $fetch(`/api/admin/invitations/${draft.id}`, { method: 'PATCH', body })
     invitationDraft.value = null
-    notice.value = 'Les droits de cette invitation ont été mis à jour.'
+    if (changedTemporaryPassword) {
+      lastTemporaryPassword.value = changedTemporaryPassword
+      inviteUrl.value = ''
+      notice.value = 'Mot de passe temporaire renouvelé. Le lien initial reste valable; transmettez ce nouveau mot de passe séparément.'
+    } else {
+      notice.value = 'Les droits de cette invitation ont été mis à jour.'
+    }
     await loadManagement()
   } catch (error) {
     console.error('Impossible de modifier les droits de l’invitation.', error)
@@ -255,6 +296,7 @@ function beginCreatorEdit(creator: CreatorItem) {
   editingCreatorId.value = creator.id
   creatorDraft.value = {
     canCreateSites: creator.canCreateSites,
+    canCreatePermanentSites: creator.canCreatePermanentSites,
     adminScopes: creator.adminScopes ?? [],
     isActive: creator.isActive,
     siteAccess: creator.siteAccess.map(grant => ({ ...grant })),
@@ -310,6 +352,7 @@ async function saveCreatorAccess(creator: CreatorItem) {
         canCreateSites: draft.canCreateSites,
         adminScopes: draft.adminScopes,
         isActive: draft.isActive,
+        ...(isSuperAdmin.value ? { canCreatePermanentSites: draft.canCreatePermanentSites } : {}),
         siteAccess: draft.siteAccess.map(({ siteId: grantSiteId, canEdit: edit, canPublish: publish, canManageMedia: media }) => ({
           siteId: grantSiteId,
           canEdit: edit,
@@ -370,7 +413,7 @@ function formatDate(value: string) {
 
     <section class="invite-shell">
       <header class="invite-heading">
-        <p class="eyebrow">ESPACE SUPER-ADMINISTRATEUR</p>
+        <p class="eyebrow">ESPACE ADMINISTRATION</p>
         <h1 class="serif">Invitations &amp; <em>accès.</em></h1>
         <p>Invitez une personne par son prénom, suivez l’état de son lien et ajustez ses permissions après son inscription.</p>
       </header>
@@ -386,7 +429,7 @@ function formatDate(value: string) {
         <nav class="invite-tabs" aria-label="Gestion des invitations">
           <button type="button" :aria-pressed="activeTab === 'create'" :class="{ selected: activeTab === 'create' }" @click="activeTab = 'create'; clearFeedback()">Nouvelle invitation</button>
           <button type="button" :aria-pressed="activeTab === 'invitations'" :class="{ selected: activeTab === 'invitations' }" @click="activeTab = 'invitations'; clearFeedback()">Invitations <span>{{ invitations.length }}</span></button>
-          <button type="button" :aria-pressed="activeTab === 'members'" :class="{ selected: activeTab === 'members' }" @click="activeTab = 'members'; clearFeedback()">Comptes créateurs <span>{{ creators.length }}</span></button>
+          <button type="button" :aria-pressed="activeTab === 'members'" :class="{ selected: activeTab === 'members' }" @click="activeTab = 'members'; clearFeedback()">Comptes <span>{{ creators.length }}</span></button>
         </nav>
 
         <p v-if="loadingError" class="feedback error" role="alert">{{ loadingError }}</p>
@@ -398,6 +441,13 @@ function formatDate(value: string) {
           <div class="card-heading"><div><p class="eyebrow">01 · PERSONNE INVITÉE</p><h2>À qui envoyer l’accès ?</h2></div><UIcon name="i-lucide-user-round-plus" /></div>
           <label class="field-label">Prénom de la personne <span class="required">*</span>
             <input v-model.trim="inviteeName" class="field-control" autocomplete="given-name" maxlength="120" required placeholder="Ex. Camille">
+          </label>
+          <label class="field-label">Adresse e-mail <span class="required">*</span>
+            <input v-model.trim="inviteeEmail" class="field-control" type="email" autocomplete="email" maxlength="320" required placeholder="camille@exemple.fr">
+          </label>
+          <label class="field-label">Mot de passe temporaire <span class="required">*</span>
+            <input v-model="temporaryPassword" class="field-control" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+            <small class="field-help">12 caractères minimum. À transmettre séparément du lien; il sera demandé avant le choix du mot de passe définitif.</small>
           </label>
 
           <fieldset class="invite-modes">
@@ -461,11 +511,11 @@ function formatDate(value: string) {
             <p v-if="!canEdit && !canPublish && !canManageMedia" class="field-help">Choisissez au moins une autorisation pour activer l’invitation.</p>
           </template>
 
-          <button class="primary-button" type="submit" :disabled="creating || !inviteeName.trim() || (inviteMode === 'admin' && !inviteAdminAllScopes && !inviteAdminScopes.length) || (inviteMode === 'collaborator' && (!siteId || (!canEdit && !canPublish && !canManageMedia)))">
+          <button class="primary-button" type="submit" :disabled="creating || !inviteeName.trim() || !inviteeEmail.trim() || temporaryPassword.length < 12 || (inviteMode === 'admin' && !inviteAdminAllScopes && !inviteAdminScopes.length) || (inviteMode === 'collaborator' && (!siteId || (!canEdit && !canPublish && !canManageMedia)))">
             <UIcon :name="creating ? 'i-lucide-loader-circle' : 'i-lucide-link'" :class="{ spin: creating }" />
             {{ creating ? 'Création…' : inviteMode === 'creator' ? 'Créer le lien d’invitation' : 'Inviter sur ce site' }}
           </button>
-          <p class="form-note">Lien à usage unique, valable sept jours. Le prénom apparaîtra à l’acceptation; aucun mot de passe n’est envoyé par le studio.</p>
+          <p class="form-note">Lien à usage unique valable sept jours. L’adresse est vérifiée à l’acceptation. Le mot de passe temporaire est haché et n’est jamais envoyé par e-mail ni inclus dans le lien.</p>
         </form>
 
         <section v-else-if="activeTab === 'invitations' && !loading" class="list-section">
@@ -473,12 +523,27 @@ function formatDate(value: string) {
             <UIcon class="result-icon" name="i-lucide-circle-check" />
             <div class="result-copy">
               <h2>Invitation prête pour {{ lastInviteeName }}</h2>
-              <p>Envoyez ce lien à la personne concernée. Il ne sera plus valable après son utilisation, sa révocation ou son expiration.</p>
+              <p>Pour {{ lastInviteeEmail }}, transmettez le lien et le mot de passe temporaire par deux canaux séparés. Le destinataire devra choisir son mot de passe personnel.</p>
               <label class="field-label">Lien d’invitation
                 <input :value="inviteUrl" class="field-control" readonly @focus="($event.target as HTMLInputElement).select()">
               </label>
+              <label class="field-label">Mot de passe temporaire
+                <input :value="lastTemporaryPassword" class="field-control" type="text" readonly autocomplete="off" @focus="($event.target as HTMLInputElement).select()">
+              </label>
               <small>Expire le {{ formatDate(expiresAt) }}</small>
               <button type="button" class="quiet-button" @click="copyInvitation"><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" />{{ copied ? 'Lien copié' : 'Copier le lien' }}</button>
+              <button type="button" class="quiet-button" @click="copyTemporaryPassword"><UIcon name="i-lucide-key-round" />Copier le mot de passe temporaire</button>
+            </div>
+          </section>
+          <section v-else-if="lastTemporaryPassword" class="invite-result surface" aria-live="polite">
+            <UIcon class="result-icon" name="i-lucide-key-round" />
+            <div class="result-copy">
+              <h2>Nouveau mot de passe temporaire prêt</h2>
+              <p>Le lien initial n’a pas changé. Transmettez ce mot de passe séparément à la personne invitée.</p>
+              <label class="field-label">Mot de passe temporaire
+                <input :value="lastTemporaryPassword" class="field-control" type="text" readonly autocomplete="off" @focus="($event.target as HTMLInputElement).select()">
+              </label>
+              <button type="button" class="quiet-button" @click="copyTemporaryPassword"><UIcon name="i-lucide-key-round" />Copier le mot de passe temporaire</button>
             </div>
           </section>
           <header class="section-heading"><div><p class="eyebrow">SUIVI</p><h2>Invitations envoyées</h2></div><span class="count-chip">{{ invitations.length }}</span></header>
@@ -486,7 +551,7 @@ function formatDate(value: string) {
           <article v-for="invitation in invitations" :key="invitation.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ invitation.inviteeName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
-              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.permissions.adminScopes !== undefined ? 'Administrateur' : invitation.permissions.canCreateSites ? 'Création autonome' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
+              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.inviteeEmail || 'Adresse non renseignée' }} · {{ invitation.permissions.adminScopes !== undefined ? 'Administrateur' : invitation.permissions.canCreateSites ? 'Création autonome' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
               <span :class="['status-chip', `status-${invitation.status}`]">{{ invitationStatusLabel(invitation.status) }}</span>
             </header>
             <div class="record-details">
@@ -502,6 +567,13 @@ function formatDate(value: string) {
             <form v-if="invitationDraft?.id === invitation.id" class="inline-editor" @submit.prevent="saveInvitationEdit">
               <label class="field-label">Prénom de la personne
                 <input v-model.trim="invitationDraft.inviteeName" class="field-control" maxlength="120" required>
+              </label>
+              <label class="field-label">Adresse e-mail
+                <input v-model.trim="invitationDraft.inviteeEmail" class="field-control" type="email" maxlength="320" required>
+              </label>
+              <label class="field-label">Nouveau mot de passe temporaire
+                <input v-model="invitationDraft.temporaryPassword" class="field-control" type="password" minlength="12" maxlength="256" autocomplete="new-password">
+                <small class="field-help">Laissez vide pour conserver le mot de passe existant.</small>
               </label>
               <template v-if="invitationDraft.type === 'collaborator'">
                 <label class="field-label">Site concerné
@@ -535,8 +607,8 @@ function formatDate(value: string) {
         </section>
 
         <section v-else-if="activeTab === 'members' && !loading" class="list-section">
-          <header class="section-heading"><div><p class="eyebrow">COMPTES &amp; PERMISSIONS</p><h2>Comptes créateurs</h2><p>Bloquez un compte, gérez la création de sites ou ajustez les droits attribués sur chaque site.</p></div><span class="count-chip">{{ creators.length }}</span></header>
-          <div v-if="!creators.length" class="empty-state surface"><UIcon name="i-lucide-users-round" /><strong>Aucun compte créateur</strong><span>Les personnes ayant accepté une invitation apparaîtront ici.</span></div>
+          <header class="section-heading"><div><p class="eyebrow">COMPTES &amp; PERMISSIONS</p><h2>Comptes</h2><p>Gérez les comptes administrateurs et créateurs, leurs scopes et les accès par site.</p></div><span class="count-chip">{{ creators.length }}</span></header>
+          <div v-if="!creators.length" class="empty-state surface"><UIcon name="i-lucide-users-round" /><strong>Aucun compte à gérer</strong><span>Les personnes ayant accepté une invitation apparaîtront ici.</span></div>
           <article v-for="creator in creators" :key="creator.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ creator.displayName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
@@ -545,6 +617,7 @@ function formatDate(value: string) {
             </header>
             <div class="record-details">
               <span v-if="creator.canCreateSites" class="permission-chip">Créer des sites</span>
+              <span v-if="creator.canCreatePermanentSites" class="permission-chip">Sites à vie autorisés</span>
               <span v-if="creator.role === 'admin'" class="permission-chip">{{ (creator.adminScopes?.length ?? 0) >= 8 ? 'Tous les périmètres administratifs' : `Périmètres : ${creator.adminScopes?.join(', ')}` }}</span>
               <span v-for="grant in creator.siteAccess" :key="grant.siteId" class="permission-chip">{{ grant.siteName }} · {{ permissionLabels(grant).join(', ') }}</span>
               <small v-if="!creator.canCreateSites && !creator.siteAccess.length">Aucun droit de création ou de collaboration n’est attribué.</small>
@@ -565,6 +638,7 @@ function formatDate(value: string) {
                 </label>
               </fieldset>
               <label class="toggle-line"><span><strong>Créer de nouveaux sites</strong><small>Autoriser la création de sites indépendamment des droits par site.</small></span><input v-model="creatorDraft.canCreateSites" type="checkbox"></label>
+              <label v-if="isSuperAdmin" class="toggle-line"><span><strong>Autoriser les sites à vie</strong><small>Cette personne pourra choisir la conservation sans échéance lors de la création d’un site.</small></span><input v-model="creatorDraft.canCreatePermanentSites" type="checkbox"></label>
               <fieldset class="permissions">
                 <legend>Accès par site</legend>
                 <article v-for="grant in creatorDraft.siteAccess" :key="grant.siteId" class="grant-editor">

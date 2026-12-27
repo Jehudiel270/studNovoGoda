@@ -115,6 +115,7 @@ const letterDefaultsError = ref('')
 const mediaViewMode = ref<'grid' | 'list'>('grid')
 const mediaSearch = ref('')
 const galleryPickerSearch = ref('')
+const galleryDrag = ref<{ sectionSlug: string, itemIndex: number } | null>(null)
 const selectedSectionToAdd = ref('')
 const music = ref<EditableMusic | null>(null)
 const activeTab = ref<'identity' | 'design' | 'chapters' | 'music' | 'media'>('identity')
@@ -694,14 +695,31 @@ function insertImage(asset: SiteMedia) {
     mediaError.value = 'Choisissez un chapitre avant d’insérer cette image.'
     return
   }
+  const secureUrl = asset.secureUrl?.trim()
+  if (!secureUrl) {
+    mediaError.value = 'Cette image ne possède pas d’URL sécurisée utilisable.'
+    return
+  }
   const altText = asset.altText?.trim()
-  if (!altText) {
+  if (!altText && target.kind !== 'gallery') {
     mediaError.value = 'Ajoutez un texte alternatif descriptif à cette image avant de l’insérer.'
     return
   }
-  target.content.html = `${target.content.html}<p><img src="${escapeHtmlAttribute(asset.secureUrl)}" alt="${escapeHtmlAttribute(altText)}"></p>`
+  if (target.kind === 'gallery') {
+    if (!galleryItems(target).some(item => item.mediaId === asset.id)) {
+      target.content.galleryItems = [...galleryItems(target), {
+        mediaId: asset.id,
+        caption: '',
+        animation: 'fade-up'
+      }]
+    }
+  } else {
+    target.content.html = `${target.content.html}<p><img src="${escapeHtmlAttribute(secureUrl)}" alt="${escapeHtmlAttribute(altText ?? '')}"></p>`
+  }
   mediaError.value = ''
-  mediaMessage.value = `L’image a été insérée dans « ${target.title} ».`
+  mediaMessage.value = target.kind === 'gallery'
+    ? `L’image a été ajoutée à la galerie « ${target.title} ».`
+    : `L’image a été insérée dans « ${target.title} ».`
   saved.value = false
 }
 
@@ -819,6 +837,32 @@ function moveGalleryItem(section: EditableSection, index: number, offset: -1 | 1
   const [item] = items.splice(index, 1)
   items.splice(target, 0, item!)
   section.content.galleryItems = items
+}
+
+function startGalleryDrag(section: EditableSection, index: number, event: DragEvent) {
+  if (!event.dataTransfer) return
+  galleryDrag.value = { sectionSlug: section.slug, itemIndex: index }
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', section.slug)
+}
+
+function dropGalleryItem(section: EditableSection, index: number) {
+  const dragged = galleryDrag.value
+  if (!dragged || dragged.sectionSlug !== section.slug || dragged.itemIndex === index) {
+    galleryDrag.value = null
+    return
+  }
+
+  const items = galleryItems(section)
+  const [item] = items.splice(dragged.itemIndex, 1)
+  if (item) {
+    items.splice(Math.min(index, items.length), 0, item)
+    section.content.galleryItems = items
+    mediaMessage.value = 'Ordre des images mis à jour. Enregistrez les modifications pour le conserver.'
+    mediaError.value = ''
+    saved.value = false
+  }
+  galleryDrag.value = null
 }
 
 function removeGalleryItem(section: EditableSection, index: number) {
@@ -1100,7 +1144,14 @@ async function loadLetterDefaults() {
               <p v-if="mediaLibraryReady && !imageLibrary.length" class="field-help">Téléversez d’abord des images dans l’onglet Médiathèque.</p>
               <p v-else-if="mediaLibraryReady && imageLibrary.length && !galleryAvailableMedia(section).length" class="field-help">Toutes les images de la médiathèque sont déjà dans cette galerie.</p>
               <div v-if="galleryItems(section).length" class="gallery-admin-list">
-                <article v-for="(item, itemIndex) in galleryItems(section)" :key="item.mediaId" class="gallery-admin-item">
+                <article
+                  v-for="(item, itemIndex) in galleryItems(section)"
+                  :key="item.mediaId"
+                  class="gallery-admin-item"
+                  :class="{ 'gallery-admin-item--dragging': galleryDrag?.sectionSlug === section.slug && galleryDrag.itemIndex === itemIndex }"
+                  @dragover.prevent
+                  @drop.prevent="dropGalleryItem(section, itemIndex)"
+                >
                   <img :src="imageLibrary.find(asset => asset.id === item.mediaId)?.secureUrl" :alt="imageLibrary.find(asset => asset.id === item.mediaId)?.altText || ''">
                   <div class="gallery-admin-fields">
                     <details class="gallery-caption-details">
@@ -1125,6 +1176,7 @@ async function loadLetterDefaults() {
                     </label>
                   </div>
                   <div class="gallery-admin-actions">
+                    <button type="button" class="icon-button drag-handle" draggable="true" :aria-label="`Déplacer l’image ${itemIndex + 1} par glisser-déposer`" title="Glisser pour réorganiser" @dragstart="startGalleryDrag(section, itemIndex, $event)" @dragend="galleryDrag = null"><UIcon name="i-lucide-grip-vertical" /></button>
                     <button type="button" class="icon-button" :disabled="itemIndex === 0" :aria-label="`Monter l’image ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, -1)"><UIcon name="i-lucide-arrow-up" /></button>
                     <button type="button" class="icon-button" :disabled="itemIndex === galleryItems(section).length - 1" :aria-label="`Descendre l’image ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, 1)"><UIcon name="i-lucide-arrow-down" /></button>
                     <button type="button" class="icon-button" :aria-label="`Retirer l’image ${itemIndex + 1} de la galerie`" @click="removeGalleryItem(section, itemIndex)"><UIcon name="i-lucide-trash-2" /></button>
@@ -1280,9 +1332,10 @@ async function loadLetterDefaults() {
             <button v-if="selectedVideo" type="button" class="primary-button" :disabled="mediaUploading" @click="uploadVideo"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ mediaUploading ? `Téléversement ${mediaUploadProgress}%…` : 'Ajouter la vidéo à la médiathèque' }}</button>
           </div>
           <progress v-if="mediaUploading" class="upload-progress" max="100" :value="mediaUploadProgress">{{ mediaUploadProgress }}%</progress>
-          <label v-if="media.some(item => item.kind === 'image')" class="field-label media-target">Insérer les images dans
+          <label v-if="media.some(item => item.kind === 'image')" class="field-label media-target">Destination de l’image
             <select v-model="imageTargetSection" class="field-control"><option v-for="section in sections.filter(item => !['home', 'games', 'reply', 'music'].includes(item.kind))" :key="section.slug" :value="section.slug">{{ section.title }}</option></select>
           </label>
+          <p v-if="imageTargetSection && sections.find(section => section.slug === imageTargetSection)?.kind === 'gallery'" class="field-help">Une image insérée ici est ajoutée à la liste de la galerie. Pour un autre chapitre, elle est placée dans son texte.</p>
           <p v-if="mediaError" class="form-error" role="alert">{{ mediaError }}</p>
           <p v-if="mediaMessage" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />{{ mediaMessage }}</p>
           <p v-if="mediaLoading" class="field-help" role="status">Chargement de la médiathèque…</p>
@@ -1315,7 +1368,7 @@ async function loadLetterDefaults() {
                   <small>Ajoutée le {{ asset.createdAt.slice(0, 10) }}</small>
                 </details>
               </div>
-              <footer><button type="button" class="quiet-button" @click="insertImage(asset)"><UIcon name="i-lucide-image-plus" />Insérer</button><button type="button" class="icon-button" :disabled="mediaActionId === asset.id" :aria-label="`Supprimer ${asset.altText || 'cette image'}`" @click="deleteMedia(asset)"><UIcon name="i-lucide-trash-2" /></button></footer>
+              <footer><button type="button" class="quiet-button" @click="insertImage(asset)"><UIcon name="i-lucide-image-plus" />{{ sections.find(section => section.slug === imageTargetSection)?.kind === 'gallery' ? 'Ajouter à la galerie' : 'Insérer' }}</button><button type="button" class="icon-button" :disabled="mediaActionId === asset.id" :aria-label="`Supprimer ${asset.altText || 'cette image'}`" @click="deleteMedia(asset)"><UIcon name="i-lucide-trash-2" /></button></footer>
             </article>
             </div>
             <p v-else class="field-help">Aucune image ne correspond à cette recherche.</p>
@@ -1456,6 +1509,8 @@ async function loadLetterDefaults() {
 .gallery-admin-item{display:grid;grid-template-columns:5rem minmax(0,1fr) auto;align-items:center;gap:.7rem;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(7,9,15,.3)}
 .gallery-admin-item>img{width:5rem;height:4.2rem;border-radius:.45rem;object-fit:cover;background:#171a24}
 .gallery-admin-fields{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.gallery-admin-fields .field-control{min-height:2.35rem}
+.gallery-admin-item--dragging{opacity:.5;border-color:var(--gold)!important;transform:scale(.99)}
+.drag-handle{cursor:grab}.drag-handle:active{cursor:grabbing}
 .gallery-admin-actions{display:flex;gap:.25rem}.gallery-admin-actions .icon-button:last-child{color:#e99da5}
 .edit-status--published i{background:#90bb8e;box-shadow:0 0 12px #90bb8e88}
 .edit-status--suspended i{background:#ef9ca4;box-shadow:0 0 12px #ef9ca488}

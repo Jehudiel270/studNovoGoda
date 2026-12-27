@@ -5,6 +5,7 @@ declare module '#auth-utils' {
     displayName: string
     role: 'super_admin' | 'admin' | 'creator'
     canCreateSites?: boolean
+    canCreatePermanentSites?: boolean
     adminScopes?: string[]
   }
 }

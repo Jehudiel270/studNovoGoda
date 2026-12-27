@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { validateSiteMediaUpload } from './site-media-upload.ts'
+import { MAX_SITE_MEDIA_BYTES, validateSiteMediaUpload } from './site-media-upload.ts'
 
 test('accepts supported image and video extensions when the browser omits MIME metadata', () => {
   assert.equal(validateSiteMediaUpload({ fileName: 'photo.JPEG', contentType: '', bytes: 1024 }, 'image'), null)
@@ -14,6 +14,8 @@ test('rejects unsupported extensions and MIME types that contradict the extensio
 })
 
 test('enforces independent image and video size limits', () => {
-  assert.equal(validateSiteMediaUpload({ fileName: 'photo.png', contentType: 'image/png', bytes: 12 * 1024 * 1024 + 1 }, 'image'), 'size')
-  assert.equal(validateSiteMediaUpload({ fileName: 'clip.webm', contentType: 'video/webm', bytes: 100 * 1024 * 1024 + 1 }, 'video'), 'size')
+  assert.equal(validateSiteMediaUpload({ fileName: 'photo.png', contentType: 'image/png', bytes: MAX_SITE_MEDIA_BYTES.image }, 'image'), null)
+  assert.equal(validateSiteMediaUpload({ fileName: 'photo.png', contentType: 'image/png', bytes: MAX_SITE_MEDIA_BYTES.image + 1 }, 'image'), 'size')
+  assert.equal(validateSiteMediaUpload({ fileName: 'clip.webm', contentType: 'video/webm', bytes: MAX_SITE_MEDIA_BYTES.video }, 'video'), null)
+  assert.equal(validateSiteMediaUpload({ fileName: 'clip.webm', contentType: 'video/webm', bytes: MAX_SITE_MEDIA_BYTES.video + 1 }, 'video'), 'size')
 })

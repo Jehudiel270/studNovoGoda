@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
   const [invitation] = await getDatabase()
     .select({
       inviteeName: invitations.inviteeName,
+      inviteeEmail: invitations.inviteeEmail,
+      requiresTemporaryPassword: invitations.temporaryPasswordHash,
       permissions: invitations.permissions,
       expiresAt: invitations.expiresAt
     })
@@ -49,6 +51,8 @@ export default defineEventHandler(async (event) => {
 
   return {
     inviteeName: invitation.inviteeName,
+    inviteeEmail: invitation.inviteeEmail,
+    requiresTemporaryPassword: Boolean(invitation.requiresTemporaryPassword),
     expiresAt: invitation.expiresAt,
     permissions: permissions.data,
     siteName

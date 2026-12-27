@@ -3,6 +3,7 @@ const route = useRoute()
 const token = computed(() => String(route.params.token ?? ''))
 const displayName = ref('')
 const email = ref('')
+const temporaryPassword = ref('')
 const password = ref('')
 const confirmation = ref('')
 const submitting = ref(false)
@@ -11,6 +12,8 @@ const invitationError = ref('')
 const loadingInvitation = ref(true)
 const invitation = ref<{
   inviteeName: string | null
+  inviteeEmail: string | null
+  requiresTemporaryPassword: boolean
   expiresAt: string
   permissions: {
     adminScopes?: string[]
@@ -50,6 +53,7 @@ onMounted(async () => {
     if (!details) throw new Error('Invitation details are empty.')
     invitation.value = details
     if (details.inviteeName) displayName.value = details.inviteeName
+    if (details.inviteeEmail) email.value = details.inviteeEmail
   } catch (error) {
     console.error('Impossible de vérifier cette invitation.', error)
     invitationError.value = 'Cette invitation est invalide, déjà utilisée ou expirée. Demandez un nouveau lien à la personne qui vous a invitée.'
@@ -69,11 +73,12 @@ async function acceptInvitation() {
   try {
     await $fetch(`/api/auth/invitations/${encodeURIComponent(token.value)}`, {
       method: 'POST',
-      body: { displayName: displayName.value, email: email.value, password: password.value }
+      body: { displayName: displayName.value, email: email.value, password: password.value, temporaryPassword: temporaryPassword.value }
     })
     complete.value = true
     password.value = ''
     confirmation.value = ''
+    temporaryPassword.value = ''
     await navigateTo('/admin/invite/complete', { replace: true })
   } catch (error) {
     console.error('Impossible d’accepter cette invitation.', error)
@@ -117,7 +122,8 @@ function formatDate(value: string) {
         </section>
         <form class="accept-form" @submit.prevent="acceptInvitation">
           <label class="field-label">Nom affiché <span class="required">*</span><input v-model.trim="displayName" class="field-control" autocomplete="name" maxlength="120" required></label>
-          <label class="field-label">Adresse e-mail <span class="required">*</span><input v-model.trim="email" class="field-control" type="email" autocomplete="email" maxlength="320" required></label>
+          <label class="field-label">Adresse e-mail <span class="required">*</span><input v-model.trim="email" class="field-control" type="email" autocomplete="email" maxlength="320" :readonly="Boolean(invitation.inviteeEmail)" required></label>
+          <label v-if="invitation.requiresTemporaryPassword" class="field-label">Mot de passe temporaire <span class="required">*</span><input v-model="temporaryPassword" class="field-control" type="password" autocomplete="current-password" minlength="12" maxlength="256" required><small>Utilisez le mot de passe transmis séparément par la personne qui vous a invitée.</small></label>
           <label class="field-label">Mot de passe <span class="required">*</span><input v-model="password" class="field-control" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><small>12 caractères minimum.</small></label>
           <label class="field-label">Confirmer le mot de passe <span class="required">*</span><input v-model="confirmation" class="field-control" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
           <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>

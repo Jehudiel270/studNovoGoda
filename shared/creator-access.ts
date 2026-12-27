@@ -12,6 +12,7 @@ const siteAccessGrantSchema = z.object({
 
 export const creatorAccessUpdateSchema = z.object({
   canCreateSites: z.boolean().optional(),
+  canCreatePermanentSites: z.boolean().optional(),
   adminScopes: adminScopesSchema.optional(),
   isActive: z.boolean().optional(),
   siteAccess: z.array(siteAccessGrantSchema).optional()
