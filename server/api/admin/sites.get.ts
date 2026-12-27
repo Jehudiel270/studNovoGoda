@@ -1,0 +1,65 @@
+import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
+import { defineEventHandler } from 'h3'
+import { getDatabase } from '../../utils/database'
+import { requireAdmin } from '../../utils/admin'
+import { siteCreatorAccess, siteVisits, sites } from '../../database/schema'
+
+export default defineEventHandler(async (event) => {
+  const admin = await requireAdmin(event)
+  const db = getDatabase()
+
+  if (admin.role === 'super_admin') {
+    return db
+      .select({
+        id: sites.id,
+        code: sites.code,
+        recipientName: sites.recipientName,
+        displayName: sites.displayName,
+        relationship: sites.relationship,
+        language: sites.language,
+        theme: sites.theme,
+        status: sites.status,
+        updatedAt: sites.updatedAt,
+        visitCount: count(siteVisits.id)
+      })
+      .from(sites)
+      .leftJoin(siteVisits, eq(siteVisits.siteId, sites.id))
+      .groupBy(sites.id)
+      .orderBy(desc(sites.updatedAt))
+  }
+
+  const grants = await db
+    .select({ siteId: siteCreatorAccess.siteId })
+    .from(siteCreatorAccess)
+    .where(and(
+      eq(siteCreatorAccess.creatorId, admin.id),
+      or(
+        eq(siteCreatorAccess.canEdit, true),
+        eq(siteCreatorAccess.canPublish, true),
+        eq(siteCreatorAccess.canManageMedia, true)
+      )
+    ))
+  const grantedSiteIds = grants.map(grant => grant.siteId)
+  const scope = grantedSiteIds.length
+    ? or(eq(sites.ownerId, admin.id), inArray(sites.id, grantedSiteIds))
+    : eq(sites.ownerId, admin.id)
+
+  return db
+    .select({
+      id: sites.id,
+      code: sites.code,
+      recipientName: sites.recipientName,
+      displayName: sites.displayName,
+      relationship: sites.relationship,
+      language: sites.language,
+      theme: sites.theme,
+      status: sites.status,
+      updatedAt: sites.updatedAt,
+      visitCount: count(siteVisits.id)
+    })
+    .from(sites)
+    .leftJoin(siteVisits, eq(siteVisits.siteId, sites.id))
+    .where(scope)
+    .groupBy(sites.id)
+    .orderBy(desc(sites.updatedAt))
+})

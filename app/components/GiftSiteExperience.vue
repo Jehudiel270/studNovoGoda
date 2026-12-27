@@ -1,0 +1,654 @@
+<script setup lang="ts">
+import type { TypographyPreset } from '#shared/typography'
+import { DEFAULT_TYPOGRAPHY, isTypographyPreset, typographyStyles } from '#shared/typography'
+import { normalizeGiftGameSettings } from '#shared/game-experience'
+import { normalizeGalleryLayout, type PublicGiftGalleryItem } from '#shared/gallery-experience'
+import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, isIntroAnimation } from '#shared/intro-animation'
+import { normalizeGiftDesignSettings } from '#shared/gift-design'
+import { sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
+import { resolveGiftLetterMeanings } from '#shared/letter-experience'
+import { giftPublicCopy, giftRecipientGreeting } from '#shared/gift-public-copy'
+import type { PublicGiftTravelStop } from '#shared/travel-experience'
+import CinematicIntro from './CinematicIntro.vue'
+
+type GiftSection = {
+  slug: string
+  kind: string
+  title: string
+  position: number
+  content: Record<string, unknown> & {
+    galleryItems?: PublicGiftGalleryItem[]
+    letterMeanings?: Record<string, string>
+    travelStops?: PublicGiftTravelStop[]
+  }
+}
+
+type PublicMemoryAsset = {
+  id: string
+  kind: 'image' | 'video'
+  url: string
+  alt: string
+  width: number | null
+  height: number | null
+  durationSeconds: number | null
+}
+
+type GiftSite = {
+  code: string
+  recipientName: string
+  displayName: string
+  recipientGender: string
+  relationship: string
+  language: string
+  tone: string
+  formality: string
+  timezone: string
+  theme: string
+  typography: string
+  introAnimation: string
+  memories: PublicMemoryAsset[]
+  sections: GiftSection[]
+  music: { url: string, volume: number, startOnOpen: boolean } | null
+}
+
+type GiftSiteResponse = { locked: boolean, language?: string, site?: GiftSite }
+
+const route = useRoute()
+const code = computed(() => String(route.params.code ?? ''))
+const activeSlug = computed(() => typeof route.params.section === 'string' ? route.params.section : 'accueil')
+const sitePassword = ref('')
+const unlockError = ref('')
+const unlocking = ref(false)
+const openedSites = useState<Record<string, boolean>>('gift-site-opened-sites', () => ({}))
+const mountedCinematicIntros = useState<Record<string, boolean>>('gift-site-mounted-cinematic-intros', () => ({}))
+const opened = computed({
+  get: () => openedSites.value[code.value] ?? false,
+  set: (value: boolean) => {
+    openedSites.value = { ...openedSites.value, [code.value]: value }
+  }
+})
+const reduceEffects = useState('studio-reduce-effects', () => false)
+const effectsOn = computed({
+  get: () => !reduceEffects.value,
+  set: (enabled: boolean) => { reduceEffects.value = !enabled }
+})
+const musicElement = ref<HTMLAudioElement | null>(null)
+const musicPlaying = ref(false)
+const musicError = ref('')
+const introAnimationActive = ref(false)
+const replyName = ref('')
+const replyMessage = ref('')
+const replySending = ref(false)
+const replyError = ref('')
+const replySent = ref(false)
+const siteEndpoint = computed(() => `/api/public/sites/${encodeURIComponent(code.value)}?section=${encodeURIComponent(activeSlug.value)}`)
+const siteFetch = await useFetch<GiftSiteResponse>(siteEndpoint, {
+  key: `gift-site-${code.value}`,
+  watch: [code, activeSlug]
+})
+const response = computed(() => siteFetch.data.value)
+const site = computed(() => response.value?.site)
+const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
+const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
+const recipientGreeting = computed(() => {
+  if (!site.value) return ''
+  const sameAsRecipient = site.value.displayName.trim().toLocaleLowerCase(site.value.language)
+    === site.value.recipientName.trim().toLocaleLowerCase(site.value.language)
+  const genderedGreeting = sameAsRecipient
+    ? giftRecipientGreeting(site.value.language, site.value.recipientGender)
+    : undefined
+  return genderedGreeting ?? `${publicCopy.value.welcome},`
+})
+const sections = computed(() => site.value?.sections ?? [])
+const visibleSections = computed(() => sections.value.filter(section => section.kind !== 'music'))
+const currentSection = computed(() => visibleSections.value.find(section => section.slug === activeSlug.value)
+  ?? visibleSections.value.find(section => section.slug === 'accueil')
+  ?? visibleSections.value[0])
+const homeSection = computed(() => sections.value.find(section => section.kind === 'home'))
+const designSettings = computed(() => normalizeGiftDesignSettings(homeSection.value?.content.designSettings))
+const cinematicIntro = computed(() => designSettings.value.cinematicIntro)
+const publicCinematicIntroSettings = computed(() => sanitizeCinematicIntroSettings({
+  ...cinematicIntro.value,
+  text: cinematicIntro.value.text || site.value?.displayName || 'Un mot pour toi'
+}))
+useHead(() => ({
+  htmlAttrs: {
+    lang: siteLanguage.value,
+    dir: siteLanguage.value.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr',
+    style: `--scrollbar-accent:${designSettings.value.primaryColor};--scrollbar-track:${designSettings.value.backgroundColor}`
+  }
+}))
+const siteTypography = computed<TypographyPreset>(() => {
+  const value = site.value?.typography
+  return typeof value === 'string' && isTypographyPreset(value) ? value : DEFAULT_TYPOGRAPHY
+})
+const introAnimation = computed(() => {
+  const value = site.value?.introAnimation
+  if (value && isIntroAnimation(value)) return value
+  return DEFAULT_INTRO_ANIMATION
+})
+const introSceneSettings = computed(() => designSettings.value.sceneSettings[introAnimation.value] ?? {})
+const gameSettings = computed(() => normalizeGiftGameSettings(currentSection.value?.content.gameSettings))
+const letterMeanings = computed(() => resolveGiftLetterMeanings(
+  site.value?.recipientName ?? '',
+  currentSection.value?.content.letterMeanings,
+  {}
+))
+const siteStyles = computed(() => ({
+  ...typographyStyles(siteTypography.value),
+  '--gift-primary': designSettings.value.primaryColor,
+  '--gift-secondary': designSettings.value.secondaryColor,
+  '--gift-background': designSettings.value.backgroundColor,
+  '--primary-color': designSettings.value.primaryColor,
+  '--accent-color': designSettings.value.secondaryColor,
+  '--primary-color-rgb': colorRgbChannels(designSettings.value.primaryColor),
+  '--accent-color-rgb': colorRgbChannels(designSettings.value.secondaryColor),
+  '--theme-panel': `color-mix(in srgb, ${designSettings.value.backgroundColor} 88%, ${designSettings.value.primaryColor})`,
+  '--theme-panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 93%, ${designSettings.value.primaryColor})`,
+  '--theme-heading': '#fff8f1',
+  '--theme-muted-text': 'color-mix(in srgb, #ffffff 72%, var(--gift-background))',
+  '--text-color': '#fff8f1',
+  '--muted-color': 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
+  '--theme-soft-primary': `color-mix(in srgb, ${designSettings.value.backgroundColor} 82%, ${designSettings.value.primaryColor})`,
+  '--theme-accent-text': 'var(--gift-secondary)',
+  '--border-color': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
+  '--bg-color': 'var(--gift-background)',
+  '--bg-color-soft': 'var(--theme-panel)',
+  '--game-primary': 'var(--gift-primary)',
+  '--game-accent': 'var(--gift-secondary)',
+  '--game-line': 'var(--border-color)',
+  '--game-ink': 'var(--theme-heading)',
+  '--ink': '#f8f6fc',
+  '--muted': 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
+  '--line': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
+  '--panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 92%, ${designSettings.value.primaryColor})`,
+  '--danger': '#ef8290',
+  '--gold': designSettings.value.primaryColor,
+  '--gold-bright': designSettings.value.primaryColor,
+  '--lab-coral': designSettings.value.secondaryColor,
+  '--font-sans': 'var(--font-body)',
+  '--font-script': 'Fraunces, cursive',
+  '--intro-duration': `${designSettings.value.duration}ms`,
+  '--intro-intensity': String(designSettings.value.intensity / 100),
+  ...introAnimationCssVariables(introAnimation.value, designSettings.value.sceneSettings)
+}))
+
+function colorRgbChannels(color: string) {
+  const match = /^#([\da-f]{6})$/i.exec(color)
+  if (!match) throw new Error(`Couleur de thème invalide : ${color}`)
+  const value = match[1]!
+  return [0, 2, 4].map(index => Number.parseInt(value.slice(index, index + 2), 16)).join(', ')
+}
+
+const galleryItems = computed(() => currentSection.value?.content.galleryItems ?? [])
+const travelStops = computed(() => currentSection.value?.content.travelStops ?? [])
+const sectionHtml = computed(() => {
+  const html = currentSection.value?.content.html
+  return typeof html === 'string' ? html : ''
+})
+const signature = computed(() => {
+  const value = currentSection.value?.content.signature
+  return typeof value === 'string' ? value : ''
+})
+const isLocked = computed(() => Boolean(response.value?.locked))
+const sectionUrl = (section: GiftSection) => section.slug === 'accueil'
+  ? `/v/${encodeURIComponent(code.value)}`
+  : `/v/${encodeURIComponent(code.value)}/${encodeURIComponent(section.slug)}`
+const memoriesGalleryLink = computed(() => {
+  const gallery = visibleSections.value.find(section => section.kind === 'gallery')
+  return gallery ? sectionUrl(gallery) : undefined
+})
+
+let introAnimationTimer: ReturnType<typeof setTimeout> | undefined
+
+function stopIntroAnimation() {
+  introAnimationActive.value = false
+  if (introAnimationTimer) clearTimeout(introAnimationTimer)
+  introAnimationTimer = undefined
+}
+
+watch(code, () => {
+  stopIntroAnimation()
+  sitePassword.value = ''
+  unlockError.value = ''
+  replyName.value = ''
+  replyMessage.value = ''
+  replyError.value = ''
+  replySent.value = false
+  musicElement.value?.pause()
+  musicPlaying.value = false
+  musicError.value = ''
+})
+
+watch(() => currentSection.value?.kind, (kind) => {
+  if (kind !== 'home') stopIntroAnimation()
+})
+
+useSeoMeta({
+  title: () => site.value ? `${site.value.displayName} — Studio de Vœux` : 'Site-cadeau — Studio de Vœux',
+  description: () => site.value ? `Un site personnel préparé pour ${site.value.displayName}.` : 'Un site-cadeau personnel vous attend.',
+  robots: 'noindex, nofollow'
+})
+
+onMounted(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) reduceEffects.value = true
+})
+
+onUnmounted(() => {
+  musicElement.value?.pause()
+  stopIntroAnimation()
+})
+
+async function unlockSite() {
+  unlockError.value = ''
+  unlocking.value = true
+  try {
+    await $fetch(`/api/public/sites/${encodeURIComponent(code.value)}/unlock`, {
+      method: 'POST',
+      body: { password: sitePassword.value }
+    })
+    sitePassword.value = ''
+    await siteFetch.refresh()
+  } catch (error) {
+    console.error('Impossible d’ouvrir le site-cadeau.', error)
+    unlockError.value = 'Le mot de passe est incorrect ou le site n’est plus accessible.'
+  } finally {
+    unlocking.value = false
+  }
+}
+
+async function openIntroduction() {
+  if (opened.value) return
+  opened.value = true
+  if (site.value?.music?.startOnOpen && musicElement.value?.paused) void toggleMusic()
+  if (introAnimation.value === 'crt-reveal') {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (effectsOn.value || (reducedMotion && cinematicIntro.value.reducedMotion === 'minimal')) {
+      mountedCinematicIntros.value = { ...mountedCinematicIntros.value, [code.value]: true }
+    }
+    return
+  }
+  if (!effectsOn.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  introAnimationActive.value = true
+  introAnimationTimer = setTimeout(stopIntroAnimation, designSettings.value.duration)
+  const animation = introAnimation.value
+  const sceneSettings = introSceneSettings.value
+  const particleCount = animation === 'fireworks'
+    ? (sceneSettings.burstCount ?? 3) * 42
+    : animation === 'stardust'
+      ? sceneSettings.starCount ?? 36
+      : 0
+  if (!particleCount) return
+  const { default: confetti } = await import('canvas-confetti')
+  if (currentSection.value?.kind !== 'home' || !opened.value || !effectsOn.value) return
+  const colors = [designSettings.value.primaryColor, designSettings.value.secondaryColor, '#fff8e8']
+  const spread = animation === 'fireworks' ? sceneSettings.sparkSpread ?? 100 : 85
+  if (animation === 'fireworks') {
+    const firstBurst = Math.ceil(particleCount * 0.65)
+    confetti({ particleCount: firstBurst, spread, startVelocity: 48, origin: { y: 0.65 }, colors })
+    window.setTimeout(() => confetti({ particleCount: particleCount - firstBurst, spread: Math.min(160, spread + 35), startVelocity: 28, origin: { y: 0.55 }, colors }), 180)
+  } else if (animation === 'stardust') {
+    confetti({ particleCount, spread: Math.min(110, spread), startVelocity: 18, gravity: 0.7, scalar: 0.8, origin: { y: 0.68 }, colors })
+  }
+}
+
+async function toggleMusic() {
+  const audio = musicElement.value
+  if (!audio) return
+  musicError.value = ''
+  audio.volume = Math.max(0, Math.min(1, site.value?.music?.volume ?? 0.6))
+  try {
+    if (audio.paused) {
+      await audio.play()
+      musicPlaying.value = true
+    } else {
+      audio.pause()
+      musicPlaying.value = false
+    }
+  } catch (error) {
+    console.error('La lecture de la musique du site a échoué.', error)
+    musicError.value = 'La musique n’a pas pu démarrer. Réessayez avec le bouton.'
+  }
+}
+
+async function sendReply() {
+  replyError.value = ''
+  replySending.value = true
+  try {
+    await $fetch(`/api/public/sites/${encodeURIComponent(code.value)}/replies`, {
+      method: 'POST',
+      body: { senderName: replyName.value, message: replyMessage.value }
+    })
+    replySent.value = true
+    replyName.value = ''
+    replyMessage.value = ''
+  } catch (error) {
+    console.error('Impossible d’enregistrer la réponse au site.', error)
+    replyError.value = 'Votre réponse n’a pas pu être envoyée. Vérifiez les champs et réessayez.'
+  } finally {
+    replySending.value = false
+  }
+}
+</script>
+
+<template>
+  <main v-if="siteFetch.pending.value && !site" class="gift-page gift-page--state">
+    <div class="gift-state-card surface" role="status"><UIcon name="i-lucide-loader-circle" class="is-spinning" /><p>{{ publicCopy.loading }}</p></div>
+  </main>
+  <main v-else-if="siteFetch.error.value" class="gift-page gift-page--state">
+    <div class="gift-state-card surface" role="alert"><UIcon name="i-lucide-cloud-alert" /><h1>{{ publicCopy.unavailableTitle }}</h1><p>{{ publicCopy.unavailableText }}</p><NuxtLink to="/" class="quiet-button">{{ publicCopy.home }}</NuxtLink></div>
+  </main>
+  <main v-else-if="isLocked" class="gift-page gift-page--locked">
+    <div class="lock-card surface">
+      <NuxtLink to="/" class="gift-brand"><span>✦</span> STUDIO DE VŒUX</NuxtLink>
+      <span class="lock-icon"><UIcon name="i-lucide-lock-keyhole" /></span>
+      <p class="eyebrow">{{ publicCopy.personalSite }}</p>
+      <h1 class="serif">Un mot de passe, <em>puis la surprise.</em></h1>
+      <p>Le créateur de ce site vous a transmis un mot de passe séparément du lien.</p>
+      <form class="unlock-form" @submit.prevent="unlockSite">
+        <label class="field-label">{{ publicCopy.password }}
+          <input v-model="sitePassword" class="field-control" type="password" autocomplete="current-password" required>
+        </label>
+        <p v-if="unlockError" class="form-error" role="alert">{{ unlockError }}</p>
+        <button class="primary-button" type="submit" :disabled="unlocking"><UIcon :name="unlocking ? 'i-lucide-loader-circle' : 'i-lucide-unlock-keyhole'" :class="{ 'is-spinning': unlocking }" />{{ unlocking ? publicCopy.loading : publicCopy.open }}</button>
+      </form>
+      <span class="private-note"><UIcon name="i-lucide-shield-check" />Votre accès reste privé sur cet appareil.</span>
+    </div>
+  </main>
+  <template v-else-if="site">
+    <div v-if="currentSection?.kind === 'memories'" class="gift-memories-page" :style="siteStyles">
+      <SouvenirsExperience
+        :media="site.memories"
+        :home-link="`/v/${site.code}`"
+        :gallery-link="memoriesGalleryLink"
+        :recipient-name="site.displayName"
+        :language="site.language"
+      />
+    </div>
+  <main v-else class="gift-page" :class="[`gift-page--${site.theme}`, { 'gift-page--quiet': !effectsOn, 'gift-page--no-decor': !designSettings.decorations }]" :style="siteStyles">
+    <FloatingIcons :enabled="designSettings.decorations && effectsOn" :intensity="designSettings.intensity" :color="designSettings.primaryColor" />
+    <CinematicIntro v-if="mountedCinematicIntros[code]" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
+    <audio v-if="site.music" ref="musicElement" class="gift-audio" :src="site.music.url" preload="none" loop />
+    <header class="gift-header">
+      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span>✦</span> STUDIO DE VŒUX</NuxtLink>
+      <span class="gift-edition">UNE ATTENTION, RIEN QUE POUR TOI</span>
+    </header>
+
+    <section v-if="currentSection?.kind === 'home'" class="gift-home" :class="introAnimationActive ? `gift-home--${introAnimation}` : ''">
+      <div v-if="introAnimationActive && introAnimation === 'aurora-wave'" class="gift-aurora-wave" aria-hidden="true" />
+      <div v-if="introAnimationActive && introAnimation === 'snowfall'" class="gift-snowfall" aria-hidden="true">
+        <i v-for="flake in Math.min(64, introSceneSettings.snowCount ?? 28)" :key="flake" :style="{ '--snow-index': flake, '--snow-left': `${(flake * 37) % 100}%`, '--snow-delay': `${(flake * 73) % 900}ms` }" />
+      </div>
+      <div v-if="introAnimationActive && introAnimation === 'petal-bloom'" class="gift-petals" aria-hidden="true">
+        <i v-for="petal in introSceneSettings.petalCount ?? 12" :key="petal" :style="{ '--petal-angle': `${(petal - 1) * 360 / (introSceneSettings.petalCount ?? 12)}deg`, '--particle-index': petal }" />
+      </div>
+      <div v-if="introAnimationActive && introAnimation === 'heart-orbit'" class="gift-heart-orbit" aria-hidden="true">
+        <UIcon v-for="heart in introSceneSettings.orbitCount ?? 6" :key="heart" name="i-lucide-heart" :style="{ '--orbit-angle': `${(heart - 1) * 360 / (introSceneSettings.orbitCount ?? 6)}deg`, '--particle-index': heart }" />
+      </div>
+      <template v-if="!opened">
+        <div class="gift-intro-copy">
+          <p class="eyebrow">{{ publicCopy.personalSite }} · {{ site.displayName.toLocaleUpperCase(site.language) }}</p>
+          <h1 class="serif">{{ publicCopy.introTitle }}</h1>
+          <p>{{ publicCopy.introText }}</p>
+          <button class="primary-button" type="button" @click="openIntroduction"><UIcon name="i-lucide-sparkles" />{{ publicCopy.discover }}<UIcon name="i-lucide-arrow-right" /></button>
+        </div>
+        <div class="gift-seal" :class="{ 'gift-seal--galaxy': site.theme === 'galaxy' }" aria-hidden="true">
+          <img v-if="site.theme === 'pixel-retro'" class="gift-pixel-art" src="/illustrations/pixel-wish-box.png" alt="">
+          <img v-else-if="site.theme === 'galaxy'" class="gift-celestial-art" src="/illustrations/galaxy-gift.png" alt="">
+          <span>✦</span><strong class="serif">{{ site.displayName.slice(0, 1).toUpperCase() }}</strong><small>POUR TOI</small>
+        </div>
+      </template>
+      <template v-else>
+        <p class="eyebrow">{{ publicCopy.personalSite }}</p>
+        <h1 class="serif">{{ recipientGreeting }} <em>{{ site.displayName }}.</em></h1>
+        <p>{{ publicCopy.openedText }}</p>
+        <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
+      </template>
+    </section>
+
+    <section v-else-if="currentSection" class="gift-chapter">
+      <ScrollReveal class="chapter-reveal">
+      <header class="chapter-heading">
+        <p class="eyebrow">POUR {{ site.displayName.toLocaleUpperCase(site.language) }}</p>
+        <h1 class="serif">{{ currentSection.title }}<em v-if="currentSection.kind === 'letter'">, avec le cœur.</em></h1>
+      </header>
+      </ScrollReveal>
+
+      <ScrollReveal v-if="currentSection.kind === 'gallery'" class="chapter-reveal" :delay="90">
+        <GalleryExperience :title="currentSection.title" :items="galleryItems" :layout="normalizeGalleryLayout(currentSection?.content.galleryLayout)" :language="site.language" />
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'letters'" class="chapter-reveal" :delay="90">
+        <LettersExperience :name="site.recipientName" :meanings="letterMeanings" :language="site.language" />
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'voyage'" class="chapter-reveal" :delay="90">
+        <TravelExperience :title="currentSection.title" :stops="travelStops" :language="site.language" />
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'games'" class="chapter-reveal" :delay="90">
+        <GiftGamesExperience :enabled-game-ids="gameSettings.enabledGames" :game-settings="gameSettings" :language="site.language" />
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'algorithms'" class="chapter-reveal" :delay="90">
+        <GiftAlgorithmsExperience class="chapter-algorithm surface" :language="site.language" />
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'reply'" class="chapter-reveal" :delay="90">
+      <section class="chapter-content reply-panel surface">
+        <template v-if="replySent">
+          <UIcon class="reply-success-icon" name="i-lucide-circle-check" />
+          <h2 class="serif">Votre réponse a été envoyée.</h2>
+          <p>Merci d’avoir pris le temps de laisser un mot.</p>
+        </template>
+        <form v-else class="reply-form" @submit.prevent="sendReply">
+          <h2 class="serif">{{ publicCopy.replyTitle }}</h2>
+          <p>{{ publicCopy.replyDescription }}</p>
+          <label class="field-label">{{ publicCopy.firstName }}
+            <input v-model="replyName" class="field-control" autocomplete="given-name" maxlength="120" required>
+          </label>
+          <label class="field-label">{{ publicCopy.message }}
+            <textarea v-model="replyMessage" class="field-control" rows="5" maxlength="1200" required />
+            <small class="reply-count">{{ replyMessage.length }} / 1200</small>
+          </label>
+          <p v-if="replyError" class="form-error" role="alert">{{ replyError }}</p>
+          <button class="primary-button" type="submit" :disabled="replySending"><UIcon :name="replySending ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': replySending }" />{{ replySending ? publicCopy.loading : publicCopy.send }}</button>
+        </form>
+      </section>
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="sectionHtml" class="chapter-reveal" :delay="90">
+      <article class="chapter-content surface">
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <div class="rich-content" v-html="sectionHtml" />
+        <!-- eslint-enable vue/no-v-html -->
+        <p v-if="signature" class="chapter-signature serif">{{ signature }}</p>
+      </article>
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind !== 'games' && currentSection.kind !== 'reply' && currentSection.kind !== 'algorithms' && currentSection.kind !== 'letters' && currentSection.kind !== 'voyage'" class="chapter-reveal" :delay="90">
+      <footer class="chapter-content empty-chapter surface">
+        <UIcon name="i-lucide-book-open-check" />
+        <p>Ce chapitre n’a pas encore été complété.</p>
+      </footer>
+      </ScrollReveal>
+    </section>
+
+    <footer class="gift-footer">
+      <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
+    </footer>
+    <p v-if="musicError" class="music-error-toast" role="status">{{ musicError }}</p>
+    <GiftSiteDock
+      v-if="opened || currentSection?.kind !== 'home'"
+      :code="site.code"
+      :language="site.language"
+      :sections="visibleSections"
+      :active-slug="currentSection?.slug ?? ''"
+      :has-music="Boolean(site.music)"
+      :music-playing="musicPlaying"
+      :effects-on="effectsOn"
+      @toggle-music="toggleMusic"
+      @toggle-effects="effectsOn = !effectsOn"
+    />
+  </main>
+  </template>
+</template>
+
+<style scoped>
+.gift-page{position:relative;display:flex;min-height:100vh;flex-direction:column;overflow:hidden;padding:1.25rem clamp(1rem,5vw,4.5rem) 7.5rem;background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,var(--gift-primary) 14%,transparent),transparent 32rem),radial-gradient(ellipse at 17% 73%,color-mix(in srgb,var(--gift-secondary) 9%,transparent),transparent 26rem),var(--gift-background);font-family:var(--font-body)}
+.gift-page::before{position:absolute;inset:0;background-image:linear-gradient(rgba(226,205,161,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(226,205,161,.025) 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(to bottom,black,transparent 78%);pointer-events:none;content:""}
+.gift-page>:not(.floating-icons){position:relative;z-index:1}
+.gift-page--no-decor::before{display:none}
+.gift-page--state,.gift-page--locked{align-items:center;justify-content:center}
+.gift-state-card,.lock-card{width:min(30rem,100%);padding:2rem;text-align:center}
+.gift-state-card>:deep(svg){width:1.4rem;color:var(--gold)}
+.gift-state-card h1{font-size:1.5rem}
+.gift-state-card p,.lock-card>p:not(.eyebrow){color:#999eaa;font-size:.76rem;line-height:1.65}
+.lock-card{display:grid;justify-items:center;gap:.65rem}
+.gift-brand{display:flex;align-items:center;gap:.5rem;color:#b9b1a3;font-size:.58rem;font-weight:700;letter-spacing:.16em}
+.gift-brand span{color:var(--gold);font-size:.9rem}
+.lock-card>.gift-brand{margin-bottom:.8rem}
+.lock-icon{display:grid;width:3rem;height:3rem;place-items:center;border:1px solid rgba(215,183,120,.26);border-radius:1rem;background:rgba(215,183,120,.08);color:var(--gold-bright)}
+.lock-icon :deep(svg){width:1.2rem}
+.lock-card .eyebrow{margin:.25rem 0 0;font-size:.55rem}
+.lock-card h1{margin:.1rem 0;font-size:clamp(1.8rem,5vw,2.5rem);font-weight:500;line-height:1.1}
+.lock-card h1 em{color:var(--gold-bright);font-weight:500}
+.unlock-form{display:grid;width:100%;gap:.8rem;margin-top:.7rem;text-align:left}
+.unlock-form .primary-button{width:100%}
+.form-error{margin:0;color:#f1a0a7;font-size:.63rem;line-height:1.5}
+.private-note{display:flex;align-items:center;gap:.35rem;margin-top:.35rem;color:#858b98;font-size:.55rem}
+.private-note :deep(svg){width:.8rem;color:var(--gold)}
+.gift-header{display:flex;align-items:center;justify-content:space-between;width:min(1240px,100%);margin:0 auto}
+.gift-edition{color:#737884;font-size:.53rem;letter-spacing:.12em}
+.gift-home{position:relative;display:flex;width:min(1100px,100%);min-height:calc(100svh - 9rem);align-items:center;justify-content:space-between;gap:2rem;margin:0 auto}
+.gift-home--cinematic-seal{animation:cinematic-reveal var(--intro-duration) cubic-bezier(.18,.75,.22,1) both}
+.gift-home--fireworks{animation:fireworks-reveal var(--intro-duration) cubic-bezier(.2,.8,.2,1) both}
+.gift-home--stardust{animation:stardust-reveal var(--intro-duration) ease-out both}
+.gift-home--soft-focus{animation:soft-focus-reveal var(--intro-duration) cubic-bezier(.2,.7,.25,1) both}
+.gift-home--snowfall{animation:snowfall-reveal var(--intro-duration) ease-out both}
+.gift-home--paper-unfold{transform-origin:top center;animation:paper-unfold var(--intro-duration) cubic-bezier(.18,.75,.22,1) both}
+.gift-home--aurora-wave{animation:aurora-intro var(--intro-duration) ease-out both}
+.gift-home--petal-bloom .gift-seal{animation:petal-bloom var(--intro-duration) cubic-bezier(.2,.8,.2,1) both}
+.gift-home--heart-orbit .gift-seal{animation:heart-orbit var(--intro-duration) cubic-bezier(.2,.8,.2,1) both}
+.gift-home--cinematic-seal .gift-seal{scale:var(--scene-seal-scale,1)}
+.gift-home--petal-bloom .gift-seal{scale:var(--scene-bloom-scale,1.12)}
+.gift-home--soft-focus{--intro-intensity:var(--scene-glow-strength,.54)}
+.gift-home--paper-unfold{box-shadow:0 2rem 4rem color-mix(in srgb,var(--gift-primary) var(--scene-paper-depth,48%),transparent)}
+.gift-aurora-wave,.gift-petals,.gift-heart-orbit,.gift-snowfall{position:absolute;z-index:0;inset:0;overflow:visible;pointer-events:none}
+.gift-aurora-wave{inset-block:-14%;inset-inline:0;width:var(--scene-wave-width,82%);margin:auto;background:linear-gradient(115deg,transparent 22%,color-mix(in srgb,var(--gift-primary) 18%,transparent) 46%,color-mix(in srgb,var(--gift-secondary) 18%,transparent) 56%,transparent 76%);filter:blur(28px) opacity(var(--scene-wave-glow,.62));mix-blend-mode:screen;animation:aurora-drift var(--intro-duration) ease-out both}
+.gift-petals i{position:absolute;top:50%;left:50%;width:.68rem;height:1.25rem;margin:-.625rem 0 0 -.34rem;border-radius:75% 15% 75% 15%;background:linear-gradient(145deg,var(--gift-secondary),var(--gift-primary));box-shadow:0 0 1rem color-mix(in srgb,var(--gift-secondary) 36%,transparent);opacity:0;transform:rotate(var(--petal-angle)) translateY(-6rem);animation:petal-spray var(--intro-duration) cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--particle-index) * 25ms)}
+.gift-heart-orbit :deep(svg){position:absolute;top:50%;left:50%;width:1.05rem;margin:-.525rem 0 0 -.525rem;color:var(--gift-secondary);fill:color-mix(in srgb,var(--gift-secondary) 24%,transparent);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--gift-primary) 55%,transparent));opacity:0;transform:rotate(var(--orbit-angle)) translateX(var(--scene-orbit-radius,80px));animation:heart-satellite var(--intro-duration) ease-out both;animation-delay:calc(var(--particle-index) * 45ms)}
+.gift-snowfall i{position:absolute;top:-1rem;left:var(--snow-left);width:var(--flake-size,.3rem);height:var(--flake-size,.3rem);border-radius:50%;background:#fff;box-shadow:0 0 .75rem color-mix(in srgb,#fff 45%,var(--gift-primary));opacity:0;animation:snowfall-flake 2.6s ease-in infinite;animation-delay:var(--snow-delay)}
+.gift-intro-copy,.gift-seal,.gift-home>h1,.gift-home>p,.gift-home>.primary-button{position:relative;z-index:1}
+.gift-home--none{animation:none}
+.gift-home--snowfall .gift-seal{animation:snow-seal 2.8s ease-in-out infinite alternate}
+.gift-intro-copy{max-width:34rem}
+.gift-intro-copy .eyebrow,.chapter-heading .eyebrow{font-size:.57rem}
+.gift-intro-copy h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
+.gift-intro-copy h1 em,.gift-home h1 em{color:var(--gold-bright);font-weight:500}
+.gift-intro-copy>p:not(.eyebrow),.gift-home>p:not(.eyebrow){max-width:28rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
+.gift-intro-copy .primary-button{margin-top:1.1rem}
+.gift-seal{position:relative;display:grid;width:min(24rem,42vw);aspect-ratio:1;flex:none;align-content:center;justify-items:center;gap:.55rem;border:1px solid color-mix(in srgb,var(--gift-primary) 35%,transparent);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-secondary) 24%,transparent),transparent 65%);box-shadow:inset 0 0 0 1rem color-mix(in srgb,var(--gift-primary) 4%,transparent),0 30px 80px rgba(0,0,0,.22);color:var(--gift-primary)}
+.gift-pixel-art{position:absolute;width:52%;height:52%;object-fit:contain;image-rendering:pixelated;opacity:.34;pointer-events:none}
+.gift-celestial-art{position:absolute;width:78%;height:78%;object-fit:contain;opacity:.72;mix-blend-mode:screen;pointer-events:none}
+.gift-seal>span,.gift-seal>strong,.gift-seal>small{position:relative;z-index:1}
+.gift-seal--galaxy>strong,.gift-seal--galaxy>small{text-shadow:0 1px 8px var(--gift-background)}
+.gift-seal::before,.gift-seal::after{position:absolute;inset:9%;border:1px solid color-mix(in srgb,var(--gift-primary) 24%,transparent);border-radius:50%;content:""}
+.gift-seal::after{inset:16%;border-style:dashed;opacity:.7}
+.gift-seal>span{font-size:1.2rem}
+.gift-seal strong{font-size:5rem;font-weight:500}
+.gift-seal small{font-size:.48rem;letter-spacing:.2em}
+.gift-home:has(.gift-seal)+.gift-footer{margin-top:auto}
+.gift-home:has(>p.eyebrow){min-height:calc(100svh - 13rem);flex-direction:column;justify-content:center;text-align:center}
+.gift-home:has(>p.eyebrow)>p:not(.eyebrow){margin:.2rem auto 1.25rem}
+.gift-chapter{width:min(1000px,100%);margin:0 auto;padding:4rem 0 2rem}
+.chapter-reveal{min-width:0}
+.chapter-heading{margin-bottom:1.35rem;text-align:center}
+.chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:500;line-height:1.05}
+.chapter-heading h1 em{display:block;margin-top:.35rem;color:var(--gold-bright);font-weight:500}
+.chapter-content{max-width:48rem;margin:0 auto;padding:clamp(1.4rem,4vw,2.6rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
+.chapter-algorithm{width:100%;padding:clamp(.9rem,3vw,1.4rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
+.rich-content{color:#c7c2ba;font-size:.97rem;line-height:1.9}
+.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:500}
+.rich-content :deep(a){color:var(--gold-bright);text-decoration:underline;text-underline-offset:.2em}
+.rich-content :deep(img){max-width:100%;height:auto;border-radius:.8rem}
+.chapter-signature{margin:1.25rem 0 0;color:#e5d1a5;font-size:1.2rem}
+.chapter-games{display:grid;gap:.8rem}
+.game-search{display:grid;gap:.35rem;color:#d4d0c8;font-size:.62rem}.game-search .field-control{min-height:2.45rem;font-size:.62rem}
+.game-filters{display:flex;flex-wrap:wrap;gap:.35rem}.game-filters button{min-height:2rem;padding:.35rem .65rem;border:1px solid rgba(226,205,161,.14);border-radius:99px;background:transparent;color:#aaa9a4;font:inherit;font-size:.55rem;cursor:pointer}.game-filters button.is-active{border-color:rgba(215,183,120,.45);background:rgba(215,183,120,.12);color:#f0d7a4}
+.game-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.game-picker__choice{display:flex;min-width:0;min-height:3rem;align-items:center;justify-content:center;gap:.45rem;padding:.55rem .65rem;border:1px solid rgba(226,205,161,.14);border-radius:.7rem;background:rgba(13,16,24,.65);color:#b6b4b1;font:inherit;font-size:.67rem;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
+.game-picker__choice :deep(svg){width:.95rem;flex:none;color:#b9a274}
+.game-picker__choice:hover{transform:translateY(-2px);border-color:rgba(215,183,120,.4);background:rgba(215,183,120,.08);color:#fff1d2}
+.game-picker__choice--active{border-color:rgba(215,183,120,.48);background:rgba(215,183,120,.14);color:#f0d7a4}
+.game-picker__choice:focus-visible{outline:2px solid #e4c78f;outline-offset:2px}
+.game-panel{min-width:0;padding:1.1rem}
+.game-empty{margin:0;padding:1.2rem;color:#aaa9a4;font-size:.72rem;text-align:center}
+.reply-panel{display:grid;justify-items:center;gap:.65rem;text-align:center}
+.reply-success-icon{width:1.4rem;color:var(--gold)}
+.reply-panel h2{margin:.15rem 0;color:#f0e2c8;font-size:1.5rem;font-weight:500}
+.reply-panel>p{margin:0 0 .55rem;color:#989ca6;font-size:.7rem;line-height:1.6}
+.reply-form{display:grid;width:min(32rem,100%);gap:.8rem;text-align:left}
+.reply-form h2{text-align:center}
+.reply-form>p{text-align:center}
+.reply-count{justify-self:end;color:#8b909c;font-size:.54rem}
+.reply-form textarea{min-height:8rem;resize:vertical}
+.empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:#969ba5;font-size:.68rem}
+.empty-chapter :deep(svg){width:.9rem;color:var(--gold)}
+.gift-footer{display:flex;align-items:center;justify-content:center;width:min(1240px,100%);margin:auto auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:#777d89;font-size:.49rem;letter-spacing:.12em;text-align:center}
+.gift-audio{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gift-footer button :deep(svg){width:.8rem;color:var(--gold)}
+.music-error-toast{position:fixed;right:1rem;bottom:calc(5.2rem + env(safe-area-inset-bottom));z-index:55;padding:.7rem 1rem;border:1px solid rgba(239,130,144,.3);border-radius:.7rem;background:#241d28;color:#f1a0a7;font-size:.65rem}
+.gift-page--snow{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,#8fc9dc 20%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--aurora{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,#8ee2bc 20%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--minimal{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,var(--gift-primary) 12%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--city-fireworks{background:radial-gradient(ellipse at 58% 10%,color-mix(in srgb,var(--gift-secondary) 23%,transparent),transparent 34rem),var(--gift-background)}
+.gift-page--festive{background:radial-gradient(ellipse at 15% 20%,color-mix(in srgb,var(--gift-primary) 19%,transparent),transparent 30rem),radial-gradient(ellipse at 85% 80%,color-mix(in srgb,var(--gift-secondary) 17%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--pixel-retro{background-image:linear-gradient(135deg,color-mix(in srgb,var(--gift-primary) 13%,transparent) 25%,transparent 25%),linear-gradient(225deg,color-mix(in srgb,var(--gift-primary) 13%,transparent) 25%,transparent 25%),radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--gift-secondary) 12%,transparent),transparent 35rem);background-position:0 0,0 0,center;background-size:24px 24px,24px 24px,auto;background-color:var(--gift-background)}
+.gift-page--neon{background:radial-gradient(ellipse at 60% 18%,color-mix(in srgb,#9180ff 20%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--galaxy{background:radial-gradient(ellipse at 55% 18%,color-mix(in srgb,var(--gift-secondary) 20%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--art-deco{background:radial-gradient(ellipse at 50% 25%,color-mix(in srgb,var(--gift-primary) 18%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--chalet{background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,#d59a78 18%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--lanterns{background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,#e6aa7c 18%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--floral{background:radial-gradient(ellipse at 58% 20%,color-mix(in srgb,#a7c98f 19%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--illustrated{background:radial-gradient(ellipse at 50% 22%,color-mix(in srgb,var(--gift-secondary) 18%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--tropical{background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,#ecab72 20%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--warm-textile{background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,#cc8978 18%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--storybook{background:radial-gradient(ellipse at 24% 12%,color-mix(in srgb,#cf9c78 24%,transparent),transparent 28rem),linear-gradient(145deg,color-mix(in srgb,var(--gift-secondary) 9%,var(--gift-background)),var(--gift-background))}
+.gift-page--coastal{background:radial-gradient(ellipse at 78% 16%,color-mix(in srgb,#7ac6c4 23%,transparent),transparent 34rem),linear-gradient(155deg,#183240,var(--gift-background))}
+.gift-page--cottagecore{background:radial-gradient(ellipse at 25% 12%,color-mix(in srgb,#b9bd82 22%,transparent),transparent 30rem),linear-gradient(145deg,#28352f,var(--gift-background))}
+.gift-page--botanical-night{background:radial-gradient(ellipse at 72% 18%,color-mix(in srgb,#638f73 22%,transparent),transparent 32rem),radial-gradient(ellipse at 18% 82%,color-mix(in srgb,var(--gift-primary) 9%,transparent),transparent 28rem),#131d24}
+.gift-page--rose-gold{background:radial-gradient(ellipse at 50% 14%,color-mix(in srgb,#d28e83 23%,transparent),transparent 32rem),linear-gradient(150deg,#382831,var(--gift-background))}
+.gift-page--sakura{background:radial-gradient(ellipse at 50% 16%,color-mix(in srgb,#e6a6bd 24%,transparent),transparent 32rem),linear-gradient(155deg,#33283b,var(--gift-background))}
+.gift-page--celestial{background:radial-gradient(ellipse at 70% 14%,color-mix(in srgb,#8694d3 25%,transparent),transparent 32rem),radial-gradient(ellipse at 16% 78%,color-mix(in srgb,var(--gift-secondary) 12%,transparent),transparent 26rem),#171b31}
+.gift-page--deep-ocean{background:radial-gradient(ellipse at 68% 17%,color-mix(in srgb,#438b9c 25%,transparent),transparent 34rem),linear-gradient(150deg,#15354a,var(--gift-background))}
+.gift-page--terracotta{background:radial-gradient(ellipse at 25% 16%,color-mix(in srgb,#d8865e 25%,transparent),transparent 32rem),linear-gradient(150deg,#483330,var(--gift-background))}
+.gift-page--lavender-mist{background:radial-gradient(ellipse at 60% 15%,color-mix(in srgb,#b3a1d2 24%,transparent),transparent 34rem),linear-gradient(150deg,#39344d,var(--gift-background))}
+.gift-page--midnight-blue{background:radial-gradient(ellipse at 70% 12%,color-mix(in srgb,#6685c2 25%,transparent),transparent 32rem),linear-gradient(150deg,#202a45,var(--gift-background))}
+.gift-page--candy-pop{background:radial-gradient(ellipse at 18% 18%,color-mix(in srgb,#e58caf 24%,transparent),transparent 29rem),radial-gradient(ellipse at 84% 78%,color-mix(in srgb,#70c9cd 22%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--coffee-paper{background:radial-gradient(ellipse at 58% 16%,color-mix(in srgb,#b48b68 22%,transparent),transparent 30rem),linear-gradient(150deg,#393027,var(--gift-background))}
+.gift-page--ink-sketch{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--gift-primary) 4%,transparent) 0 1px,transparent 1px 10px),radial-gradient(ellipse at 55% 18%,color-mix(in srgb,var(--gift-secondary) 12%,transparent),transparent 30rem);background-color:var(--gift-background)}
+.gift-page--golden-hour{background:radial-gradient(ellipse at 50% 14%,color-mix(in srgb,#e7ad66 25%,transparent),transparent 34rem),linear-gradient(150deg,#44322e,var(--gift-background))}
+.gift-page--watercolor{background:radial-gradient(ellipse at 22% 20%,color-mix(in srgb,#76b4b1 22%,transparent),transparent 27rem),radial-gradient(ellipse at 80% 72%,color-mix(in srgb,#bd8ebd 21%,transparent),transparent 32rem),var(--gift-background)}
+.gift-page--quiet :deep(*){animation:none!important;transition:none!important}
+.gift-page--quiet .gift-aurora-wave,.gift-page--quiet .gift-petals,.gift-page--quiet .gift-heart-orbit,.gift-page--quiet .gift-snowfall{display:none}
+.is-spinning{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes cinematic-reveal{from{opacity:0;transform:translateY(var(--scene-reveal-distance,24px)) scale(.96);filter:blur(8px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes fireworks-reveal{0%{opacity:0;transform:scale(calc(1 - .12 * var(--intro-intensity)))}65%{opacity:1;transform:scale(calc(1 + .035 * var(--intro-intensity)))}100%{transform:scale(1)}}
+@keyframes stardust-reveal{from{opacity:0;transform:translateY(calc(1.5rem * var(--intro-intensity)));filter:blur(calc(5px * var(--intro-intensity)))}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes soft-focus-reveal{from{opacity:0;filter:blur(var(--scene-focus-blur,12px))}to{opacity:1;filter:blur(0)}}
+@keyframes snowfall-reveal{from{opacity:0;transform:translateY(calc(-.6rem * var(--intro-intensity)))}to{opacity:1;transform:translateY(0)}}
+@keyframes paper-unfold{from{opacity:0;transform:perspective(800px) rotateX(calc(0deg - var(--scene-fold-angle,48deg))) scaleY(.62)}to{opacity:1;transform:none}}
+@keyframes aurora-intro{from{opacity:0;filter:blur(12px);transform:translateY(1rem) scale(.96)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes petal-bloom{from{opacity:0;transform:scale(.2) rotate(-24deg)}70%{transform:scale(1.12) rotate(5deg)}to{opacity:1;transform:scale(1)}}
+@keyframes heart-orbit{from{opacity:0;transform:rotate(-28deg) scale(.66)}to{opacity:1;transform:rotate(0) scale(1)}}
+@keyframes aurora-drift{from{opacity:0;transform:translateX(-18%) scale(.85)}to{opacity:.9;transform:translateX(16%) scale(1.12)}}
+@keyframes petal-spray{0%{opacity:0;transform:rotate(var(--petal-angle)) translateY(0) scale(.25)}55%{opacity:.9}100%{opacity:.55;transform:rotate(var(--petal-angle)) translateY(calc(-10rem * var(--intro-intensity))) scale(1)}}
+@keyframes heart-satellite{0%{opacity:0;transform:rotate(var(--orbit-angle)) translateX(3rem) scale(.4)}70%{opacity:.9}100%{opacity:.7;transform:rotate(var(--orbit-angle)) translateX(var(--scene-orbit-radius,80px)) scale(1)}}
+@keyframes snowfall-flake{0%{opacity:0;transform:translate3d(0,0,0) scale(.5)}20%{opacity:.85}100%{opacity:0;transform:translate3d(var(--scene-wind-direction,12%),110vh,0) scale(1)}}
+@keyframes quiet-reveal{from{opacity:.55}to{opacity:1}}
+@keyframes snow-seal{from{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.025),0 30px 80px rgba(0,0,0,.22)}to{box-shadow:inset 0 0 0 1rem rgba(237,211,157,.08),0 30px 80px rgba(178,218,231,.2)}}
+@media(max-width:700px){.gift-page{padding:1rem .95rem 7rem}.gift-header{gap:.5rem}.gift-brand,.gift-edition{font-size:.46rem}.gift-home{min-height:calc(100svh - 10rem);flex-direction:column;justify-content:center;gap:1.8rem;padding:2.5rem 0 1rem}.gift-intro-copy{text-align:center}.gift-intro-copy h1{font-size:3.25rem}.gift-intro-copy>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-seal{width:min(15rem,65vw)}.gift-seal strong{font-size:3.5rem}.gift-chapter{padding:2.5rem 0 1rem}.chapter-heading h1{font-size:2.5rem}.game-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.game-picker__choice{justify-content:flex-start}.gift-footer{font-size:.42rem}.music-error-toast{right:.6rem;left:.6rem;text-align:center}}
+@media(prefers-reduced-motion:reduce){.gift-page :deep(*),.gift-page :deep(*::before),.gift-page :deep(*::after){scroll-behavior:auto;animation-duration:.01ms;transition-duration:.01ms}}
+</style>

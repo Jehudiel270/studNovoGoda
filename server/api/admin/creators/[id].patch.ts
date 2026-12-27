@@ -1,0 +1,88 @@
+import { and, eq, inArray } from 'drizzle-orm'
+import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
+import { z } from 'zod'
+import { adminUsers, siteCreatorAccess, sites } from '../../../database/schema'
+import { requireAdmin } from '../../../utils/admin'
+import { getDatabase } from '../../../utils/database'
+import { creatorAccessUpdateSchema } from '../../../../shared/creator-access'
+
+export default defineEventHandler(async (event) => {
+  const admin = await requireAdmin(event)
+  if (admin.role !== 'super_admin') {
+    throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut modifier les accès créateurs.' })
+  }
+
+  const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
+  if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Identifiant de compte invalide.' })
+
+  const input = creatorAccessUpdateSchema.safeParse(await readBody(event))
+  if (!input.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Vérifiez l’état du compte et les permissions par site.' })
+  }
+
+  const db = getDatabase()
+  await db.transaction(async (transaction) => {
+    const [creator] = await transaction
+      .select({ id: adminUsers.id, role: adminUsers.role })
+      .from(adminUsers)
+      .where(eq(adminUsers.id, id.data))
+      .limit(1)
+    if (!creator) throw createError({ statusCode: 404, statusMessage: 'Ce compte créateur n’existe pas.' })
+    if (creator.role !== 'creator') {
+      throw createError({ statusCode: 403, statusMessage: 'Le compte super-administrateur ne peut pas être modifié ici.' })
+    }
+
+    const userChanges: { canCreateSites?: boolean, isActive?: boolean, updatedAt: Date } = { updatedAt: new Date() }
+    if (input.data.canCreateSites !== undefined) userChanges.canCreateSites = input.data.canCreateSites
+    if (input.data.isActive !== undefined) userChanges.isActive = input.data.isActive
+    await transaction.update(adminUsers).set(userChanges).where(eq(adminUsers.id, creator.id))
+
+    if (input.data.siteAccess !== undefined) {
+      const nextGrants = input.data.siteAccess
+      const siteIds = nextGrants.map(grant => grant.siteId)
+      if (siteIds.length) {
+        const existingSites = await transaction
+          .select({ id: sites.id })
+          .from(sites)
+          .where(inArray(sites.id, siteIds))
+        if (existingSites.length !== siteIds.length) {
+          throw createError({ statusCode: 404, statusMessage: 'Un site sélectionné n’existe plus.' })
+        }
+      }
+
+      const existingGrants = await transaction
+        .select({ siteId: siteCreatorAccess.siteId })
+        .from(siteCreatorAccess)
+        .where(eq(siteCreatorAccess.creatorId, creator.id))
+      const nextSiteIds = new Set(siteIds)
+      const removedSiteIds = existingGrants
+        .map(grant => grant.siteId)
+        .filter(siteId => !nextSiteIds.has(siteId))
+      if (removedSiteIds.length) {
+        await transaction
+          .delete(siteCreatorAccess)
+          .where(and(
+            eq(siteCreatorAccess.creatorId, creator.id),
+            inArray(siteCreatorAccess.siteId, removedSiteIds)
+          ))
+      }
+
+      for (const grant of nextGrants) {
+        await transaction
+          .insert(siteCreatorAccess)
+          .values({ ...grant, creatorId: creator.id })
+          .onConflictDoUpdate({
+            target: [siteCreatorAccess.siteId, siteCreatorAccess.creatorId],
+            set: {
+              canEdit: grant.canEdit,
+              canPublish: grant.canPublish,
+              canManageMedia: grant.canManageMedia,
+              grantedAt: new Date()
+            }
+          })
+      }
+    }
+  })
+
+  return { updated: true, id: id.data }
+})

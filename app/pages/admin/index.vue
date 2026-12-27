@@ -1,0 +1,447 @@
+<script setup lang="ts">
+import { TYPOGRAPHY_CHOICES } from '#shared/typography'
+
+definePageMeta({ middleware: 'admin-auth' })
+
+type DashboardSite = {
+  id: string
+  code: string
+  recipientName: string
+  displayName: string
+  relationship: string
+  language: string
+  theme: string
+  status: 'draft' | 'published' | 'suspended'
+  updatedAt: string
+  visitCount: number
+}
+
+const { locale } = useI18n()
+const session = useUserSession()
+const search = ref('')
+const filter = ref('all')
+const { preset: dashboardTypography, error: typographyError } = useDashboardTypography()
+const sites = ref<DashboardSite[]>([])
+const loading = ref(true)
+const loadError = ref('')
+const logoutError = ref('')
+const siteActionError = ref('')
+const siteActionId = ref('')
+const duplicateSiteId = ref('')
+const creatorRegistrationOpen = ref(false)
+const creatorAccessLoading = ref(false)
+const creatorAccessSaving = ref(false)
+const creatorAccessError = ref('')
+
+useSeoMeta({
+  title: 'Studio de Vœux — Tableau de bord',
+  description: 'Gérez vos sites-cadeaux personnalisés pour la nouvelle année.'
+})
+
+const filteredSites = computed(() => sites.value.filter((site) =>
+  `${site.recipientName} ${site.displayName}`.toLocaleLowerCase(locale.value).includes(search.value.toLocaleLowerCase(locale.value))
+  && (filter.value === 'all' || site.status === filter.value)
+))
+const publishedSites = computed(() => sites.value.filter(site => site.status === 'published'))
+const draftSites = computed(() => sites.value.filter(site => site.status === 'draft'))
+const totalVisits = computed(() => sites.value.reduce((total, site) => total + site.visitCount, 0))
+const latestPublishedSite = computed(() => publishedSites.value[0])
+const recentSites = computed(() => sites.value.slice(0, 4))
+const displayName = computed(() => session.user.value?.displayName || 'Administrateur')
+const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
+const canCreateOwnSites = computed(() => isSuperAdmin.value || session.user.value?.canCreateSites !== false)
+const initials = computed(() => displayName.value.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join(''))
+const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric'
+}).format(new Date()).toLocaleUpperCase(locale.value))
+
+function statusLabel(status: DashboardSite['status']) {
+  return status === 'published' ? 'Publiée' : status === 'suspended' ? 'Suspendue' : 'Brouillon'
+}
+
+function relationshipLabel(value: string) {
+  const labels: Record<string, string> = {
+    family: 'Famille',
+    friend: 'Ami·e',
+    couple: 'En couple',
+    colleague: 'Collègue',
+    other: 'Autre'
+  }
+  return labels[value] ?? value
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+async function loadSites() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    sites.value = await $fetch<DashboardSite[]>('/api/admin/sites')
+  } catch (error) {
+    console.error('Impossible de charger les sites du dashboard.', error)
+    loadError.value = 'Les sites n’ont pas pu être chargés. Réessayez dans un instant.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadCreatorAccess() {
+  creatorAccessLoading.value = true
+  creatorAccessError.value = ''
+  try {
+    const settings = await $fetch<{ registrationOpen: boolean }>('/api/admin/creator-access')
+    creatorRegistrationOpen.value = settings.registrationOpen
+  } catch (error) {
+    console.error('Impossible de charger le réglage des inscriptions créateur.', error)
+    creatorAccessError.value = 'Le réglage d’accès au studio n’a pas pu être chargé.'
+  } finally {
+    creatorAccessLoading.value = false
+  }
+}
+
+async function toggleCreatorRegistration() {
+  creatorAccessSaving.value = true
+  creatorAccessError.value = ''
+  try {
+    const settings = await $fetch<{ registrationOpen: boolean }>('/api/admin/creator-access', {
+      method: 'PATCH',
+      body: { registrationOpen: !creatorRegistrationOpen.value }
+    })
+    creatorRegistrationOpen.value = settings.registrationOpen
+  } catch (error) {
+    console.error('Impossible de modifier l’ouverture des inscriptions créateur.', error)
+    creatorAccessError.value = apiStatusMessage(error) || 'Le réglage des inscriptions n’a pas pu être modifié.'
+  } finally {
+    creatorAccessSaving.value = false
+  }
+}
+
+async function signOut() {
+  logoutError.value = ''
+  try {
+    await $fetch('/api/auth/logout', { method: 'POST' })
+    await session.clear()
+    await navigateTo('/admin/login')
+  } catch (error) {
+    console.error('Impossible de fermer la session administrateur.', error)
+    logoutError.value = 'La déconnexion a échoué. Réessayez.'
+  }
+}
+
+function apiStatusMessage(error: unknown) {
+  if (!error || typeof error !== 'object') return ''
+  const fetchError = error as { data?: unknown, statusMessage?: unknown }
+  if (fetchError.data && typeof fetchError.data === 'object') {
+    const data = fetchError.data as { statusMessage?: unknown }
+    if (typeof data.statusMessage === 'string' && data.statusMessage.trim()) return data.statusMessage
+  }
+  return typeof fetchError.statusMessage === 'string' ? fetchError.statusMessage : ''
+}
+
+async function performSiteAction(site: DashboardSite, action: 'publish' | 'suspend' | 'rotate-link') {
+  const confirmation = action === 'suspend'
+    ? 'Suspendre ce site ? Son lien ne sera plus accessible.'
+    : action === 'rotate-link'
+      ? 'Renouveler ce lien ? L’ancien lien cessera immédiatement de fonctionner.'
+      : ''
+  if (confirmation && !window.confirm(confirmation)) return
+
+  siteActionError.value = ''
+  siteActionId.value = site.id
+  try {
+    await $fetch(`/api/admin/sites/${site.id}`, { method: 'PATCH', body: { action } })
+    await loadSites()
+  } catch (error) {
+    console.error(`Impossible d’appliquer l’action « ${action} » au site.`, error)
+    siteActionError.value = apiStatusMessage(error)
+      || 'Cette action n’a pas pu être appliquée. Réessayez ou vérifiez les réglages du site.'
+  } finally {
+    siteActionId.value = ''
+  }
+}
+
+async function duplicateSite(site: DashboardSite) {
+  duplicateSiteId.value = site.id
+  siteActionError.value = ''
+  try {
+    const copy = await $fetch<{ id: string }>(`/api/admin/sites/${site.id}/duplicate`, { method: 'POST' })
+    await navigateTo(`/admin/sites/${copy.id}/edit`)
+  } catch (error) {
+    console.error('Impossible de dupliquer le site.', error)
+    siteActionError.value = 'La copie du site n’a pas pu être créée. Réessayez.'
+  } finally {
+    duplicateSiteId.value = ''
+  }
+}
+
+onMounted(() => {
+  void loadSites()
+  if (isSuperAdmin.value) void loadCreatorAccess()
+})
+</script>
+
+<template>
+  <main class="admin-shell">
+    <aside class="sidebar">
+      <NuxtLink to="/admin" class="brand-lockup" aria-label="Studio de Vœux, accueil">
+        <span class="brand-mark"><UIcon name="i-lucide-sparkles" /></span>
+        <span><strong>studio</strong><small>DE VŒUX · 2027</small></span>
+      </NuxtLink>
+
+      <p class="nav-caption">ESPACE DE TRAVAIL</p>
+      <nav class="side-nav" aria-label="Navigation principale">
+        <NuxtLink to="/admin" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
+        <NuxtLink to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
+        <NuxtLink to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
+        <NuxtLink to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
+        <NuxtLink v-if="session.user.value?.role === 'super_admin'" to="/admin/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Inviter un créateur</NuxtLink>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="season-card">
+          <div class="season-stars" aria-hidden="true">✦ · ✧</div>
+          <p>Votre espace de création</p>
+          <strong>{{ sites.length }} site{{ sites.length > 1 ? 's' : '' }}</strong>
+          <span>Vos contenus sont privés.</span>
+        </div>
+        <button class="profile-button" type="button" aria-label="Se déconnecter" @click="signOut">
+          <span class="profile-avatar">{{ initials }}</span>
+          <span class="profile-copy"><strong>{{ displayName }}</strong><small>{{ session.user.value?.role === 'super_admin' ? 'Super administrateur' : 'Créateur' }}</small></span>
+          <UIcon name="i-lucide-log-out" />
+        </button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="crumb"><span>Espace de travail</span><UIcon name="i-lucide-chevron-right" /><strong>Vue d’ensemble</strong></div>
+        <div class="top-actions">
+          <label class="typography-control">
+            <UIcon name="i-lucide-type" aria-hidden="true" />
+            <select v-model="dashboardTypography" aria-label="Typographie du dashboard">
+              <option v-for="choice in TYPOGRAPHY_CHOICES" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
+            </select>
+          </label>
+          <button class="quiet-button refresh-button" type="button" :disabled="loading" @click="loadSites">
+            <UIcon name="i-lucide-refresh-cw" :class="{ 'is-spinning': loading }" />
+            <span>Actualiser</span>
+          </button>
+          <button class="icon-action" type="button" aria-label="Se déconnecter" @click="signOut"><UIcon name="i-lucide-log-out" /></button>
+        </div>
+      </header>
+      <p v-if="typographyError" class="typography-error" role="status">{{ typographyError }}</p>
+      <p v-if="logoutError" class="logout-error" role="alert">{{ logoutError }}</p>
+      <p v-if="siteActionError" class="site-action-error" role="alert">{{ siteActionError }}</p>
+
+      <div class="page-content">
+        <section class="welcome-row fade-up">
+          <div>
+            <p class="eyebrow">{{ dateLabel }}</p>
+            <h1 class="serif">Bonjour, {{ displayName }} <span>✦</span></h1>
+            <p class="welcome-subtitle">Retrouvez vos sites, leurs états et leurs visites réelles.</p>
+          </div>
+          <NuxtLink v-if="canCreateOwnSites" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
+        </section>
+
+        <section v-if="isSuperAdmin" class="creator-access-card surface" aria-labelledby="creator-access-title">
+          <span class="creator-access-icon"><UIcon name="i-lucide-users-round" /></span>
+          <div class="creator-access-copy">
+            <h2 id="creator-access-title">Accès au studio</h2>
+            <p v-if="creatorRegistrationOpen">Les inscriptions sont ouvertes : toute personne peut créer un compte créateur et ses propres sites. Les sites cadeaux restent privés selon leurs réglages.</p>
+            <p v-else>Les comptes sont créés uniquement sur invitation. Ouvrir les inscriptions autorise chacun à créer son compte et ses propres sites, sans publier les sites cadeaux existants.</p>
+            <p v-if="creatorAccessError" class="creator-access-error" role="alert">{{ creatorAccessError }}</p>
+          </div>
+          <button
+            type="button"
+            class="creator-access-toggle"
+            :class="{ 'creator-access-toggle--open': creatorRegistrationOpen }"
+            :aria-pressed="creatorRegistrationOpen"
+            :disabled="creatorAccessLoading || creatorAccessSaving"
+            @click="toggleCreatorRegistration"
+          >
+            <UIcon :name="creatorAccessLoading || creatorAccessSaving ? 'i-lucide-loader-circle' : creatorRegistrationOpen ? 'i-lucide-lock-open' : 'i-lucide-lock-keyhole'" :class="{ 'is-spinning': creatorAccessLoading || creatorAccessSaving }" />
+            {{ creatorAccessLoading ? 'Chargement…' : creatorAccessSaving ? 'Mise à jour…' : creatorRegistrationOpen ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions' }}
+          </button>
+        </section>
+
+        <ScrollReveal class="dashboard-reveal">
+        <section class="stats-grid" aria-label="Statistiques des sites">
+          <article class="stat-card">
+            <span class="stat-icon stat-icon--gold"><UIcon name="i-lucide-mail" /></span>
+            <div class="stat-meta"><span>Sites accessibles</span><strong>{{ sites.length }}</strong></div>
+            <small>{{ draftSites.length }} brouillon{{ draftSites.length > 1 ? 's' : '' }}</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon stat-icon--green"><UIcon name="i-lucide-send" /></span>
+            <div class="stat-meta"><span>Sites publiés</span><strong>{{ publishedSites.length }}</strong></div>
+            <small>Liens actuellement actifs</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon stat-icon--rose"><UIcon name="i-lucide-eye" /></span>
+            <div class="stat-meta"><span>Visites enregistrées</span><strong>{{ totalVisits }}</strong></div>
+            <small>Comptabilisées sur vos sites</small>
+          </article>
+          <article class="stat-card stat-card--countdown">
+            <span class="stat-icon stat-icon--violet"><UIcon name="i-lucide-hourglass" /></span>
+            <div class="stat-meta"><span>Sites suspendus</span><strong>{{ sites.filter(site => site.status === 'suspended').length }}</strong></div>
+            <small>Liens temporairement désactivés</small>
+          </article>
+        </section>
+        </ScrollReveal>
+
+        <section class="dashboard-grid">
+          <ScrollReveal class="dashboard-reveal">
+          <div id="sites" class="cards-panel surface">
+            <header class="panel-heading">
+              <div><h2>Vos sites</h2><p>Vos expériences personnelles, réunies au même endroit.</p></div>
+            </header>
+            <div class="card-tools">
+              <label class="search-control"><UIcon name="i-lucide-search" /><input v-model="search" type="search" placeholder="Rechercher une personne…" aria-label="Rechercher un site"></label>
+              <select v-model="filter" class="filter-control" aria-label="Filtrer par statut">
+                <option value="all">Tous les statuts</option>
+                <option value="draft">Brouillon</option>
+                <option value="published">Publiée</option>
+                <option value="suspended">Suspendue</option>
+              </select>
+            </div>
+            <div class="cards-list">
+              <p v-if="loading" class="empty-search" role="status">Chargement de vos sites…</p>
+              <div v-else-if="loadError" class="empty-state" role="alert">
+                <UIcon name="i-lucide-cloud-alert" />
+                <p>{{ loadError }}</p>
+                <button class="quiet-button" type="button" @click="loadSites">Réessayer</button>
+              </div>
+              <div v-else-if="sites.length === 0" class="empty-state">
+                <UIcon name="i-lucide-sparkles" />
+                <h3>Votre studio commence ici</h3>
+                <p>{{ canCreateOwnSites ? 'Aucun site n’est encore associé à votre compte.' : 'Aucun site ne vous a encore été partagé. Demandez à un super-administrateur de vous inviter comme collaborateur.' }}</p>
+              </div>
+              <template v-else>
+                <article v-for="site in filteredSites" :key="site.id" class="person-card">
+                  <span class="person-avatar" :class="{ 'person-avatar--green': site.status === 'published', 'person-avatar--rose': site.status === 'suspended' }">{{ site.recipientName.slice(0, 1).toUpperCase() }}<i /></span>
+                  <div class="person-details"><strong>{{ site.displayName }}</strong><small>{{ site.recipientName }} · {{ relationshipLabel(site.relationship) }}</small></div>
+                  <div class="person-style"><span>{{ site.theme }}</span><small>Modifié le {{ formatDate(site.updatedAt) }}</small></div>
+                  <span class="status-chip" :class="`status-chip--${site.status}`"><i />{{ statusLabel(site.status) }}</span>
+                  <span class="open-count"><UIcon name="i-lucide-eye" />{{ site.visitCount }}</span>
+                  <div class="row-actions">
+                    <NuxtLink :to="`/admin/sites/${site.id}/edit`" class="row-menu" :aria-label="`Modifier le site de ${site.displayName}`" :title="`Modifier ${site.displayName}`"><UIcon name="i-lucide-pencil-line" /></NuxtLink>
+                    <button type="button" class="row-menu" :disabled="duplicateSiteId === site.id" :aria-label="`Dupliquer le site de ${site.displayName}`" title="Dupliquer" @click="duplicateSite(site)"><UIcon :name="duplicateSiteId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-copy-plus'" :class="{ 'is-spinning': duplicateSiteId === site.id }" /></button>
+                    <NuxtLink v-if="site.status === 'published'" :to="`/v/${site.code}`" class="row-menu" :aria-label="`Ouvrir le site de ${site.displayName}`" :title="`Ouvrir le site de ${site.displayName}`"><UIcon name="i-lucide-external-link" /></NuxtLink>
+                    <button v-if="site.status === 'draft' || site.status === 'suspended'" type="button" class="row-menu row-menu--primary" :disabled="siteActionId === site.id" :aria-label="site.status === 'draft' ? `Publier le site de ${site.displayName}` : `Réactiver le site de ${site.displayName}`" :title="site.status === 'draft' ? 'Publier' : 'Réactiver'" @click="performSiteAction(site, 'publish')"><UIcon :name="siteActionId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': siteActionId === site.id }" /></button>
+                    <button v-if="site.status === 'published'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Suspendre le site de ${site.displayName}`" title="Suspendre" @click="performSiteAction(site, 'suspend')"><UIcon name="i-lucide-circle-pause" /></button>
+                    <button v-if="site.status !== 'draft'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Renouveler le lien de ${site.displayName}`" title="Renouveler le lien" @click="performSiteAction(site, 'rotate-link')"><UIcon name="i-lucide-link-2-off" /></button>
+                  </div>
+                </article>
+              </template>
+              <p v-if="!loading && !loadError && sites.length > 0 && filteredSites.length === 0" class="empty-search">Aucun site ne correspond à ces critères.</p>
+            </div>
+            <footer v-if="!loading && !loadError && sites.length > 0" class="cards-footer"><span>{{ filteredSites.length }} sur {{ sites.length }} site{{ sites.length > 1 ? 's' : '' }}</span></footer>
+          </div>
+          </ScrollReveal>
+
+          <ScrollReveal class="dashboard-reveal" :delay="90">
+          <aside class="right-column">
+            <article v-if="latestPublishedSite" class="preview-card surface">
+              <header class="panel-heading panel-heading--compact"><div><h2>Dernier site publié</h2><p>Un aperçu réel de votre création.</p></div></header>
+              <NuxtLink :to="`/v/${latestPublishedSite.code}`" class="mini-preview" :aria-label="`Ouvrir le site de ${latestPublishedSite.displayName}`">
+                <span class="mini-stars" aria-hidden="true">✦ ✧ · ✦</span>
+                <span class="mini-label">CRÉÉ POUR</span>
+                <strong class="serif">{{ latestPublishedSite.displayName }}</strong>
+                <span class="mini-seal"><UIcon name="i-lucide-arrow-up-right" /></span>
+              </NuxtLink>
+              <div class="preview-meta"><span><i class="status-led" />Publiée</span><span>{{ formatDate(latestPublishedSite.updatedAt) }}</span></div>
+              <NuxtLink :to="`/v/${latestPublishedSite.code}`" class="quiet-button preview-link"><UIcon name="i-lucide-eye" />Ouvrir le site</NuxtLink>
+            </article>
+            <article v-else class="preview-card surface empty-preview">
+              <header class="panel-heading panel-heading--compact"><div><h2>Aucun site publié</h2><p>Les aperçus apparaîtront après publication.</p></div></header>
+              <div class="empty-preview-mark"><UIcon name="i-lucide-panels-top-left" /></div>
+            </article>
+
+            <article class="activity-card surface">
+              <header class="panel-heading panel-heading--compact"><div><h2>Modifications récentes</h2><p>Basées sur les dates réelles des sites.</p></div></header>
+              <div class="activity-list">
+                <div v-for="site in recentSites" :key="site.id" class="activity-item">
+                  <span class="activity-icon" :class="site.status === 'published' ? 'activity-icon--rose' : 'activity-icon--gold'"><UIcon :name="site.status === 'published' ? 'i-lucide-send' : 'i-lucide-pen-line'" /></span>
+                  <div><strong>{{ site.displayName }}</strong><p>{{ statusLabel(site.status) }} · {{ relationshipLabel(site.relationship) }}</p><small>{{ formatDate(site.updatedAt) }}</small></div>
+                </div>
+                <p v-if="recentSites.length === 0" class="empty-activity">Aucune modification à afficher.</p>
+              </div>
+            </article>
+          </aside>
+          </ScrollReveal>
+        </section>
+      </div>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+.admin-shell{min-height:100vh;display:grid;grid-template-columns:252px minmax(0,1fr)}
+.sidebar{position:sticky;top:0;display:flex;height:100vh;flex-direction:column;padding:1.55rem 1.15rem 1rem;border-right:1px solid var(--line);background:rgba(13,16,24,.82);backdrop-filter:blur(20px)}
+.brand-lockup{display:flex;align-items:center;gap:.7rem;padding:.1rem .42rem 2.55rem}
+.brand-mark{display:grid;width:2.4rem;height:2.4rem;place-items:center;border:1px solid rgba(215,183,120,.42);border-radius:.85rem;background:linear-gradient(145deg,rgba(215,183,120,.16),rgba(215,183,120,.04));color:var(--gold-bright);font-size:1.05rem}
+.brand-lockup strong{display:block;font-family:var(--font-display);font-size:1.18rem;letter-spacing:-.03em}.brand-lockup small{display:block;margin-top:.1rem;color:#9295a1;font-size:.57rem;letter-spacing:.18em}
+.nav-caption{margin:0 0 .65rem .6rem;color:#737987;font-size:.59rem;font-weight:750;letter-spacing:.14em}.nav-caption--second{margin-top:2rem}
+.side-nav{display:grid;gap:.28rem}.nav-item{display:flex;min-height:2.72rem;align-items:center;gap:.75rem;padding:.6rem .72rem;border:1px solid transparent;border-radius:.72rem;color:#a8abb6;font-size:.79rem;transition:.18s ease}
+.nav-item :deep(svg){width:1rem;height:1rem;color:#858b99}.nav-item:hover{background:rgba(255,255,255,.035);color:var(--ink)}.nav-item--active{border-color:rgba(215,183,120,.14);background:linear-gradient(90deg,rgba(215,183,120,.11),rgba(215,183,120,.035));color:var(--gold-bright)}.nav-item--active :deep(svg){color:var(--gold)}
+.nav-count{display:grid;min-width:1.35rem;height:1.25rem;margin-left:auto;place-items:center;border-radius:.42rem;background:rgba(215,183,120,.12);color:var(--gold-bright);font-size:.64rem}
+.sidebar-bottom{margin-top:auto}.season-card{position:relative;overflow:hidden;padding:.85rem .9rem;border:1px solid rgba(215,183,120,.16);border-radius:.85rem;background:radial-gradient(ellipse at 92% 10%,rgba(215,183,120,.15),transparent 55%),rgba(255,255,255,.018)}
+.season-stars{color:var(--gold);font-size:.72rem;letter-spacing:.4em}.season-card p{margin:.65rem 0 .1rem;color:#b8b7bd;font-size:.7rem}.season-card strong{display:block;font-family:var(--font-display);font-size:1.55rem;font-weight:500;color:var(--gold-bright)}.season-card>span{display:block;margin-top:.1rem;color:#828794;font-size:.63rem}
+.profile-button{display:flex;width:100%;align-items:center;gap:.65rem;margin-top:.9rem;padding:.75rem .15rem 0;border:0;border-top:1px solid var(--line);background:transparent;text-align:left}
+.profile-button{cursor:pointer;transition:opacity .18s ease}.profile-button:hover{opacity:.78}
+.profile-avatar{display:grid;width:2.12rem;height:2.12rem;place-items:center;border:1px solid rgba(215,183,120,.3);border-radius:50%;background:#342c25;color:var(--gold-bright);font-size:.66rem;font-weight:700}
+.profile-copy{display:grid;flex:1;gap:.12rem}.profile-copy strong{font-size:.7rem;font-weight:650}.profile-copy small{color:#858b99;font-size:.6rem}.profile-button> :deep(svg){color:#777e8d}
+.workspace{min-width:0}.topbar{position:sticky;top:0;z-index:5;display:flex;height:4.15rem;align-items:center;justify-content:space-between;padding:0 clamp(1.25rem,3vw,2.7rem);border-bottom:1px solid var(--line);background:rgba(13,16,24,.78);backdrop-filter:blur(18px)}
+.crumb,.top-actions{display:flex;align-items:center;gap:.72rem}.crumb{color:#848997;font-size:.72rem}.crumb :deep(svg){width:.8rem;color:#575c69}.crumb strong{color:#d9d4cd;font-weight:600}.top-actions{gap:.9rem}.preview-pill{display:flex;align-items:center;gap:.42rem;padding:.38rem .63rem;border:1px solid rgba(215,183,120,.17);border-radius:999px;background:rgba(215,183,120,.06);color:#d6c6a9;font-size:.62rem}.preview-pill i,.notification-dot{width:.36rem;height:.36rem;border-radius:50%;background:#a5c78b;box-shadow:0 0 9px rgba(165,199,139,.55)}
+.icon-action,.help-action{position:relative;display:flex;align-items:center;justify-content:center;gap:.42rem;border:0;background:transparent;color:#a3a6b0;cursor:pointer}.icon-action{width:2rem;height:2rem}.icon-action :deep(svg){width:1rem}.notification-dot{position:absolute;top:.3rem;right:.28rem;width:.32rem;height:.32rem;background:var(--rose);box-shadow:none}.help-action{font-size:.68rem}
+.typography-control{display:flex;align-items:center;gap:.35rem;padding:.3rem .45rem;border:1px solid var(--line);border-radius:.55rem;background:rgba(255,255,255,.025);color:#b9ad96}.typography-control :deep(svg){width:.82rem;flex:none}.typography-control select{max-width:11rem;border:0;outline:0;background:transparent;color:var(--ink);font-size:.59rem}.typography-control option{background:var(--panel-solid);color:var(--ink)}.typography-error{margin:.5rem 2.7rem 0;color:var(--danger);font-size:.65rem}
+.page-content{width:min(1450px,100%);margin:0 auto;padding:2.15rem clamp(1.25rem,3vw,2.7rem) 2rem}.welcome-row{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.55rem}.welcome-row .eyebrow{font-size:.59rem}.welcome-row h1{margin:.52rem 0 .25rem;font-size:clamp(1.8rem,3vw,2.42rem);font-weight:500;letter-spacing:-.045em}.welcome-row h1 span{display:inline-block;margin-left:.12rem;color:var(--gold);font-size:.75em}.welcome-subtitle{margin:0;color:#979ba7;font-size:.77rem}
+.creator-access-card{display:grid;grid-template-columns:2.6rem minmax(0,1fr) auto;align-items:center;gap:.85rem;margin:-.45rem 0 1.2rem;padding:1rem 1.1rem}.creator-access-icon{display:grid;width:2.45rem;height:2.45rem;place-items:center;border:1px solid rgba(215,183,120,.2);border-radius:.75rem;background:rgba(215,183,120,.08);color:var(--gold-bright)}.creator-access-icon :deep(svg){width:1.05rem}.creator-access-copy h2{margin:0;color:#f0ece4;font-size:.75rem}.creator-access-copy p{margin:.25rem 0 0;color:#9297a3;font-size:.63rem;line-height:1.5}.creator-access-copy .creator-access-error{color:var(--danger)}.creator-access-toggle{display:inline-flex;min-height:2.35rem;align-items:center;justify-content:center;gap:.45rem;padding:.55rem .8rem;border:1px solid rgba(215,183,120,.22);border-radius:.65rem;background:rgba(215,183,120,.06);color:#e5d5b3;font-size:.61rem;font-weight:650;cursor:pointer}.creator-access-toggle:hover:not(:disabled){background:rgba(215,183,120,.13)}.creator-access-toggle--open{border-color:rgba(165,199,139,.25);background:rgba(165,199,139,.07);color:#b4d2a7}.creator-access-toggle :deep(svg){width:.85rem}.creator-access-toggle:disabled{opacity:.65;cursor:wait}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin-bottom:1.2rem}.stat-card{position:relative;display:grid;grid-template-columns:2.55rem 1fr;gap:.55rem .75rem;align-items:center;min-height:7.25rem;padding:1rem;border:1px solid var(--line);border-radius:.9rem;background:linear-gradient(145deg,rgba(31,35,48,.85),rgba(20,23,32,.8));box-shadow:0 13px 36px rgba(0,0,0,.13);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.stat-card:hover{transform:translateY(-3px);border-color:rgba(215,183,120,.32);box-shadow:0 18px 42px rgba(0,0,0,.22)}
+.stat-icon{display:grid;width:2.5rem;height:2.5rem;grid-row:span 2;place-items:center;border:1px solid currentColor;border-radius:.8rem;font-size:1rem}.stat-icon--gold{border-color:rgba(215,183,120,.18);background:rgba(215,183,120,.09);color:var(--gold)}.stat-icon--green{border-color:rgba(141,167,143,.2);background:rgba(141,167,143,.09);color:#a5bea4}.stat-icon--rose{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.09);color:#e5a5b3}.stat-icon--violet{border-color:rgba(168,149,201,.2);background:rgba(168,149,201,.09);color:#b7a5d5}
+.stat-meta{display:grid;gap:.1rem}.stat-meta>span{color:#9ba0ad;font-size:.68rem}.stat-meta>strong{font-family:var(--font-display);font-size:1.68rem;font-weight:500;line-height:1.1}.stat-meta>strong small{color:#aba8a1;font-family:inherit;font-size:.75rem}.stat-card>small{grid-column:2;color:#767d8a;font-size:.6rem}.trend{color:#a5c78b}
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,.92fr);align-items:start;gap:1rem}.dashboard-reveal{min-width:0}.cards-panel{min-width:0;padding:1.15rem 1.15rem .8rem}.panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}.panel-heading h2{margin:0;color:#f0ece4;font-size:.9rem;font-weight:650;letter-spacing:-.015em}.panel-heading p{margin:.24rem 0 0;color:#858b98;font-size:.66rem}.activity-link{display:inline-flex;align-items:center;gap:.32rem;border:0;background:none;color:var(--gold);font-size:.66rem;font-weight:650;white-space:nowrap;cursor:pointer}.activity-link :deep(svg){width:.8rem}.card-tools{display:flex;gap:.55rem;margin:1.15rem 0 .45rem}.search-control,.filter-control{display:flex;height:2.45rem;align-items:center;gap:.5rem;padding:0 .7rem;border:1px solid rgba(226,205,161,.1);border-radius:.62rem;background:rgba(8,10,16,.35);color:#828997}.search-control{flex:1}.search-control :deep(svg){width:.9rem;flex:none}.search-control input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font-size:.68rem}.search-control input::placeholder{color:#717786}.filter-control{max-width:10.7rem;font-size:.65rem}.filter-control option{background:#191d29;color:var(--ink)}
+.cards-list{display:grid}.person-card{display:grid;grid-template-columns:2.35rem minmax(7rem,1fr) minmax(8rem,1.2fr) 5.3rem 2.2rem minmax(0,10.7rem);align-items:center;gap:.62rem;min-height:4.3rem;border-bottom:1px solid rgba(226,205,161,.075);transition:background .2s ease,border-color .2s ease}
+.person-card:hover{background:linear-gradient(90deg,rgba(215,183,120,.055),transparent 82%);border-bottom-color:rgba(215,183,120,.2)}
+.person-avatar{position:relative;display:grid;width:2.15rem;height:2.15rem;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:.72rem;background:#343027;color:#e8c98d;font-family:var(--font-display);font-size:.95rem}.person-avatar--rose{background:#36252e;color:#e1a3b2}.person-avatar--blue{background:#252d3b;color:#b0bfd8}.person-avatar--green{background:#29352f;color:#b1c4a4}.person-avatar i{position:absolute;right:-.14rem;bottom:-.12rem;width:.42rem;height:.42rem;border:2px solid #1b1e29;border-radius:50%;background:#a6c58e}
+.person-details,.person-style{display:grid;min-width:0;gap:.22rem}.person-details strong{overflow:hidden;color:#e4e0d9;font-size:.71rem;font-weight:630;text-overflow:ellipsis;white-space:nowrap}.person-details small,.person-style small{overflow:hidden;color:#828896;font-size:.59rem;text-overflow:ellipsis;white-space:nowrap}.person-style>span{overflow:hidden;color:#c0b9ab;font-size:.64rem;text-overflow:ellipsis;white-space:nowrap}
+.status-chip{display:inline-flex;align-items:center;gap:.35rem;width:max-content;padding:.3rem .48rem;border:1px solid transparent;border-radius:999px;font-size:.58rem}.status-chip i{width:.32rem;height:.32rem;border-radius:50%;background:currentColor}.status-chip--published{border-color:rgba(141,167,143,.16);background:rgba(141,167,143,.08);color:#a8c1a8}.status-chip--draft{border-color:rgba(215,183,120,.15);background:rgba(215,183,120,.07);color:#d9bf8d}
+.status-chip--suspended{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.08);color:#e5a5b3}
+.open-count{display:flex;align-items:center;gap:.3rem;color:#9297a3;font-size:.62rem}.open-count :deep(svg){width:.8rem}.row-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:.12rem;flex-wrap:wrap}.row-menu{display:grid;flex:none;width:1.95rem;height:1.95rem;place-items:center;border:1px solid transparent;border-radius:.55rem;background:transparent;color:#959ba8;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}.row-menu:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(215,183,120,.2);background:rgba(215,183,120,.1);color:#f3dfb6;box-shadow:0 5px 14px rgba(0,0,0,.18)}.row-menu:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}.row-menu:disabled{cursor:wait;opacity:.55}.row-menu :deep(svg){width:.9rem}.row-menu--primary{color:var(--gold-bright)}.row-menu--primary:hover{background:rgba(215,183,120,.16);color:#fff0c8}.cards-footer{display:flex;align-items:center;justify-content:space-between;padding:.75rem .1rem .15rem;color:#777e8b;font-size:.59rem}.empty-search{padding:1.5rem 0;color:#979ba7;font-size:.72rem;text-align:center}
+.empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}
+.refresh-button{min-height:2rem;padding:.4rem .65rem;font-size:.63rem}.refresh-button :deep(svg){width:.85rem}.is-spinning{animation:spin 1s linear infinite}.empty-preview-mark{display:grid;min-height:11rem;place-items:center;margin:.9rem 0;color:rgba(215,183,120,.45)}.empty-preview-mark :deep(svg){width:2.1rem;height:2.1rem}.empty-activity{padding:.8rem 0;color:var(--muted);font-size:.63rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.right-column{display:grid;gap:1rem}.preview-card,.activity-card{padding:1rem}.panel-heading--compact h2{font-size:.78rem}.panel-heading--compact p{font-size:.62rem}.mini-preview{position:relative;display:grid;min-height:13rem;align-content:center;justify-items:center;overflow:hidden;margin-top:.9rem;padding:1.1rem;border:1px solid rgba(231,207,156,.2);border-radius:.78rem;background:radial-gradient(ellipse at 50% 30%,rgba(128,97,135,.5),transparent 60%),linear-gradient(155deg,#292536,#1b1b2b 59%,#25221f);text-align:center;isolation:isolate}
+.mini-preview::before,.mini-preview::after{position:absolute;z-index:-1;border:1px solid rgba(222,194,139,.17);border-radius:50%;content:""}.mini-preview::before{width:16rem;height:16rem}.mini-preview::after{width:12rem;height:12rem;border-style:dashed;opacity:.5}
+.mini-stars{position:absolute;top:1.2rem;color:#edcf93;font-family:var(--font-display);font-size:.75rem;letter-spacing:.4em;opacity:.78}.mini-label{color:#e8c98d;font-size:.48rem;font-weight:700;letter-spacing:.2em}.mini-preview>strong{margin-top:.7rem;color:#fff4dc;font-family:var(--font-display);font-size:1.72rem;font-weight:500;line-height:.98}.mini-seal{position:absolute;right:1rem;bottom:.9rem;display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid rgba(232,201,141,.35);border-radius:50%;color:#e8c98d}
+.preview-meta{display:flex;justify-content:space-between;margin:.65rem .1rem;color:#8f95a0;font-size:.61rem}.preview-meta>span:first-child{display:flex;align-items:center;gap:.4rem;color:#aec6a9}.status-led{width:.36rem;height:.36rem;border-radius:50%;background:#a5c78b}.preview-link{width:100%;min-height:2.45rem;font-size:.68rem}
+.activity-list{display:grid;margin-top:.75rem}.activity-item{display:flex;gap:.62rem;padding:.66rem 0;border-bottom:1px solid rgba(226,205,161,.07)}.activity-icon{display:grid;width:1.85rem;height:1.85rem;flex:none;place-items:center;border:1px solid currentColor;border-radius:.62rem;font-size:.82rem}.activity-icon--rose{border-color:rgba(216,138,156,.17);background:rgba(216,138,156,.07);color:#dea2b0}.activity-icon--gold{border-color:rgba(215,183,120,.17);background:rgba(215,183,120,.07);color:#d7b778}.activity-item>div{min-width:0}.activity-item strong{display:block;color:#ddd9d2;font-size:.65rem}.activity-item p{margin:.18rem 0;color:#858b98;font-size:.59rem;line-height:1.45}.activity-item small{color:#6e7481;font-size:.56rem}.activity-link{margin-top:.8rem;padding:0}
+.demo-note{display:flex;align-items:center;gap:.48rem;margin:.9rem .15rem 0;color:#747b88;font-size:.61rem}.demo-note :deep(svg){width:.86rem;color:#a79673}
+@media(max-width:1180px){.admin-shell{grid-template-columns:220px minmax(0,1fr)}.sidebar{padding-inline:.9rem}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(16rem,.9fr)}.person-card{grid-template-columns:2.2rem minmax(6rem,1fr) 5rem 2rem 1.5rem}.person-style{display:none}}
+@media(max-width:850px){.admin-shell{grid-template-columns:1fr}.sidebar{position:relative;height:auto;padding:.85rem 1rem;border-right:0;border-bottom:1px solid var(--line)}.brand-lockup{padding:.1rem .2rem .8rem}.sidebar .nav-caption,.sidebar-bottom{display:none}.side-nav{display:flex;overflow-x:auto;gap:.3rem}.nav-item{flex:none;min-height:2.45rem;font-size:.7rem}.nav-item--active{border-color:rgba(215,183,120,.14)}.topbar{height:3.55rem}.dashboard-grid{grid-template-columns:1fr}.right-column{grid-template-columns:1fr 1fr}.page-content{padding-top:1.5rem}}
+@media(max-width:600px){.topbar{padding:0 1rem}.crumb{font-size:.62rem;gap:.42rem}.top-actions{gap:.35rem}.page-content{padding:1.35rem .85rem 2rem}.welcome-row{align-items:flex-start;flex-direction:column;margin-bottom:1rem}.welcome-row .primary-button{align-self:stretch}.welcome-subtitle{max-width:26rem;font-size:.7rem}.creator-access-card{grid-template-columns:2.3rem minmax(0,1fr);align-items:start;padding:.8rem}.creator-access-toggle{grid-column:1/-1;width:100%}.stats-grid{gap:.55rem}.stat-card{min-height:6.5rem;padding:.7rem;grid-template-columns:2.1rem 1fr;gap:.45rem .55rem}.stat-icon{width:2rem;height:2rem;font-size:.8rem}.stat-meta>span{font-size:.58rem}.stat-meta>strong{font-size:1.42rem}.stat-card>small{font-size:.53rem}.cards-panel{padding:.9rem .7rem .65rem}.panel-heading{gap:.4rem}.panel-heading h2{font-size:.82rem}.panel-heading p{max-width:14rem;font-size:.6rem}.card-tools{gap:.4rem}.search-control,.filter-control{height:2.25rem;padding-inline:.5rem}.filter-control{max-width:8rem;font-size:.56rem}.search-control input{font-size:.59rem}.person-card{grid-template-columns:2rem minmax(0,1fr) 4.5rem auto;gap:.43rem;min-height:4rem}.person-avatar{width:1.85rem;height:1.85rem}.person-details strong{font-size:.66rem}.person-details small{font-size:.54rem}.status-chip{padding:.28rem .4rem;font-size:.52rem}.open-count{display:none}.row-actions{gap:0}.row-menu{width:1.55rem;height:1.75rem}.cards-footer{font-size:.54rem}.right-column{grid-template-columns:1fr}.mini-preview{min-height:12rem}.refresh-button span{display:none}.refresh-button{width:2.05rem;padding:.4rem;flex:none}.refresh-button :deep(svg){width:.9rem}}
+@media(max-width:600px){.typography-control{max-width:8rem}.typography-control select{width:4.5rem;font-size:.52rem}}
+@media(max-width:850px){.admin-shell{grid-template-columns:minmax(0,1fr)}.sidebar,.workspace{min-width:0;max-width:100%}.side-nav{min-width:0}}
+@media(max-width:600px){.crumb{flex:1;min-width:0;overflow:hidden;white-space:nowrap}.top-actions{min-width:0;flex:none}.help-action{display:none}.typography-control select{width:4.5rem}}
+@media(prefers-reduced-motion:reduce){.fade-up{animation:none}.stat-card,.person-card,.row-menu{transition:none}.stat-card:hover,.row-menu:hover:not(:disabled){transform:none}}
+@media(prefers-reduced-motion:reduce){.is-spinning{animation:none}}
+@media(max-width:1400px){
+  .person-card{grid-template-columns:2.2rem minmax(0,1fr) 5.3rem minmax(0,10.7rem)}
+  .person-style,.open-count{display:none}
+  .row-actions{width:100%;justify-self:end}
+}
+@media(max-width:600px){
+  .cards-list{overflow:hidden}
+  .person-card{grid-template-columns:2rem minmax(0,1fr) auto;column-gap:.45rem;row-gap:.35rem;padding:.55rem 0}
+  .person-details{grid-column:2}
+  .status-chip{grid-column:3}
+  .row-actions{grid-column:1/-1;width:100%;justify-content:flex-end;padding-top:.15rem}
+  .row-menu{width:2.15rem;height:2.15rem}
+}
+</style>

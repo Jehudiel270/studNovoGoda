@@ -1,0 +1,43 @@
+import { and, desc, eq, inArray, or } from 'drizzle-orm'
+import { defineEventHandler } from 'h3'
+import { siteCreatorAccess, siteReplies, sites } from '../../database/schema'
+import { requireAdmin } from '../../utils/admin'
+import { getDatabase } from '../../utils/database'
+
+export default defineEventHandler(async (event) => {
+  const admin = await requireAdmin(event)
+  const db = getDatabase()
+
+  let scope
+  if (admin.role !== 'super_admin') {
+    const editableSites = await db
+      .select({ siteId: siteCreatorAccess.siteId })
+      .from(siteCreatorAccess)
+      .where(and(
+        eq(siteCreatorAccess.creatorId, admin.id),
+        eq(siteCreatorAccess.canEdit, true)
+      ))
+    const siteIds = editableSites.map(item => item.siteId)
+    scope = siteIds.length
+      ? or(eq(sites.ownerId, admin.id), inArray(sites.id, siteIds))
+      : eq(sites.ownerId, admin.id)
+  }
+
+  return db
+    .select({
+      id: siteReplies.id,
+      siteId: sites.id,
+      siteCode: sites.code,
+      siteName: sites.displayName,
+      senderName: siteReplies.senderName,
+      message: siteReplies.message,
+      status: siteReplies.status,
+      createdAt: siteReplies.createdAt,
+      moderatedAt: siteReplies.moderatedAt
+    })
+    .from(siteReplies)
+    .innerJoin(sites, eq(sites.id, siteReplies.siteId))
+    .where(scope)
+    .orderBy(desc(siteReplies.createdAt))
+    .limit(200)
+})

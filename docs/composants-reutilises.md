@@ -1,0 +1,26 @@
+# Inventaire des références et composants
+
+Ce relevé distingue les éléments effectivement réutilisés de ceux qui servent de guide visuel ou technique. Les références restent intactes.
+
+| Projet source | Élément retenu | Intégration dans Studio de Vœux |
+| --- | --- | --- |
+| `D:\Incomplets\Otaku_club_remake\otaku_project` | `app/components/RichTextEditor.client.vue` et `shared/rich-text.ts` | Éditeur Tiptap côté client, HTML assaini sur entrée et sortie, compteur de texte, clavier accessible et traitement des collages. |
+| `D:\Incomplets\Otaku_club_remake\otaku_project` | `app/components/FloatingIcons.vue` | Décor d’icônes animées avec budget mobile, réduction des animations, pause onglet masqué et nettoyage des timers; intensité, accent et activation sont maintenant réglables par site. |
+| `D:\Incomplets\Otaku_club_remake\otaku_project` | `app/components/ActionsFlottantes.vue` | Principe d’un point d’entrée flottant unique, raccourcis révélés, fermeture avec Échap et zone tactile adaptée. Le dock du studio ne reprend pas les réglages propres au club. |
+| `D:\Incomplets\annif_christa\otaku_project` | `app/components/EntryGate.vue` | Parcours d’accueil éditorial, entrée explicite, hiérarchie typographique et adaptation mobile. Les photos personnelles ne sont pas copiées. |
+| `D:\Incomplets\annif_christa\otaku_project` | `app/components/games/ConstellationStudio.vue` | Jeu de constellation adapté aux styles, libellés, couleurs et commandes du studio; désormais relié à la page de carte. |
+| `D:\Incomplets\annif_christa\otaku_project` | `app/utils/games/` | Moteurs TypeScript réutilisables de hasard déterministe, mémoire, puzzle glissant, recherche de mots, quiz, ballons, etc.; 19 fichiers repris, sans les mini-jeux de cybersécurité hors sujet. |
+| `D:\Incomplets\annif_christa\otaku_project` | `app/utils/games/wordsearch.ts` | Génération déterministe d’une grille de mots mêlés et validation des sélections; activée dans une activité accessible sur la carte destinataire. |
+| `D:\Incomplets\annif_christa\otaku_project` et `D:\Incomplets\annif_rea\annif_christa\otaku_project` | `site-algos/` | Les 24 algorithmes principaux, leurs tests Python et les 12 algorithmes d’analyste sont conservés dans le dépôt. Le hook de préparation publie les 36 scripts et les ressources locales de Pyodide; ils ne sont chargés que dans l’expérience Algorithmes. |
+| `D:\portfolio\carrelfolio` | `server/utils/auth.ts`, routes admin et styles globaux | Référence pour la séparation client/serveur, les sessions protégées, la configuration par environnement, le contraste de focus et la barre de défilement personnalisée. Aucun secret ni fichier `.env` n’est copié. |
+| `D:\portfolio\carrelfolio\carrelfolio-cinematic-intro` | `CinematicIntro.vue`, `CinematicIntroText.vue`, `CinematicIntroSettingsPanel.vue`, `useCinematicIntro.ts` et `types/cinematic-intro.ts` | Scène et réglages CRT réutilisés dans le studio et sur les sites publics : texte/typo, fréquence, mouvement réduit, durées, effets, palette, audio synchronisé, prévisualisation, lecture et révision pour les visiteurs. La fréquence de lecture est isolée par site-cadeau; les valeurs de texte vides prennent le prénom du destinataire. Aucun nom ni réglage personnel Carrelfolio n’est repris. Les fichiers audio fournis sont servis localement. |
+| `D:\Incomplets\money makers\digital-master-pack-projet-final\digital-master-pack-money-makers` | `components/reveal.tsx` | Révélation au défilement adaptée à Vue dans `app/components/ScrollReveal.vue` : déclenchement unique à l’intersection, mouvement réduit et nettoyage de l’observateur. |
+| `D:\Incomplets\money makers\digital-master-pack-projet-final\digital-master-pack-money-makers` | `components/hero-scene.tsx`, `components/stats-band.tsx` | Motifs de profondeur du visuel principal et lecture rapide des indicateurs; adaptés au dashboard Vue, sans embarquer les composants React d’achat. |
+| `D:\Incomplets\annif_rea\annif_christa\otaku_project` | Pages publiques Voyage, Lettres, Galerie, Algorithmes et Jeux | Dispositions, composants de cartes, filtres, icônes, interactions et vues de détail repris dans les expériences publiques du studio; les couleurs suivent le thème du site cadeau et les données restent personnalisables. |
+| `D:\Incomplets\annif_rea\annif_christa\otaku_project` | Catalogues publics Jeux et Algorithmes | Les 9 jeux principaux, 24 mini-jeux, 12 jeux d’analyste et 36 algorithmes sont reliés aux routes des sites cadeaux; les jeux restent jouables et les algorithmes utilisent le moteur local Pyodide. |
+
+## Versions et dépendances
+
+Les versions sont fixées dans `package.json` puis `pnpm-lock.yaml` : Nuxt 4, Nuxt UI, Tailwind CSS 4, Drizzle/Postgres, `nuxt-auth-utils`, Cloudinary, i18n, VueUse/Pinia, Tiptap, GSAP, `canvas-confetti`, tsParticles, TresJS/Three.js et Howler. tsParticles reste une dépendance disponible, mais son moteur n’est pas branché globalement afin de préserver le chargement léger; il sera initialisé à la demande sur les cartes qui l’activent.
+
+Les catalogues Jeux et Algorithmes sont accessibles depuis les sites cadeaux et leurs aperçus de configuration; les expériences Voyage, Lettres et Galerie conservent leurs données éditables et leurs couleurs liées au thème. Les scènes et activités non activées ne sont pas chargées dans l’expérience publique correspondante.

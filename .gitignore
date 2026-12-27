@@ -1,0 +1,14 @@
+.nuxt
+.output
+.data
+node_modules
+.venv/
+venv/
+dist
+public/algo-python/
+public/pyodide/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
