@@ -63,10 +63,10 @@ onUnmounted(() => window.removeEventListener('keydown', closeOnEscape))
 <style scoped>
 .quick-dock{position:fixed;right:1.15rem;bottom:1.15rem;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:.55rem;pointer-events:none}
 .quick-trigger,.quick-action{position:relative;display:grid;place-items:center;border:1px solid rgba(0,102,255,.35);border-radius:50%;background:rgba(25,29,41,.93);color:var(--gold-bright);box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(16px);pointer-events:auto;cursor:pointer;transition:transform .2s ease,background .2s ease}
-.quick-trigger{width:3.1rem;height:3.1rem;background:linear-gradient(145deg,#e4c78f,#bf975d);color:#211b13;font-size:1.15rem}
+.quick-trigger{width:3.1rem;height:3.1rem;background:linear-gradient(145deg,#0066ff,#73a8ff);color:#fff;font-size:1.15rem}
 .quick-action{width:2.65rem;height:2.65rem;font-size:1rem}
 .quick-trigger:hover,.quick-action:hover{transform:translateY(-2px);background-color:#2b3040}
-.quick-trigger:hover{background:linear-gradient(145deg,#f2d9a5,#c6a066)}
+.quick-trigger:hover{background:linear-gradient(145deg,#73a8ff,#0066ff)}
 .quick-tooltip{position:absolute;right:calc(100% + .65rem);padding:.38rem .58rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel-solid);color:var(--ink);font-size:.64rem;white-space:nowrap;opacity:0;transform:translateX(.25rem);pointer-events:none;transition:.16s ease}
 @media(hover:hover) and (pointer:fine){.quick-action:hover .quick-tooltip{opacity:1;transform:translateX(0)}}
 .quick-action-enter-active,.quick-action-leave-active{transition:opacity .15s ease,transform .2s cubic-bezier(.2,1.3,.4,1)}

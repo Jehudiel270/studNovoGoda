@@ -39,6 +39,12 @@ const siteActionId = ref('')
 const duplicateSiteId = ref('')
 const retentionActionId = ref('')
 const retentionNotice = ref('')
+const runtimeConfig = useRuntimeConfig()
+const linkEditingId = ref('')
+const linkDraft = ref('')
+const linkActionId = ref('')
+const linkNoticeId = ref('')
+const linkNotice = ref('')
 const creatorRegistrationOpen = ref(false)
 const creatorAccessLoading = ref(false)
 const creatorAccessSaving = ref(false)
@@ -102,6 +108,68 @@ function relationshipLabel(value: string) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function siteUrl(site: DashboardSite) {
+  try {
+    return new URL(`/v/${encodeURIComponent(site.code)}`, runtimeConfig.public.siteUrl).toString()
+  } catch {
+    return ''
+  }
+}
+
+function beginLinkEdit(site: DashboardSite) {
+  linkEditingId.value = linkEditingId.value === site.id ? '' : site.id
+  linkDraft.value = site.code
+  siteActionError.value = ''
+  siteActionErrorId.value = ''
+}
+
+async function saveSiteLink(site: DashboardSite) {
+  const code = linkDraft.value.trim()
+  if (!/^[a-z0-9][a-z0-9-]{5,31}$/.test(code)) {
+    siteActionError.value = 'Le lien doit contenir 6 à 32 caractères, uniquement des minuscules, chiffres et tirets.'
+    siteActionErrorId.value = site.id
+    return
+  }
+
+  linkActionId.value = site.id
+  siteActionError.value = ''
+  siteActionErrorId.value = ''
+  try {
+    await $fetch(`/api/admin/sites/${site.id}`, {
+      method: 'PATCH',
+      body: { action: 'set-link', code }
+    })
+    linkEditingId.value = ''
+    linkNoticeId.value = site.id
+    linkNotice.value = 'Lien personnalisé enregistré.'
+    await loadSites()
+  } catch (error) {
+    console.error('Impossible de modifier le lien du site.', error)
+    siteActionError.value = apiStatusMessage(error) || 'Le lien n’a pas pu être modifié.'
+    siteActionErrorId.value = site.id
+  } finally {
+    linkActionId.value = ''
+  }
+}
+
+async function copySiteLink(site: DashboardSite) {
+  const url = siteUrl(site)
+  if (!url) {
+    siteActionError.value = 'L’URL du site n’est pas configurée.'
+    siteActionErrorId.value = site.id
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    linkNoticeId.value = site.id
+    linkNotice.value = 'Lien copié.'
+  } catch (error) {
+    console.error('Impossible de copier le lien du site.', error)
+    siteActionError.value = 'Le lien n’a pas pu être copié. Copiez-le depuis le lien ouvert.'
+    siteActionErrorId.value = site.id
+  }
 }
 
 function retentionLabel(site: DashboardSite) {
@@ -240,7 +308,7 @@ onMounted(() => {
       <p class="nav-caption">ESPACE DE TRAVAIL</p>
       <nav class="side-nav" aria-label="Navigation principale">
         <NuxtLink to="/admin" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('sites')" to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
+        <NuxtLink v-if="hasAdminScope('sites')" to="/admin/sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
         <NuxtLink v-if="hasAdminScope('replies')" to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
         <NuxtLink v-if="hasAdminScope('letters')" to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
         <NuxtLink v-if="hasAdminScope('media')" to="/admin/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
@@ -391,12 +459,23 @@ onMounted(() => {
                   <span class="status-chip" :class="`status-chip--${site.status}`"><i />{{ statusLabel(site.status) }}</span>
                   <span class="open-count"><UIcon name="i-lucide-eye" />{{ site.visitCount }}</span>
                   <div class="row-actions">
+                    <a v-if="site.status !== 'draft'" :href="siteUrl(site)" target="_blank" rel="noopener noreferrer" class="row-menu" :aria-label="`Voir le site de ${site.displayName}`" title="Voir le site"><UIcon name="i-lucide-external-link" /></a>
+                    <button type="button" class="row-menu" :aria-label="`Copier le lien du site de ${site.displayName}`" title="Copier le lien" @click="copySiteLink(site)"><UIcon name="i-lucide-copy" /></button>
+                    <button type="button" class="row-menu" :aria-label="`Modifier le lien du site de ${site.displayName}`" title="Modifier le lien" @click="beginLinkEdit(site)"><UIcon name="i-lucide-link-2" /></button>
                     <NuxtLink :to="`/admin/sites/${site.id}/edit`" class="row-menu" :aria-label="`Modifier le site de ${site.displayName}`" :title="`Modifier ${site.displayName}`"><UIcon name="i-lucide-pencil-line" /></NuxtLink>
                     <button type="button" class="row-menu" :disabled="duplicateSiteId === site.id" :aria-label="`Dupliquer le site de ${site.displayName}`" title="Dupliquer" @click="duplicateSite(site)"><UIcon :name="duplicateSiteId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-copy-plus'" :class="{ 'is-spinning': duplicateSiteId === site.id }" /></button>
                     <button v-if="site.status === 'draft' || site.status === 'suspended'" type="button" class="row-menu row-menu--primary" :disabled="siteActionId === site.id" :aria-label="site.status === 'draft' ? `Publier le site de ${site.displayName}` : `Réactiver le site de ${site.displayName}`" :title="site.status === 'draft' ? 'Publier' : 'Réactiver'" @click="performSiteAction(site, 'publish')"><UIcon :name="siteActionId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': siteActionId === site.id }" /></button>
                     <button v-if="site.status === 'published'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Suspendre le site de ${site.displayName}`" title="Suspendre" @click="performSiteAction(site, 'suspend')"><UIcon name="i-lucide-circle-pause" /></button>
                     <button v-if="site.status !== 'draft'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Renouveler le lien de ${site.displayName}`" title="Renouveler le lien" @click="performSiteAction(site, 'rotate-link')"><UIcon name="i-lucide-link-2-off" /></button>
                   </div>
+                  <form v-if="linkEditingId === site.id" class="link-editor" @submit.prevent="saveSiteLink(site)">
+                    <label>Code personnalisé du lien
+                      <input v-model.trim="linkDraft" class="field-control" minlength="6" maxlength="32" autocomplete="off" required>
+                    </label>
+                    <button type="submit" class="quiet-button" :disabled="linkActionId === site.id">{{ linkActionId === site.id ? 'Enregistrement…' : 'Enregistrer le lien' }}</button>
+                    <button type="button" class="quiet-button" :disabled="linkActionId === site.id" @click="linkEditingId = ''">Annuler</button>
+                  </form>
+                  <p v-if="linkNoticeId === site.id" class="site-link-notice" role="status">{{ linkNotice }}</p>
                   <p v-if="siteActionErrorId === site.id" class="site-action-error" role="alert">{{ siteActionError }}</p>
                 </article>
               </template>
@@ -444,8 +523,8 @@ onMounted(() => {
 .stat-card:hover{transform:translateY(-3px);border-color:rgba(0,102,255,.32);box-shadow:0 18px 42px rgba(0,0,0,.22)}
 .stat-icon{display:grid;width:2.5rem;height:2.5rem;grid-row:span 2;place-items:center;border:1px solid currentColor;border-radius:.8rem;font-size:1rem}.stat-icon--gold{border-color:rgba(0,102,255,.18);background:rgba(0,102,255,.09);color:var(--gold)}.stat-icon--green{border-color:rgba(141,167,143,.2);background:rgba(141,167,143,.09);color:#a5bea4}.stat-icon--rose{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.09);color:#e5a5b3}.stat-icon--violet{border-color:rgba(168,149,201,.2);background:rgba(168,149,201,.09);color:#b7a5d5}
 .stat-meta{display:grid;gap:.1rem}.stat-meta>span{color:#9ba0ad;font-size:.68rem}.stat-meta>strong{font-family:var(--font-display);font-size:1.68rem;font-weight:500;line-height:1.1}.stat-meta>strong small{color:#aba8a1;font-family:inherit;font-size:.75rem}.stat-card>small{grid-column:2;color:#767d8a;font-size:.6rem}.trend{color:#a5c78b}
-.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,.92fr);align-items:start;gap:1rem}.dashboard-reveal{min-width:0}.cards-panel{min-width:0;padding:1.15rem 1.15rem .8rem}.panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}.panel-heading h2{margin:0;color:#f0ece4;font-size:.9rem;font-weight:650;letter-spacing:-.015em}.panel-heading p{margin:.24rem 0 0;color:#858b98;font-size:.66rem}.activity-link{display:inline-flex;align-items:center;gap:.32rem;border:0;background:none;color:var(--gold);font-size:.66rem;font-weight:650;white-space:nowrap;cursor:pointer}.activity-link :deep(svg){width:.8rem}.card-tools{display:flex;gap:.55rem;margin:1.15rem 0 .45rem}.search-control,.filter-control{display:flex;height:2.45rem;align-items:center;gap:.5rem;padding:0 .7rem;border:1px solid rgba(226,205,161,.1);border-radius:.62rem;background:rgba(8,10,16,.35);color:#828997}.search-control{flex:1}.search-control :deep(svg){width:.9rem;flex:none}.search-control input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font-size:.68rem}.search-control input::placeholder{color:#717786}.filter-control{max-width:10.7rem;font-size:.65rem}.filter-control option{background:#081225;color:var(--ink)}
-.cards-list{display:grid}.person-card{display:grid;grid-template-columns:2.35rem minmax(7rem,1fr) minmax(8rem,1.2fr) 5.3rem 2.2rem minmax(0,10.7rem);align-items:center;gap:.62rem;min-height:4.3rem;border-bottom:1px solid rgba(226,205,161,.075);transition:background .2s ease,border-color .2s ease}
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,.92fr);align-items:start;gap:1rem}.dashboard-reveal{min-width:0}.cards-panel{min-width:0;padding:1.15rem 1.15rem .8rem}.panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}.panel-heading h2{margin:0;color:#f0ece4;font-size:.9rem;font-weight:650;letter-spacing:-.015em}.panel-heading p{margin:.24rem 0 0;color:#858b98;font-size:.66rem}.activity-link{display:inline-flex;align-items:center;gap:.32rem;border:0;background:none;color:var(--gold);font-size:.66rem;font-weight:650;white-space:nowrap;cursor:pointer}.activity-link :deep(svg){width:.8rem}.card-tools{display:flex;gap:.55rem;margin:1.15rem 0 .45rem}.search-control,.filter-control{display:flex;height:2.45rem;align-items:center;gap:.5rem;padding:0 .7rem;border:1px solid rgba(115,168,255,.1);border-radius:.62rem;background:rgba(8,10,16,.35);color:#828997}.search-control{flex:1}.search-control :deep(svg){width:.9rem;flex:none}.search-control input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font-size:.68rem}.search-control input::placeholder{color:#717786}.filter-control{max-width:10.7rem;font-size:.65rem}.filter-control option{background:#081225;color:var(--ink)}
+.cards-list{display:grid}.person-card{display:grid;grid-template-columns:2.35rem minmax(7rem,1fr) minmax(8rem,1.2fr) 5.3rem 2.2rem minmax(0,10.7rem);align-items:center;gap:.62rem;min-height:4.3rem;border-bottom:1px solid rgba(115,168,255,.075);transition:background .2s ease,border-color .2s ease}
 .person-card:hover{background:linear-gradient(90deg,rgba(0,102,255,.055),transparent 82%);border-bottom-color:rgba(0,102,255,.2)}
 .person-avatar{position:relative;display:grid;width:2.15rem;height:2.15rem;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:.72rem;background:#0d1d36;color:#e8c98d;font-family:var(--font-display);font-size:.95rem}.person-avatar--rose{background:#36252e;color:#e1a3b2}.person-avatar--blue{background:#252d3b;color:#b0bfd8}.person-avatar--green{background:#29352f;color:#b1c4a4}.person-avatar i{position:absolute;right:-.14rem;bottom:-.12rem;width:.42rem;height:.42rem;border:2px solid #081225;border-radius:50%;background:#a6c58e}
 .person-details,.person-style{display:grid;min-width:0;gap:.22rem}.person-details strong{overflow:hidden;color:#e4e0d9;font-size:.71rem;font-weight:630;text-overflow:ellipsis;white-space:nowrap}.person-details small,.person-style small{overflow:hidden;color:#828896;font-size:.59rem;text-overflow:ellipsis;white-space:nowrap}.person-style>span{overflow:hidden;color:#c0b9ab;font-size:.64rem;text-overflow:ellipsis;white-space:nowrap}
@@ -453,14 +532,14 @@ onMounted(() => {
 .status-chip{display:inline-flex;align-items:center;gap:.35rem;width:max-content;padding:.3rem .48rem;border:1px solid transparent;border-radius:999px;font-size:.58rem}.status-chip i{width:.32rem;height:.32rem;border-radius:50%;background:currentColor}.status-chip--published{border-color:rgba(141,167,143,.16);background:rgba(141,167,143,.08);color:#a8c1a8}.status-chip--draft{border-color:rgba(0,102,255,.15);background:rgba(0,102,255,.07);color:#d9bf8d}
 .status-chip--suspended{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.08);color:#e5a5b3}
 .open-count{display:flex;align-items:center;gap:.3rem;color:#9297a3;font-size:.62rem}.open-count :deep(svg){width:.8rem}.row-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:.12rem;flex-wrap:wrap}.row-menu{display:grid;flex:none;width:1.95rem;height:1.95rem;place-items:center;border:1px solid transparent;border-radius:.55rem;background:transparent;color:#959ba8;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}.row-menu:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(0,102,255,.2);background:rgba(0,102,255,.1);color:#f3dfb6;box-shadow:0 5px 14px rgba(0,0,0,.18)}.row-menu:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}.row-menu:disabled{cursor:wait;opacity:.55}.row-menu :deep(svg){width:.9rem}.row-menu--primary{color:var(--gold-bright)}.row-menu--primary:hover{background:rgba(0,102,255,.16);color:#fff0c8}.cards-footer{display:flex;align-items:center;justify-content:space-between;padding:.75rem .1rem .15rem;color:#777e8b;font-size:.59rem}.empty-search{padding:1.5rem 0;color:#979ba7;font-size:.72rem;text-align:center}
-.empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}.person-card>.site-action-error{grid-column:1/-1;margin:.15rem 0 .65rem;padding:.55rem .65rem;border:1px solid color-mix(in srgb,var(--danger) 28%,transparent);border-radius:.55rem;background:color-mix(in srgb,var(--danger) 8%,transparent)}.site-retention-notice{margin:.6rem 0 0;color:#a8c1a8;font-size:.6rem}
+.empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}.person-card>.site-action-error{grid-column:1/-1;margin:.15rem 0 .65rem;padding:.55rem .65rem;border:1px solid color-mix(in srgb,var(--danger) 28%,transparent);border-radius:.55rem;background:color-mix(in srgb,var(--danger) 8%,transparent)}.person-card>.link-editor{grid-column:1/-1;display:grid;grid-template-columns:minmax(12rem,1fr) auto auto;align-items:end;gap:.55rem;margin:.15rem 0 .65rem;padding:.65rem;border:1px solid var(--line);border-radius:.65rem;background:var(--page-soft)}.link-editor label{display:grid;gap:.35rem;color:var(--ink);font-size:.58rem}.link-editor .field-control{min-height:2.25rem}.link-editor .quiet-button{min-height:2.25rem}.person-card>.site-link-notice{grid-column:1/-1;margin:.15rem 0 .65rem;color:#5ed1b7;font-size:.58rem}.site-retention-notice{margin:.6rem 0 0;color:#a8c1a8;font-size:.6rem}
 .refresh-button{min-height:2rem;padding:.4rem .65rem;font-size:.63rem}.refresh-button :deep(svg){width:.85rem}.is-spinning{animation:spin 1s linear infinite}.empty-preview-mark{display:grid;min-height:11rem;place-items:center;margin:.9rem 0;color:rgba(0,102,255,.45)}.empty-preview-mark :deep(svg){width:2.1rem;height:2.1rem}.empty-activity{padding:.8rem 0;color:var(--muted);font-size:.63rem}
 @keyframes spin{to{transform:rotate(360deg)}}
-.right-column{display:grid;gap:1rem}.preview-card,.activity-card{padding:1rem}.panel-heading--compact h2{font-size:.78rem}.panel-heading--compact p{font-size:.62rem}.mini-preview{position:relative;display:grid;min-height:13rem;align-content:center;justify-items:center;overflow:hidden;margin-top:.9rem;padding:1.1rem;border:1px solid rgba(231,207,156,.2);border-radius:.78rem;background:radial-gradient(ellipse at 50% 30%,rgba(128,97,135,.5),transparent 60%),linear-gradient(155deg,#292536,#1b1b2b 59%,#25221f);text-align:center;isolation:isolate}
+.right-column{display:grid;gap:1rem}.preview-card,.activity-card{padding:1rem}.panel-heading--compact h2{font-size:.78rem}.panel-heading--compact p{font-size:.62rem}.mini-preview{position:relative;display:grid;min-height:13rem;align-content:center;justify-items:center;overflow:hidden;margin-top:.9rem;padding:1.1rem;border:1px solid rgba(115,168,255,.2);border-radius:.78rem;background:radial-gradient(ellipse at 50% 30%,rgba(128,97,135,.5),transparent 60%),linear-gradient(155deg,#292536,#1b1b2b 59%,#25221f);text-align:center;isolation:isolate}
 .mini-preview::before,.mini-preview::after{position:absolute;z-index:-1;border:1px solid rgba(222,194,139,.17);border-radius:50%;content:""}.mini-preview::before{width:16rem;height:16rem}.mini-preview::after{width:12rem;height:12rem;border-style:dashed;opacity:.5}
 .mini-stars{position:absolute;top:1.2rem;color:#edcf93;font-family:var(--font-display);font-size:.75rem;letter-spacing:.4em;opacity:.78}.mini-label{color:#e8c98d;font-size:.48rem;font-weight:700;letter-spacing:.2em}.mini-preview>strong{margin-top:.7rem;color:#fff4dc;font-family:var(--font-display);font-size:1.72rem;font-weight:500;line-height:.98}.mini-seal{position:absolute;right:1rem;bottom:.9rem;display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid rgba(232,201,141,.35);border-radius:50%;color:#e8c98d}
 .preview-meta{display:flex;justify-content:space-between;margin:.65rem .1rem;color:#8f95a0;font-size:.61rem}.preview-meta>span:first-child{display:flex;align-items:center;gap:.4rem;color:#aec6a9}.status-led{width:.36rem;height:.36rem;border-radius:50%;background:#a5c78b}.preview-link{width:100%;min-height:2.45rem;font-size:.68rem}
-.activity-list{display:grid;margin-top:.75rem}.activity-item{display:flex;gap:.62rem;padding:.66rem 0;border-bottom:1px solid rgba(226,205,161,.07)}.activity-icon{display:grid;width:1.85rem;height:1.85rem;flex:none;place-items:center;border:1px solid currentColor;border-radius:.62rem;font-size:.82rem}.activity-icon--rose{border-color:rgba(216,138,156,.17);background:rgba(216,138,156,.07);color:#dea2b0}.activity-icon--gold{border-color:rgba(0,102,255,.17);background:rgba(0,102,255,.07);color:#0066ff}.activity-item>div{min-width:0}.activity-item strong{display:block;color:#ddd9d2;font-size:.65rem}.activity-item p{margin:.18rem 0;color:#858b98;font-size:.59rem;line-height:1.45}.activity-item small{color:#6e7481;font-size:.56rem}.activity-link{margin-top:.8rem;padding:0}
+.activity-list{display:grid;margin-top:.75rem}.activity-item{display:flex;gap:.62rem;padding:.66rem 0;border-bottom:1px solid rgba(115,168,255,.07)}.activity-icon{display:grid;width:1.85rem;height:1.85rem;flex:none;place-items:center;border:1px solid currentColor;border-radius:.62rem;font-size:.82rem}.activity-icon--rose{border-color:rgba(216,138,156,.17);background:rgba(216,138,156,.07);color:#dea2b0}.activity-icon--gold{border-color:rgba(0,102,255,.17);background:rgba(0,102,255,.07);color:#0066ff}.activity-item>div{min-width:0}.activity-item strong{display:block;color:#ddd9d2;font-size:.65rem}.activity-item p{margin:.18rem 0;color:#858b98;font-size:.59rem;line-height:1.45}.activity-item small{color:#6e7481;font-size:.56rem}.activity-link{margin-top:.8rem;padding:0}
 .demo-note{display:flex;align-items:center;gap:.48rem;margin:.9rem .15rem 0;color:#747b88;font-size:.61rem}.demo-note :deep(svg){width:.86rem;color:#a79673}
 @media(max-width:1180px){.admin-shell{grid-template-columns:220px minmax(0,1fr)}.sidebar{padding-inline:.9rem}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(16rem,.9fr)}.person-card{grid-template-columns:2.2rem minmax(6rem,1fr) 5rem 2rem 1.5rem}.person-style{display:none}}
 @media(max-width:850px){.admin-shell{grid-template-columns:1fr}.sidebar{position:relative;height:auto;padding:.85rem 1rem;border-right:0;border-bottom:1px solid var(--line)}.brand-lockup{padding:.1rem .2rem .8rem}.sidebar .nav-caption,.sidebar-bottom{display:none}.side-nav{display:flex;overflow-x:auto;gap:.3rem}.nav-item{flex:none;min-height:2.45rem;font-size:.7rem}.nav-item--active{border-color:rgba(0,102,255,.14)}.topbar{height:3.55rem}.dashboard-grid{grid-template-columns:1fr}.right-column{grid-template-columns:1fr 1fr}.page-content{padding-top:1.5rem}}

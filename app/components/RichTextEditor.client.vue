@@ -926,7 +926,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.rich-text-editor{display:grid;gap:.55rem;width:100%;min-width:0;color:var(--ink,#f5f0e8);--rte-border:rgba(226,205,161,.16);--rte-surface:rgba(8,10,16,.42)}
+.rich-text-editor{display:grid;gap:.55rem;width:100%;min-width:0;color:var(--ink,#f5f0e8);--rte-border:rgba(115,168,255,.16);--rte-surface:rgba(8,10,16,.42)}
 .rich-text-editor__label{margin:0;color:#ded8ce;font-size:.75rem;font-weight:650}.rich-text-editor__required{margin-left:.18rem;color:#e498a6}
 .rich-text-editor__toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;padding:.42rem;border:1px solid var(--rte-border);border-radius:.78rem;background:rgba(24,27,37,.8)}
 .rich-text-editor__group{display:flex;flex-wrap:wrap;align-items:center;gap:.18rem}.rich-text-editor__divider{width:1px;height:1.55rem;margin:0 .12rem;background:var(--rte-border)}

@@ -93,9 +93,9 @@ onMounted(loadMeanings)
 .letters-admin__intro{max-width:48rem;margin:0 0 1.4rem;color:#a7a6aa;font-size:.75rem;line-height:1.7}
 .letters-admin__form{display:grid;gap:1rem;padding:clamp(.8rem,2.5vw,1.4rem)}
 .letters-admin__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
-.letters-admin__entry{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.5rem;border:1px solid rgba(224,209,188,.12);border-radius:.7rem;background:rgba(7,9,15,.24)}
+.letters-admin__entry{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.5rem;border:1px solid rgba(115,168,255,.12);border-radius:.7rem;background:rgba(7,9,15,.24)}
 .letters-admin__entry>span{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:1px solid rgba(0,102,255,.3);border-radius:.55rem;color:#73a8ff;font:600 .85rem var(--font-display,serif)}
-.letters-admin__entry textarea{width:100%;min-width:0;min-height:2.4rem;resize:vertical;padding:.45rem;border:1px solid rgba(224,209,188,.12);border-radius:.45rem;background:rgba(7,9,15,.45);color:#eee9df;font:inherit;font-size:.64rem;line-height:1.45}
+.letters-admin__entry textarea{width:100%;min-width:0;min-height:2.4rem;resize:vertical;padding:.45rem;border:1px solid rgba(115,168,255,.12);border-radius:.45rem;background:rgba(7,9,15,.45);color:#eee9df;font:inherit;font-size:.64rem;line-height:1.45}
 .letters-admin__entry textarea:focus{outline:2px solid rgba(0,102,255,.5);outline-offset:1px}
 .letters-admin__entry small{align-self:end;color:#858b98;font-size:.48rem}
 .letters-admin__form footer{display:flex;justify-content:flex-end;gap:.6rem}

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { htmlToPlainText } from '#shared/rich-text'
@@ -11,9 +11,13 @@ import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 
-const actionSchema = z.object({
-  action: z.enum(['publish', 'suspend', 'rotate-link'])
-})
+const actionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.enum(['publish', 'suspend', 'rotate-link']) }),
+  z.object({
+    action: z.literal('set-link'),
+    code: z.string().regex(/^[a-z0-9][a-z0-9-]{5,31}$/)
+  })
+])
 
 function createSiteCode() {
   return randomBytes(6).toString('hex')
@@ -30,8 +34,35 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Action de site invalide.' })
   }
 
-  const { site } = await requireSitePermission(event, id.data, 'canPublish')
+  const permission = input.data.action === 'set-link' ? 'canEdit' : 'canPublish'
+  const { site } = await requireSitePermission(event, id.data, permission)
   const db = getDatabase()
+
+  if (input.data.action === 'set-link') {
+    const [codeConflict] = await db
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.code, input.data.code), ne(sites.id, site.id)))
+      .limit(1)
+    if (codeConflict) {
+      throw createError({ statusCode: 409, statusMessage: 'Ce code de lien est déjà utilisé. Choisissez un code différent.' })
+    }
+
+    try {
+      const [updated] = await db
+        .update(sites)
+        .set({ code: input.data.code, updatedAt: new Date() })
+        .where(eq(sites.id, site.id))
+        .returning({ id: sites.id, code: sites.code, status: sites.status, updatedAt: sites.updatedAt })
+      if (!updated) throw createError({ statusCode: 500, statusMessage: 'La modification du lien a échoué.' })
+      return updated
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw createError({ statusCode: 409, statusMessage: 'Ce code de lien est déjà utilisé. Choisissez un code différent.' })
+      }
+      throw error
+    }
+  }
 
   if (input.data.action === 'suspend') {
     const [updated] = await db

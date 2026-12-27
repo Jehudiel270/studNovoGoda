@@ -1430,7 +1430,7 @@ async function copyRecipientPassword() {
 .field-help{color:#858b98;font-size:.58rem;font-weight:400;line-height:1.5}
 .section-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.62rem}
 .lifetime-choice{display:flex;align-items:flex-start;gap:.65rem;margin-top:.9rem;padding:.8rem;border:1px solid rgba(0,102,255,.22);border-radius:.72rem;background:rgba(0,102,255,.05);cursor:pointer}.lifetime-choice input{margin:.18rem 0 0;accent-color:var(--gold)}.lifetime-choice span{display:grid;gap:.22rem}.lifetime-choice strong{color:var(--ink);font-size:.66rem}.lifetime-choice small,.retention-note{color:var(--muted);font-size:.59rem;line-height:1.5}.retention-note{margin:.8rem 0 0}
-.section-choice{display:flex;min-height:4.5rem;align-items:center;gap:.65rem;padding:.65rem;border:1px solid rgba(226,205,161,.12);border-radius:.78rem;background:rgba(7,9,15,.24);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.section-choice{display:flex;min-height:4.5rem;align-items:center;gap:.65rem;padding:.65rem;border:1px solid rgba(115,168,255,.12);border-radius:.78rem;background:rgba(7,9,15,.24);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
 .section-choice:hover{transform:translateY(-2px);border-color:rgba(0,102,255,.34)}
 .section-choice--selected{border-color:rgba(0,102,255,.42);background:rgba(0,102,255,.055)}
 .section-choice-icon{display:grid;width:2.05rem;height:2.05rem;flex:none;place-items:center;border:1px solid var(--line);border-radius:.62rem;color:var(--gold)}
@@ -1465,7 +1465,7 @@ async function copyRecipientPassword() {
 .theme-fieldset,.typography-fieldset{min-width:0;margin:0;padding:0;border:0}
 .theme-fieldset legend,.typography-fieldset legend{margin-bottom:.7rem;color:#ded8cf;font-size:.72rem;font-weight:650}
 .theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
-.theme-choice{position:relative;display:grid;justify-items:start;gap:.42rem;min-width:0;padding:.48rem;border:1px solid rgba(226,205,161,.1);border-radius:.72rem;background:rgba(7,9,15,.2);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.theme-choice{position:relative;display:grid;justify-items:start;gap:.42rem;min-width:0;padding:.48rem;border:1px solid rgba(115,168,255,.1);border-radius:.72rem;background:rgba(7,9,15,.2);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
 .theme-choice:hover{transform:translateY(-2px);border-color:rgba(0,102,255,.35)}
 .theme-choice--selected{border-color:rgba(0,102,255,.6);background:rgba(0,102,255,.06)}
 .theme-swatch{display:flex;width:100%;height:3.2rem;align-items:flex-end;justify-content:space-between;padding:.4rem;border:1px solid rgba(255,255,255,.12);border-radius:.48rem;color:#f3dfb6}
@@ -1476,7 +1476,7 @@ async function copyRecipientPassword() {
 .theme-check{position:absolute;top:.65rem;right:.65rem;width:.9rem;color:#fff1ca;filter:drop-shadow(0 1px 2px #000)}
 .typography-fieldset{margin-top:1.4rem}
 .typography-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
-.typography-choice{position:relative;display:grid;min-height:6rem;align-content:center;gap:.5rem;padding:.7rem;border:1px solid rgba(226,205,161,.12);border-radius:.7rem;background:rgba(7,9,15,.2);cursor:pointer;transition:border-color .18s ease,background .18s ease}
+.typography-choice{position:relative;display:grid;min-height:6rem;align-content:center;gap:.5rem;padding:.7rem;border:1px solid rgba(115,168,255,.12);border-radius:.7rem;background:rgba(7,9,15,.2);cursor:pointer;transition:border-color .18s ease,background .18s ease}
 .typography-choice--selected{border-color:rgba(0,102,255,.52);background:rgba(0,102,255,.06)}
 .typography-choice input{position:absolute;inset:.5rem auto auto .5rem;accent-color:var(--gold)}
 .typography-sample{overflow:hidden;color:#eee4d1;font-size:1.1rem;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
@@ -1488,7 +1488,7 @@ async function copyRecipientPassword() {
 .animation-fieldset{min-width:0;margin:0;padding:0;border:0}
 .animation-fieldset legend{margin-bottom:.7rem;color:#ded8cf;font-size:.72rem;font-weight:650}
 .animation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
-.animation-choice{position:relative;display:flex;min-height:5rem;align-items:center;gap:.75rem;padding:.75rem;border:1px solid rgba(226,205,161,.12);border-radius:.78rem;background:rgba(7,9,15,.24);color:#e4ded5;text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.animation-choice{position:relative;display:flex;min-height:5rem;align-items:center;gap:.75rem;padding:.75rem;border:1px solid rgba(115,168,255,.12);border-radius:.78rem;background:rgba(7,9,15,.24);color:#e4ded5;text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
 .animation-choice:hover{transform:translateY(-2px);border-color:rgba(0,102,255,.38)}
 .animation-choice--selected{border-color:rgba(0,102,255,.62);background:rgba(0,102,255,.07)}
 .animation-choice-icon{display:grid;width:2.4rem;height:2.4rem;flex:none;place-items:center;border:1px solid rgba(0,102,255,.2);border-radius:.7rem;color:var(--gold-bright);transition:transform .3s ease,box-shadow .3s ease}
@@ -1544,7 +1544,7 @@ async function copyRecipientPassword() {
 .gallery-layout-choice strong{font-size:.58rem;line-height:1.25}
 .gallery-layout-choice>:deep(svg){position:absolute;top:.4rem;right:.4rem;width:.9rem;color:var(--gold)}
 .gallery-layout-choice--selected{border-color:rgba(0,102,255,.48);background:rgba(0,102,255,.07)}
-.gallery-layout-preview{display:grid;height:4.2rem;gap:.25rem;padding:.35rem;border:1px solid rgba(226,205,161,.12);border-radius:.45rem;background:#081225}
+.gallery-layout-preview{display:grid;height:4.2rem;gap:.25rem;padding:.35rem;border:1px solid rgba(115,168,255,.12);border-radius:.45rem;background:#081225}
 .gallery-layout-preview i{border-radius:.25rem;background:linear-gradient(135deg,#9b7b91,#d6b68b)}
 .gallery-layout-preview--single{grid-template-columns:1fr}
 .gallery-layout-preview--duo{grid-template-columns:repeat(2,1fr)}
@@ -1610,10 +1610,10 @@ async function copyRecipientPassword() {
 .travel-editor>header{display:flex;align-items:flex-start;justify-content:space-between;gap:.7rem}
 .travel-editor>header h3{margin:0;color:#e8e1d5;font-size:.76rem}.travel-editor>header p{margin:.25rem 0 0;color:#9298a4;font-size:.56rem}
 .travel-editor>header>span{flex:none;color:#73a8ff;font-size:.58rem}
-.travel-editor__stop{display:grid;gap:.7rem;padding:.75rem;border:1px solid rgba(224,209,188,.12);border-radius:.68rem;background:rgba(7,9,15,.28)}
+.travel-editor__stop{display:grid;gap:.7rem;padding:.75rem;border:1px solid rgba(115,168,255,.12);border-radius:.68rem;background:rgba(7,9,15,.28)}
 .travel-editor__stop>header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;color:#73a8ff;font-size:.62rem}
 .travel-editor__stop>header>div{display:flex;gap:.25rem}
-.travel-editor .icon-button{display:grid;width:2rem;height:2rem;place-items:center;border:1px solid rgba(224,209,188,.15);border-radius:.5rem;background:transparent;color:#d8d1c5;cursor:pointer}
+.travel-editor .icon-button{display:grid;width:2rem;height:2rem;place-items:center;border:1px solid rgba(115,168,255,.15);border-radius:.5rem;background:transparent;color:#d8d1c5;cursor:pointer}
 .travel-editor .icon-button:disabled{opacity:.35;cursor:not-allowed}
 .travel-editor .icon-button :deep(svg){width:.85rem}
 .travel-editor__remove{color:#e99da5!important}
