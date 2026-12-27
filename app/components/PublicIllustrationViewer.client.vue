@@ -204,7 +204,7 @@ onMounted(async () => {
     keyLight.position.set(3, 4, 5)
     scene.add(keyLight)
     const accentLight = new three.DirectionalLight(
-      getComputedStyle(canvasElement).getPropertyValue('--gift-primary').trim() || '#e6c98d',
+      getComputedStyle(canvasElement).getPropertyValue('--gift-primary').trim() || '#73a8ff',
       2.4
     )
     accentLight.position.set(-4, 0, 3)

@@ -289,7 +289,7 @@ onBeforeUnmount(() => { stopSample(); window.clearTimeout(checkTimer); });
 </template>
 
 <style scoped>
-.cinematic-intro-settings{display:grid;gap:1rem;padding:.9rem;border:1px solid rgba(215,183,120,.22);border-radius:.8rem;background:rgba(8,10,17,.3);color:#eee9df}
+.cinematic-intro-settings{display:grid;gap:1rem;padding:.9rem;border:1px solid rgba(0,102,255,.22);border-radius:.8rem;background:rgba(8,10,17,.3);color:#eee9df}
 .cinematic-intro-settings h2{margin:0;color:#f3dfb5;font-size:.95rem;font-weight:650}
 .cinematic-intro-settings>p{margin:0;color:#aaa8b0;font-size:.65rem;line-height:1.55}
 .cin-set code{font-family:ui-monospace,Consolas,monospace;color:#84e4ed}
@@ -298,7 +298,7 @@ onBeforeUnmount(() => { stopSample(); window.clearTimeout(checkTimer); });
 .cin-set-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.75rem;align-items:start}
 .cin-set-fields .full{grid-column:1/-1}
 .cin-set-fields .field{display:grid;gap:.35rem;color:#d4d0c8;font-size:.62rem}
-.cin-set-fields .field input,.cin-set-fields .field select{width:100%;min-height:2.2rem;padding:.45rem .55rem;border:1px solid rgba(224,209,188,.17);border-radius:.4rem;background:#15151d;color:#eee9df;font:inherit}
+.cin-set-fields .field input,.cin-set-fields .field select{width:100%;min-height:2.2rem;padding:.45rem .55rem;border:1px solid rgba(224,209,188,.17);border-radius:.4rem;background:#081225;color:#eee9df;font:inherit}
 .cin-set-fields .field small{color:#aaa8b0;font-size:.56rem;line-height:1.45}
 .cin-set-ranges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem 1rem}
 .cin-set-range{display:grid;gap:.35rem;min-width:0;font-size:.62rem}
@@ -306,11 +306,11 @@ onBeforeUnmount(() => { stopSample(); window.clearTimeout(checkTimer); });
 .cin-set-range-row{display:flex;align-items:center;gap:.6rem}
 .cin-set-range-row input[type=range]{flex:1;min-width:0;accent-color:#73d8e5}
 .cin-set-num{display:inline-flex;align-items:center;gap:.2rem}
-.cin-set-num input{width:4.2rem;min-height:2rem;padding:.25rem;border:1px solid rgba(224,209,188,.17);border-radius:.35rem;background:#15151d;color:#eee9df;text-align:right}
+.cin-set-num input{width:4.2rem;min-height:2rem;padding:.25rem;border:1px solid rgba(224,209,188,.17);border-radius:.35rem;background:#081225;color:#eee9df;text-align:right}
 .cin-set-num em{color:#aaa8b0;font-size:.55rem;font-style:normal}
 .cin-set-sync{color:#a5a3ab;font-size:.57rem;line-height:1.5}
 .cin-set-advanced{display:grid;gap:.7rem;padding-top:.65rem;border-top:1px dashed rgba(224,209,188,.16)}
-.cin-set-advanced>summary{color:#d7c696;font-size:.6rem;cursor:pointer}
+.cin-set-advanced>summary{color:#73a8ff;font-size:.6rem;cursor:pointer}
 .cin-set-palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem}
 .cin-set-palette label{display:grid;grid-template-columns:1fr 2rem;align-items:center;gap:.2rem .5rem;color:#d4d0c8;font-size:.56rem}
 .cin-set-palette input[type=color]{width:2rem;height:1.7rem;padding:0;border:0;background:transparent;cursor:pointer}
@@ -321,12 +321,12 @@ onBeforeUnmount(() => { stopSample(); window.clearTimeout(checkTimer); });
 .cin-set-status[data-state=missing]{color:#ffaaaa}
 .cin-set-error{color:#ffb2c0;font-size:.57rem;line-height:1.5}
 .cin-set-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.cinematic-intro-settings .button{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .7rem;border:1px solid rgba(215,183,120,.25);border-radius:.4rem;background:rgba(255,255,255,.035);color:#eee9df;font-size:.58rem;cursor:pointer}
-.cinematic-intro-settings .button:hover:not(:disabled){border-color:rgba(215,183,120,.65);background:rgba(215,183,120,.08)}
+.cinematic-intro-settings .button{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .7rem;border:1px solid rgba(0,102,255,.25);border-radius:.4rem;background:rgba(255,255,255,.035);color:#eee9df;font-size:.58rem;cursor:pointer}
+.cinematic-intro-settings .button:hover:not(:disabled){border-color:rgba(0,102,255,.65);background:rgba(0,102,255,.08)}
 .cinematic-intro-settings .button:disabled{opacity:.45;cursor:not-allowed}
 .cinematic-intro-settings .button :deep(svg){width:.75rem}
 .cinematic-intro-settings .backdrop-toggle-option{display:grid;grid-template-columns:auto 1fr;gap:.25rem .5rem;align-items:center;color:#d4d0c8;font-size:.61rem}
-.cinematic-intro-settings .backdrop-toggle-option input{accent-color:#d7b778}
+.cinematic-intro-settings .backdrop-toggle-option input{accent-color:#0066ff}
 .cinematic-intro-settings .backdrop-toggle-option small{grid-column:2;color:#aaa8b0;font-size:.54rem;line-height:1.4}
 @media(max-width:560px){.cinematic-intro-settings{padding:.65rem}.cin-set-group{padding:.6rem}.cin-set-num input{width:3.6rem}}
 </style>

@@ -149,7 +149,7 @@ async function copyRecoveryCodes() {
 .security-card h1,.security-card p{margin:0}
 .security-back{color:var(--gold-bright);font-size:.75rem;text-decoration:none}
 .security-secret{overflow-wrap:anywhere;padding:.8rem;border:1px solid var(--line);border-radius:.65rem;color:var(--gold-bright);font-size:.95rem}
-.security-note{padding:.75rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(215,183,120,.06)}
+.security-note{padding:.75rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(0,102,255,.06)}
 .recovery-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.9rem;border:1px solid var(--line);border-radius:.8rem}
 .recovery-codes h2,.recovery-codes p{grid-column:1/-1;margin:0}
 .recovery-codes h2{font-size:.9rem}

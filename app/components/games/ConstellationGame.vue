@@ -146,12 +146,12 @@ function makeItShine() {
 .constellation-eyebrow { color: var(--game-accent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .constellation-toolbar h2 { margin-top: 0.2rem; font-family: var(--font-display); font-size: 1.55rem; }
 .constellation-count { color: var(--game-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.65rem; }
-.constellation-sky { position: relative; height: clamp(14rem, 35vw, 20rem); overflow: hidden; border: 1px solid var(--game-line); background: radial-gradient(ellipse at 50% 50%, rgba(215,183,120,.13), transparent 68%), linear-gradient(145deg, var(--panel-raised), var(--page)); }
+.constellation-sky { position: relative; height: clamp(14rem, 35vw, 20rem); overflow: hidden; border: 1px solid var(--game-line); background: radial-gradient(ellipse at 50% 50%, rgba(0,102,255,.13), transparent 68%), linear-gradient(145deg, var(--panel-raised), var(--page)); }
 .constellation-sky::before { position: absolute; inset: 0; background-image: radial-gradient(rgba(240,215,161,.35) 0.7px, transparent 0.8px); background-size: 23px 23px; content: ''; opacity: 0.5; pointer-events: none; }
 .constellation-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .constellation-lines polyline { fill: none; stroke: var(--game-accent); stroke-linecap: round; stroke-linejoin: round; stroke-width: 0.42; stroke-dasharray: 420; stroke-dashoffset: 420; filter: drop-shadow(0 0 3px rgba(240,215,161,.8)); animation: constellation-draw 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
 .constellation-point { position: absolute; z-index: 1; display: grid; width: 2.65rem; aspect-ratio: 1; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--game-muted); cursor: pointer; font-size: 1.2rem; transform: translate(-50%, -50%); transition: color 180ms ease, background-color 180ms ease, transform 180ms ease; }
-.constellation-point:hover, .constellation-point:focus-visible, .constellation-point.is-selected { background: rgba(215,183,120,.18); color: var(--game-accent); transform: translate(-50%, -50%) scale(1.22); }
+.constellation-point:hover, .constellation-point:focus-visible, .constellation-point.is-selected { background: rgba(0,102,255,.18); color: var(--game-accent); transform: translate(-50%, -50%) scale(1.22); }
 .constellation-point:focus-visible { outline: 2px solid var(--game-accent); outline-offset: 2px; }
 .constellation-point.is-selected { filter: drop-shadow(0 0 8px rgba(240,215,161,.85)); }
 .constellation-actions { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-top: 0.85rem; }
@@ -160,7 +160,7 @@ function makeItShine() {
 .constellation-name input:focus-visible { outline: 2px solid var(--game-accent); outline-offset: 2px; }
 .constellation-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
 .constellation-buttons button { display: inline-flex; min-height: 2.5rem; align-items: center; gap: 0.4rem; padding: 0.45rem 0.65rem; border: 1px solid var(--game-line); border-radius: 0.35rem; background: var(--panel-solid); color: var(--game-ink); cursor: pointer; font-size: 0.7rem; transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
-.constellation-buttons button:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--game-accent); background: rgba(215,183,120,.09); }
+.constellation-buttons button:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--game-accent); background: rgba(0,102,255,.09); }
 .constellation-buttons button:disabled { cursor: not-allowed; opacity: 0.45; }
 .constellation-buttons button :deep(svg) { width: 0.95rem; height: 0.95rem; color: var(--game-accent); }
 .constellation-caption { margin-top: 0.65rem; color: var(--game-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.62rem; }

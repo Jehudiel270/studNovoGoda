@@ -183,8 +183,8 @@ function charmFor(kind: string) {
 .gift-site-dock__control:hover,
 .gift-site-dock__control:focus-visible,
 .gift-site-dock__control--active {
-  border-color: rgba(215, 183, 120, .25);
-  background: rgba(215, 183, 120, .1);
+  border-color: rgba(0, 102, 255, .25);
+  background: rgba(0, 102, 255, .1);
   color: #f0d7a4;
 }
 

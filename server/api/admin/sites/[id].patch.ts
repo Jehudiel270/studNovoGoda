@@ -6,6 +6,7 @@ import { htmlToPlainText } from '#shared/rich-text'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops } from '#shared/travel-experience'
 import { gallerySelectionsFromHtml, normalizeGiftGalleryItems } from '#shared/gallery-experience'
+import { hasMemoriesMedia } from '#shared/site-publication'
 import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
@@ -72,6 +73,11 @@ export default defineEventHandler(async (event) => {
     .from(siteSections)
     .where(and(eq(siteSections.siteId, site.id), eq(siteSections.enabled, true)))
 
+  const mediaKinds = await db
+    .select({ kind: siteMedia.kind })
+    .from(siteMedia)
+    .where(eq(siteMedia.siteId, site.id))
+
   if (!sections.some(section => section.slug === 'accueil')) {
     throw createError({ statusCode: 409, statusMessage: 'Ajoutez un chapitre Accueil avant la publication.' })
   }
@@ -98,6 +104,7 @@ export default defineEventHandler(async (event) => {
 
   const incompleteSection = sections.find((section) => {
     if (['home', 'games', 'reply', 'music', 'algorithms'].includes(section.kind)) return false
+    if (section.kind === 'memories') return !hasMemoriesMedia(mediaKinds.map(media => media.kind))
     if (section.kind === 'letters') {
       const meanings = resolveGiftLetterMeanings(site.recipientName, section.content.letterMeanings, {})
       return Object.values(meanings).some(meaning => !meaning.trim())
@@ -119,6 +126,8 @@ export default defineEventHandler(async (event) => {
         ? 'Ajoutez un titre à chaque étape du voyage.'
         : incompleteSection.kind === 'gallery'
           ? 'Ajoutez au moins une image à la galerie.'
+          : incompleteSection.kind === 'memories'
+            ? 'Ajoutez au moins une photo ou une vidéo à la médiathèque pour compléter Souvenirs.'
           : `Le chapitre « ${incompleteSection.slug} » doit être complété avant publication.`
     throw createError({
       statusCode: 409,

@@ -23,15 +23,13 @@ onMounted(() => { mounted.value = true })
     :aria-pressed="isLight"
     @click="mode = isLight ? 'dark' : 'light'"
   >
-    <UIcon :name="isLight ? 'i-lucide-moon' : 'i-lucide-sun'" aria-hidden="true" />
-    <span>{{ isLight ? 'Clair' : 'Sombre' }}</span>
+    <span>{{ isLight ? 'Passer au mode sombre' : 'Passer au mode clair' }}</span>
   </button>
 </template>
 
 <style scoped>
-.color-mode-toggle{position:fixed;z-index:59;bottom:5.1rem;left:1rem;display:inline-flex;min-height:2.65rem;align-items:center;gap:.45rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--panel-solid);color:var(--ink);box-shadow:0 .7rem 1.8rem rgba(0,0,0,.18);font-size:.66rem;font-weight:650;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
-.color-mode-toggle:hover{transform:translateY(-2px);border-color:var(--gold)}
-.color-mode-toggle :deep(svg){width:.9rem;color:var(--gold)}
-@media(max-width:600px){.color-mode-toggle{bottom:calc(5rem + env(safe-area-inset-bottom));left:.8rem;min-height:2.45rem;padding:.45rem .65rem;font-size:.6rem}}
+.color-mode-toggle{position:fixed;z-index:59;top:.75rem;right:4.2rem;display:inline-flex;min-height:2.35rem;align-items:center;padding:.45rem .72rem;border:1px solid var(--line);border-radius:.65rem;background:var(--panel-solid);color:var(--ink);box-shadow:0 .7rem 1.8rem rgba(0,0,0,.18);font-size:.62rem;font-weight:650;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.color-mode-toggle:hover{transform:translateY(-2px);border-color:var(--gold);background:var(--panel-raised)}
+@media(max-width:600px){.color-mode-toggle{top:.6rem;right:3.9rem;min-height:2.15rem;padding:.38rem .55rem;font-size:.55rem}}
 @media(prefers-reduced-motion:reduce){.color-mode-toggle{transition:none}}
 </style>

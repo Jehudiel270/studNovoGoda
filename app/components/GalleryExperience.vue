@@ -164,9 +164,9 @@ watch(() => props.items.length, (length) => {
 
 <style scoped>
 .gallery-experience{display:grid;gap:1.2rem;width:100%}
-.gallery-experience__header{text-align:center}.gallery-experience__header>p:first-child{margin:0;color:var(--gift-secondary,#d7b778);font-size:.58rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-.gallery-experience__counts{display:flex;justify-content:center;gap:.35rem;margin:.7rem 0 0;color:#a7a6aa;font-size:.62rem}.gallery-experience__counts strong{color:var(--gift-primary,#e6c98d)}
-.gallery-experience__toolbar{display:flex;justify-content:center;margin-bottom:.15rem}.gallery-experience__toolbar button{display:inline-flex;align-items:center;gap:.4rem;min-height:2.35rem;padding:.35rem .75rem;border:1px solid color-mix(in srgb,var(--gift-primary,#d7b778) 16%,transparent);border-radius:99px;background:color-mix(in srgb,var(--gift-background,#11141c) 88%,white 3%);color:#b6ad9e;font-size:.62rem;cursor:pointer}.gallery-experience__toolbar button+button{margin-left:.35rem}.gallery-experience__toolbar button.is-active{background:var(--gift-primary,#d7b778);color:#17120e}.gallery-experience__toolbar button span{font-size:.52rem;opacity:.75}
+.gallery-experience__header{text-align:center}.gallery-experience__header>p:first-child{margin:0;color:var(--gift-secondary,#0066ff);font-size:.58rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.gallery-experience__counts{display:flex;justify-content:center;gap:.35rem;margin:.7rem 0 0;color:#a7a6aa;font-size:.62rem}.gallery-experience__counts strong{color:var(--gift-primary,#73a8ff)}
+.gallery-experience__toolbar{display:flex;justify-content:center;margin-bottom:.15rem}.gallery-experience__toolbar button{display:inline-flex;align-items:center;gap:.4rem;min-height:2.35rem;padding:.35rem .75rem;border:1px solid color-mix(in srgb,var(--gift-primary,#0066ff) 16%,transparent);border-radius:99px;background:color-mix(in srgb,var(--gift-background,#11141c) 88%,white 3%);color:#b6ad9e;font-size:.62rem;cursor:pointer}.gallery-experience__toolbar button+button{margin-left:.35rem}.gallery-experience__toolbar button.is-active{background:var(--gift-primary,#0066ff);color:#17120e}.gallery-experience__toolbar button span{font-size:.52rem;opacity:.75}
 .gallery-title{margin:0;color:var(--text-primary,#f5eee4);font:500 clamp(1.5rem,4vw,2.4rem)/1.1 var(--font-display,serif)}
 .gallery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(.65rem,2vw,1.25rem)}
 .gallery-grid--single{grid-template-columns:minmax(0,1fr)}

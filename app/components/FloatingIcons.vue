@@ -6,7 +6,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   enabled: true,
   intensity: 72,
-  color: '#f0d7a1'
+  color: '#c7dcff'
 })
 
 const MAX_VISIBLE = 10
@@ -235,7 +235,7 @@ function demarrer() {
   height: var(--icon-size);
   color: var(--floating-icon-color, var(--gold-bright));
   opacity: var(--icon-opacity);
-  filter: drop-shadow(0 0 10px rgba(215, 183, 120, 0.2));
+  filter: drop-shadow(0 0 10px rgba(0, 102, 255, 0.2));
   animation-duration: var(--icon-duration);
   animation-iteration-count: infinite;
   animation-direction: alternate;

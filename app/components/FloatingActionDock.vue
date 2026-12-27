@@ -62,7 +62,7 @@ onUnmounted(() => window.removeEventListener('keydown', closeOnEscape))
 
 <style scoped>
 .quick-dock{position:fixed;right:1.15rem;bottom:1.15rem;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:.55rem;pointer-events:none}
-.quick-trigger,.quick-action{position:relative;display:grid;place-items:center;border:1px solid rgba(215,183,120,.35);border-radius:50%;background:rgba(25,29,41,.93);color:var(--gold-bright);box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(16px);pointer-events:auto;cursor:pointer;transition:transform .2s ease,background .2s ease}
+.quick-trigger,.quick-action{position:relative;display:grid;place-items:center;border:1px solid rgba(0,102,255,.35);border-radius:50%;background:rgba(25,29,41,.93);color:var(--gold-bright);box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(16px);pointer-events:auto;cursor:pointer;transition:transform .2s ease,background .2s ease}
 .quick-trigger{width:3.1rem;height:3.1rem;background:linear-gradient(145deg,#e4c78f,#bf975d);color:#211b13;font-size:1.15rem}
 .quick-action{width:2.65rem;height:2.65rem;font-size:1rem}
 .quick-trigger:hover,.quick-action:hover{transform:translateY(-2px);background-color:#2b3040}

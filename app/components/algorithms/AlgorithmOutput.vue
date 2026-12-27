@@ -58,8 +58,8 @@ function drawCanvas() {
   if (!element || !currentFrame.value || props.model.kind === 'frames-image' || props.model.kind === 'text' || props.model.kind === 'image') return
 
   const styles = getComputedStyle(element)
-  const themeBackground = styles.getPropertyValue('--gift-background').trim() || '#171a24'
-  const themePrimary = styles.getPropertyValue('--gift-primary').trim() || '#d7b778'
+  const themeBackground = styles.getPropertyValue('--gift-background').trim() || '#081225'
+  const themePrimary = styles.getPropertyValue('--gift-primary').trim() || '#0066ff'
   const width = Math.max(1, Number(result.value.width) || 640)
   const height = Math.max(1, Number(result.value.height) || 640)
   const scale = Math.min(2, window.devicePixelRatio || 1)
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
 .algo-output__toggle:hover { background: rgba(255,255,255,.12); }
 .algo-output__counter { font-variant-numeric: tabular-nums; }
 .algo-output__reduced { flex-basis: 100%; text-align: center; }
-.algo-output__canvas { display: block; width: 100%; max-width: 42rem; height: auto; overflow: hidden; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: .85rem; background: #171a24; }
+.algo-output__canvas { display: block; width: 100%; max-width: 42rem; height: auto; overflow: hidden; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: .85rem; background: #081225; }
 .algo-output__figure { width: 100%; margin: 0; text-align: center; }
 .algo-output__image { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; border-radius: .85rem; }
 .algo-output__caption, .algo-output__note, .algo-output__empty { color: var(--muted, #a9a9b5); font-size: .82rem; }
