@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Object3D } from 'three'
-import type { GLTFLoader as ThreeGLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 
@@ -22,11 +22,11 @@ const copy = computed(() => getPublicIllustrationCopy(props.language))
 const currentIllustration = computed(() => PUBLIC_ILLUSTRATIONS[selectedIndex.value]!)
 const counter = computed(() => `${selectedIndex.value + 1} / ${PUBLIC_ILLUSTRATIONS.length}`)
 
-type ThreeModule = typeof import('three')
-type ThreeRenderer = import('three').WebGLRenderer
-type ThreeScene = import('three').Scene
-type ThreeCamera = import('three').PerspectiveCamera
-type ThreeGroup = import('three').Group
+type ThreeModule = typeof THREE
+type ThreeRenderer = THREE.WebGLRenderer
+type ThreeScene = THREE.Scene
+type ThreeCamera = THREE.PerspectiveCamera
+type ThreeGroup = THREE.Group
 
 let three: ThreeModule | undefined
 let renderer: ThreeRenderer | undefined
@@ -34,7 +34,7 @@ let scene: ThreeScene | undefined
 let camera: ThreeCamera | undefined
 let modelRoot: ThreeGroup | undefined
 let activeModel: ThreeGroup | undefined
-let loader: ThreeGLTFLoader | undefined
+let loader: GLTFLoader | undefined
 let resizeObserver: ResizeObserver | undefined
 let motionQuery: MediaQueryList | undefined
 let animationFrame = 0
@@ -48,7 +48,7 @@ const automaticRotationEnabled = computed(() =>
   props.motionEnabled && !prefersReducedMotion.value && !rotationPaused.value
 )
 
-function releaseModel(object: Object3D) {
+function releaseModel(object: THREE.Object3D) {
   if (!three) return
   object.traverse((child) => {
     if (!(child instanceof three!.Mesh)) return
@@ -177,59 +177,64 @@ watch(() => props.initialModel, (model) => {
   if (index >= 0) selectedIndex.value = index
 })
 
-onMounted(async () => {
-  const canvasElement = canvas.value
-  if (!canvasElement) return
+onMounted(() => {
+  const initialize = async () => {
+    const canvasElement = canvas.value
+    if (!canvasElement) {
+      showUnavailable(new Error('La toile 3D n’est pas disponible après le montage.'))
+      return
+    }
 
-  try {
-    const [threeModule, loaderModule] = await Promise.all([
-      import('three'),
-      import('three/addons/loaders/GLTFLoader.js')
-    ])
-    three = threeModule
-    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    motionQuery = reducedMotionQuery
-    prefersReducedMotion.value = reducedMotionQuery.matches
-    reducedMotionQuery.addEventListener('change', onReducedMotionChange)
+    try {
+      three = THREE
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+      motionQuery = reducedMotionQuery
+      prefersReducedMotion.value = reducedMotionQuery.matches
+      reducedMotionQuery.addEventListener('change', onReducedMotionChange)
 
-    loader = new loaderModule.GLTFLoader()
-    scene = new three.Scene()
-    camera = new three.PerspectiveCamera(34, 1, 0.1, 100)
-    camera.position.set(0, 0, 5)
-    modelRoot = new three.Group()
-    scene.add(modelRoot)
+      loader = new GLTFLoader()
+      scene = new three.Scene()
+      camera = new three.PerspectiveCamera(34, 1, 0.1, 100)
+      camera.position.set(0, 0, 5)
+      modelRoot = new three.Group()
+      scene.add(modelRoot)
 
-    scene.add(new three.HemisphereLight(0xfff1d5, 0x25213c, 2.2))
-    const keyLight = new three.DirectionalLight(0xffffff, 3.2)
-    keyLight.position.set(3, 4, 5)
-    scene.add(keyLight)
-    const accentLight = new three.DirectionalLight(
-      getComputedStyle(canvasElement).getPropertyValue('--gift-primary').trim() || '#73a8ff',
-      2.4
-    )
-    accentLight.position.set(-4, 0, 3)
-    scene.add(accentLight)
+      scene.add(new three.HemisphereLight(0xfff1d5, 0x25213c, 2.2))
+      const keyLight = new three.DirectionalLight(0xffffff, 3.2)
+      keyLight.position.set(3, 4, 5)
+      scene.add(keyLight)
+      const accentLight = new three.DirectionalLight(
+        getComputedStyle(canvasElement).getPropertyValue('--gift-primary').trim() || '#73a8ff',
+        2.4
+      )
+      accentLight.position.set(-4, 0, 3)
+      scene.add(accentLight)
 
-    renderer = new three.WebGLRenderer({ canvas: canvasElement, alpha: true, antialias: true, powerPreference: 'low-power' })
-    renderer.outputColorSpace = three.SRGBColorSpace
-    renderer.toneMapping = three.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.12
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
-    resizeScene()
+      renderer = new three.WebGLRenderer({ canvas: canvasElement, alpha: true, antialias: true, powerPreference: 'low-power' })
+      renderer.outputColorSpace = three.SRGBColorSpace
+      renderer.toneMapping = three.ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1.12
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+      resizeScene()
 
-    resizeObserver = new ResizeObserver(resizeScene)
-    resizeObserver.observe(canvasElement)
-    canvasElement.addEventListener('pointerdown', onPointerDown)
-    canvasElement.addEventListener('pointermove', onPointerMove)
-    canvasElement.addEventListener('pointerup', onPointerUp)
-    canvasElement.addEventListener('pointercancel', onPointerUp)
-    canvasElement.addEventListener('pointerleave', onPointerLeave)
+      resizeObserver = new ResizeObserver(resizeScene)
+      resizeObserver.observe(canvasElement)
+      canvasElement.addEventListener('pointerdown', onPointerDown)
+      canvasElement.addEventListener('pointermove', onPointerMove)
+      canvasElement.addEventListener('pointerup', onPointerUp)
+      canvasElement.addEventListener('pointercancel', onPointerUp)
+      canvasElement.addEventListener('pointerleave', onPointerLeave)
 
-    void loadIllustration()
-    animationFrame = requestAnimationFrame(animate)
-  } catch (error) {
-    showUnavailable(error)
+      void loadIllustration()
+      animationFrame = requestAnimationFrame(animate)
+    } catch (error) {
+      showUnavailable(error)
+    }
   }
+
+  animationFrame = requestAnimationFrame(() => {
+    void initialize()
+  })
 })
 
 onBeforeUnmount(() => {

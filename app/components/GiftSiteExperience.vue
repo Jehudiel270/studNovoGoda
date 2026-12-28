@@ -13,6 +13,7 @@ import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
 import CinematicIntro from './CinematicIntro.vue'
+import PublicIllustrationViewer from './PublicIllustrationViewer.client.vue'
 
 type GiftSection = {
   slug: string
@@ -87,6 +88,7 @@ const effectsOn = computed({
 })
 const musicElement = ref<HTMLAudioElement | null>(null)
 const musicPlaying = ref(false)
+const musicVolume = ref(0.6)
 const musicError = ref('')
 const introAnimationActive = ref(false)
 const replyName = ref('')
@@ -101,6 +103,12 @@ const siteFetch = await useFetch<GiftSiteResponse>(siteEndpoint, {
 })
 const response = computed(() => siteFetch.data.value)
 const site = computed(() => response.value?.site)
+watch(site, (value) => {
+  musicVolume.value = value?.music?.volume ?? 0.6
+}, { immediate: true })
+watch(musicVolume, (volume) => {
+  if (musicElement.value) musicElement.value.volume = volume
+})
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
 const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.kind === 'image').map(asset => asset.url) ?? [])
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
@@ -330,7 +338,7 @@ async function toggleMusic() {
   const audio = musicElement.value
   if (!audio) return
   musicError.value = ''
-  audio.volume = Math.max(0, Math.min(1, site.value?.music?.volume ?? 0.6))
+  audio.volume = Math.max(0, Math.min(1, musicVolume.value))
   try {
     if (audio.paused) {
       await audio.play()
@@ -339,10 +347,16 @@ async function toggleMusic() {
       audio.pause()
       musicPlaying.value = false
     }
+
   } catch (error) {
     console.error('La lecture de la musique du site a échoué.', error)
     musicError.value = 'La musique n’a pas pu démarrer. Réessayez avec le bouton.'
   }
+}
+
+function setMusicVolume(volume: number) {
+  musicVolume.value = Math.max(0, Math.min(1, volume))
+  if (musicElement.value) musicElement.value.volume = musicVolume.value
 }
 
 async function sendReply() {
@@ -450,12 +464,17 @@ async function sendReply() {
           <p>{{ publicCopy.openedText }}</p>
           <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
         </div>
-        <PublicIllustrationViewer
-          class="gift-home-illustration"
-          :initial-model="selectedIllustration.model"
-          :language="siteLanguage"
-          :motion-enabled="effectsOn"
-        />
+        <ClientOnly>
+          <PublicIllustrationViewer
+            class="gift-home-illustration"
+            :initial-model="selectedIllustration.model"
+            :language="siteLanguage"
+            :motion-enabled="effectsOn"
+          />
+          <template #fallback>
+            <img class="gift-home-illustration" :src="`/illustrations/2d/${selectedIllustration.id}.png`" alt="" width="256" height="256">
+          </template>
+        </ClientOnly>
       </template>
     </section>
 
@@ -541,8 +560,10 @@ async function sendReply() {
       :active-slug="currentSection?.slug ?? ''"
       :has-music="Boolean(site.music)"
       :music-playing="musicPlaying"
+      :music-volume="musicVolume"
       :effects-on="effectsOn"
       @toggle-music="toggleMusic"
+      @set-music-volume="setMusicVolume"
       @toggle-effects="effectsOn = !effectsOn"
     />
   </main>
@@ -676,7 +697,7 @@ async function sendReply() {
 .game-picker__choice :deep(svg){width:.95rem;flex:none;color:#b9a274}
 .game-picker__choice:hover{transform:translateY(-2px);border-color:rgba(215,183,120,.4);background:rgba(215,183,120,.08);color:#fff1d2}
 .game-picker__choice--active{border-color:rgba(215,183,120,.48);background:rgba(215,183,120,.14);color:#f0d7a4}
-.game-picker__choice:focus-visible{outline:2px solid #e4c78f;outline-offset:2px}
+.game-picker__choice:focus-visible{outline:2px solid var(--gift-primary);outline-offset:2px}
 .game-panel{min-width:0;padding:1.1rem}
 .game-empty{margin:0;padding:1.2rem;color:#aaa9a4;font-size:.72rem;text-align:center}
 .reply-panel{display:grid;justify-items:center;gap:.65rem;text-align:center}

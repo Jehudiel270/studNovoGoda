@@ -29,33 +29,34 @@ export type GiftPublicCopy = {
 export type GiftDockLabels = {
   navigation: string
   controls: string
+  volume: string
   reduceEffects: string
   restoreEffects: string
 }
 
 const DOCK_LABELS: Record<GiftPublicLanguage, GiftDockLabels> = {
-  fr: { navigation: 'Navigation principale', controls: 'Commandes du site', reduceEffects: 'Réduire les effets animés', restoreEffects: 'Réactiver les effets animés' },
-  en: { navigation: 'Main navigation', controls: 'Site controls', reduceEffects: 'Reduce motion effects', restoreEffects: 'Enable motion effects' },
-  es: { navigation: 'Navegación principal', controls: 'Controles del sitio', reduceEffects: 'Reducir los efectos animados', restoreEffects: 'Activar los efectos animados' },
-  pt: { navigation: 'Navegação principal', controls: 'Controlos do site', reduceEffects: 'Reduzir os efeitos animados', restoreEffects: 'Ativar os efeitos animados' },
-  de: { navigation: 'Hauptnavigation', controls: 'Website-Steuerung', reduceEffects: 'Animationen reduzieren', restoreEffects: 'Animationen aktivieren' },
-  it: { navigation: 'Navigazione principale', controls: 'Comandi del sito', reduceEffects: 'Riduci gli effetti animati', restoreEffects: 'Riattiva gli effetti animati' },
-  nl: { navigation: 'Hoofdnavigatie', controls: 'Sitebediening', reduceEffects: 'Bewegingseffecten verminderen', restoreEffects: 'Bewegingseffecten inschakelen' },
-  pl: { navigation: 'Nawigacja główna', controls: 'Sterowanie stroną', reduceEffects: 'Ogranicz animacje', restoreEffects: 'Włącz animacje' },
-  ru: { navigation: 'Основная навигация', controls: 'Управление сайтом', reduceEffects: 'Уменьшить анимацию', restoreEffects: 'Включить анимацию' },
-  uk: { navigation: 'Основна навігація', controls: 'Керування сайтом', reduceEffects: 'Зменшити анімацію', restoreEffects: 'Увімкнути анімацію' },
-  tr: { navigation: 'Ana gezinme', controls: 'Site kontrolleri', reduceEffects: 'Hareket efektlerini azalt', restoreEffects: 'Hareket efektlerini aç' },
-  ar: { navigation: 'التنقل الرئيسي', controls: 'عناصر التحكم بالموقع', reduceEffects: 'تقليل الحركة', restoreEffects: 'تفعيل الحركة' },
-  hi: { navigation: 'मुख्य नेविगेशन', controls: 'साइट नियंत्रण', reduceEffects: 'एनिमेशन कम करें', restoreEffects: 'एनिमेशन चालू करें' },
-  zh: { navigation: '主导航', controls: '网站控制', reduceEffects: '减少动态效果', restoreEffects: '启用动态效果' },
-  ja: { navigation: 'メインナビゲーション', controls: 'サイトの操作', reduceEffects: 'アニメーションを減らす', restoreEffects: 'アニメーションを有効にする' },
-  ko: { navigation: '기본 탐색', controls: '사이트 제어', reduceEffects: '애니메이션 줄이기', restoreEffects: '애니메이션 켜기' },
-  sw: { navigation: 'Urambazaji mkuu', controls: 'Vidhibiti vya tovuti', reduceEffects: 'Punguza miondoko', restoreEffects: 'Washa miondoko' }
+  fr: { navigation: 'Navigation principale', controls: 'Commandes du site', volume: 'Volume de la musique', reduceEffects: 'Réduire les effets animés', restoreEffects: 'Réactiver les effets animés' },
+  en: { navigation: 'Main navigation', controls: 'Site controls', volume: 'Music volume', reduceEffects: 'Reduce motion effects', restoreEffects: 'Enable motion effects' },
+  es: { navigation: 'Navegación principal', controls: 'Controles del sitio', volume: 'Volumen de la música', reduceEffects: 'Reducir los efectos animados', restoreEffects: 'Activar los efectos animados' },
+  pt: { navigation: 'Navegação principal', controls: 'Controlos do site', volume: 'Volume da música', reduceEffects: 'Reduzir os efeitos animados', restoreEffects: 'Ativar os efeitos animados' },
+  de: { navigation: 'Hauptnavigation', controls: 'Website-Steuerung', volume: 'Musiklautstärke', reduceEffects: 'Animationen reduzieren', restoreEffects: 'Animationen aktivieren' },
+  it: { navigation: 'Navigazione principale', controls: 'Comandi del sito', volume: 'Volume della musica', reduceEffects: 'Riduci gli effetti animati', restoreEffects: 'Riattiva gli effetti animati' },
+  nl: { navigation: 'Hoofdnavigatie', controls: 'Sitebediening', volume: 'Muziekvolume', reduceEffects: 'Bewegingseffecten verminderen', restoreEffects: 'Bewegingseffecten inschakelen' },
+  pl: { navigation: 'Nawigacja główna', controls: 'Sterowanie stroną', volume: 'Głośność muzyki', reduceEffects: 'Ogranicz animacje', restoreEffects: 'Włącz animacje' },
+  ru: { navigation: 'Основная навигация', controls: 'Управление сайтом', volume: 'Громкость музыки', reduceEffects: 'Уменьшить анимацию', restoreEffects: 'Включить анимацию' },
+  uk: { navigation: 'Основна навігація', controls: 'Керування сайтом', volume: 'Гучність музики', reduceEffects: 'Зменшити анімацію', restoreEffects: 'Увімкнути анімацію' },
+  tr: { navigation: 'Ana gezinme', controls: 'Site kontrolleri', volume: 'Müzik sesi', reduceEffects: 'Hareket efektlerini azalt', restoreEffects: 'Hareket efektlerini aç' },
+  ar: { navigation: 'التنقل الرئيسي', controls: 'عناصر التحكم بالموقع', volume: 'مستوى صوت الموسيقى', reduceEffects: 'تقليل الحركة', restoreEffects: 'تفعيل الحركة' },
+  hi: { navigation: 'मुख्य नेविगेशन', controls: 'साइट नियंत्रण', volume: 'संगीत की आवाज़', reduceEffects: 'एनिमेशन कम करें', restoreEffects: 'एनिमेशन चालू करें' },
+  zh: { navigation: '主导航', controls: '网站控制', volume: '音乐音量', reduceEffects: '减少动态效果', restoreEffects: '启用动态效果' },
+  ja: { navigation: 'メインナビゲーション', controls: 'サイトの操作', volume: '音楽の音量', reduceEffects: 'アニメーションを減らす', restoreEffects: 'アニメーションを有効にする' },
+  ko: { navigation: '기본 탐색', controls: '사이트 제어', volume: '음악 볼륨', reduceEffects: '애니메이션 줄이기', restoreEffects: '애니메이션 켜기' },
+  sw: { navigation: 'Urambazaji mkuu', controls: 'Vidhibiti vya tovuti', volume: 'Kiwango cha sauti', reduceEffects: 'Punguza miondoko', restoreEffects: 'Washa miondoko' }
 }
 
 const COPY: Record<GiftPublicLanguage, GiftPublicCopy> = {
   fr: {
-    loading: 'Ouverture du site…', unavailableTitle: 'Ce site n’est pas disponible.', unavailableText: 'Le lien est peut-être incorrect, suspendu ou temporairement inaccessible.', introTitle: 'Une petite surprise t’attend.', introText: 'Quelques pages ont été préparées spécialement pour toi. Prends ton temps pour les découvrir.', openedText: 'Chaque chapitre est une pensée choisie pour toi.', replyDescription: 'Votre message sera transmis à la personne qui a préparé ce site.', home: 'Retour à l’accueil', personalSite: 'UN SITE PERSONNEL', password: 'Mot de passe du site', open: 'Ouvrir le site', discover: 'Découvrir le site', welcome: 'Bienvenue', browse: 'Parcourir les chapitres', musicTitle: 'Une mélodie pour ce moment.', musicText: 'La musique ne démarre que lorsque tu le demandes.', listen: 'Écouter', pause: 'Mettre en pause', replyTitle: 'Laisser une réponse', firstName: 'Votre prénom', message: 'Votre message', send: 'Envoyer ma réponse', footer: 'CRÉÉ AVEC SOIN POUR'
+    loading: 'Ouverture du cadeau…', unavailableTitle: 'Ce cadeau n’est pas disponible.', unavailableText: 'Le lien est peut-être incorrect, suspendu ou temporairement inaccessible.', introTitle: 'Une surprise rien que pour toi.', introText: 'Vos souvenirs, vos mots et vos moments précieux ont été réunis dans cette surprise.', openedText: 'Chaque chapitre a été choisi pour vous.', replyDescription: 'Votre réponse sera remise à la personne qui a préparé ce cadeau.', home: 'Retour à l’accueil', personalSite: 'UN CADEAU PERSONNEL', password: 'Mot de passe du cadeau', open: 'Découvrir le cadeau', discover: 'Ouvrir la surprise', welcome: 'Bienvenue', browse: 'Voir les chapitres', musicTitle: 'Une mélodie pour ce moment.', musicText: 'La musique démarre uniquement lorsque vous le choisissez.', listen: 'Lancer la musique', pause: 'Mettre la musique en pause', replyTitle: 'Laisser une réponse', firstName: 'Votre prénom', message: 'Votre message', send: 'Envoyer ma réponse', footer: 'PRÉPARÉ AVEC SOIN POUR'
   },
   en: {
     loading: 'Opening your site…', unavailableTitle: 'This site is unavailable.', unavailableText: 'The link may be incorrect, suspended, or temporarily unavailable.', introTitle: 'A little surprise is waiting for you.', introText: 'A few pages were prepared just for you. Take your time and enjoy exploring.', openedText: 'Each chapter holds a thought chosen just for you.', replyDescription: 'Your message will be sent to the person who prepared this site.', home: 'Back to home', personalSite: 'A PERSONAL SITE', password: 'Site password', open: 'Open site', discover: 'Explore your site', welcome: 'Welcome', browse: 'Explore the chapters', musicTitle: 'A melody for this moment.', musicText: 'Music starts only when you choose.', listen: 'Listen', pause: 'Pause', replyTitle: 'Leave a reply', firstName: 'Your first name', message: 'Your message', send: 'Send my reply', footer: 'MADE WITH CARE FOR'
