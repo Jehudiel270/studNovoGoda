@@ -12,11 +12,13 @@ export default defineEventHandler(async (event) => {
   const canManageAllSites = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'sites'))
 
   function includeRetentionAccess<T extends {
+    id: string
     ownerId: string
     retentionExpiresAt: Date | null
-  }>(rows: T[]) {
+  }>(rows: T[], editableSiteIds = new Set<string>()) {
     return rows.map(({ ownerId, ...site }) => ({
       ...site,
+      canEdit: canManageAllSites || ownerId === admin.id || editableSiteIds.has(site.id),
       canExtendRetention: canManageAllSites || ownerId === admin.id,
       retentionDaysRemaining: siteRetentionDaysRemaining(site.retentionExpiresAt)
     }))
@@ -46,7 +48,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const grants = await db
-    .select({ siteId: siteCreatorAccess.siteId })
+    .select({ siteId: siteCreatorAccess.siteId, canEdit: siteCreatorAccess.canEdit })
     .from(siteCreatorAccess)
     .where(and(
       eq(siteCreatorAccess.creatorId, admin.id),
@@ -57,6 +59,7 @@ export default defineEventHandler(async (event) => {
       )
     ))
   const grantedSiteIds = grants.map(grant => grant.siteId)
+  const editableSiteIds = new Set(grants.filter(grant => grant.canEdit).map(grant => grant.siteId))
   const scope = grantedSiteIds.length
     ? or(eq(sites.ownerId, admin.id), inArray(sites.id, grantedSiteIds))
     : eq(sites.ownerId, admin.id)
@@ -81,5 +84,5 @@ export default defineEventHandler(async (event) => {
     .where(scope)
     .groupBy(sites.id)
     .orderBy(desc(sites.updatedAt))
-  return includeRetentionAccess(rows)
+  return includeRetentionAccess(rows, editableSiteIds)
 })

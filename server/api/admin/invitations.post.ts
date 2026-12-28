@@ -5,17 +5,18 @@ import { invitations, sites } from '../../database/schema'
 import { requireAdmin, requireSitePermission } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
 import { hashAdminPassword } from '../../utils/password.mjs'
-import { invitationPermissions, invitationRequestSchema } from '../../../shared/invitation-permissions'
+import { canManageInvitationType, invitationPermissions, invitationRequestSchema } from '../../../shared/invitation-permissions'
 import { canGrantAdminScopes, hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
-    throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas gérer les comptes et permissions.' })
-  }
+  const canManageAccounts = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'accounts'))
 
   const input = invitationRequestSchema.safeParse(await readBody(event))
   if (!input.success) throw createError({ statusCode: 400, statusMessage: 'Vérifiez le type d’invitation, le site et les permissions à accorder.' })
+  if (!canManageInvitationType(input.data.type, canManageAccounts)) {
+    throw createError({ statusCode: 403, statusMessage: 'Seul un administrateur autorisé peut inviter des comptes administratifs.' })
+  }
 
   const permissions = invitationPermissions(input.data)
   if (input.data.type === 'admin' && admin.role !== 'super_admin') {

@@ -1,6 +1,27 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-24',
   devtools: { enabled: false },
+  app: {
+    head: {
+      title: 'STUDNOVOGODA — expériences de vœux personnalisées',
+      htmlAttrs: { lang: 'fr' },
+      meta: [
+        { name: 'description', content: 'Créez et partagez des expériences de vœux personnalisées avec STUDNOVOGODA.' },
+        { property: 'og:site_name', content: 'STUDNOVOGODA' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png' },
+        { property: 'og:image:width', content: '1536' },
+        { property: 'og:image:height', content: '1024' },
+        { property: 'og:image:alt', content: 'Logo bleu de STUDNOVOGODA' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png' },
+        { name: 'twitter:image:alt', content: 'Logo bleu de STUDNOVOGODA' }
+      ],
+      link: [
+        { rel: 'icon', type: 'image/png', href: '/studnovogoda-logo.png' }
+      ]
+    }
+  },
   modules: [
     '@nuxt/ui',
     '@nuxt/image',
@@ -49,7 +70,6 @@ export default defineNuxtConfig({
     adminEmail: process.env.ADMIN_EMAIL || '',
     adminPassword: process.env.ADMIN_PASSWORD || '',
     public: {
-      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000',
       cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || ''
     }
   },

@@ -4,15 +4,13 @@ import { z } from 'zod'
 import { invitations, sites } from '../../../database/schema'
 import { requireAdmin, requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
-import { invitationPermissions, invitationUpdateRequestSchema } from '../../../../shared/invitation-permissions'
+import { canManageInvitationType, invitationPermissions, invitationUpdateRequestSchema, isCollaboratorInvitation, storedInvitationPermissionsSchema } from '../../../../shared/invitation-permissions'
 import { canGrantAdminScopes, hasAdminScope } from '../../../../shared/admin-scopes'
 import { hashAdminPassword } from '../../../utils/password.mjs'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
-    throw createError({ statusCode: 403, statusMessage: 'Seul le super-administrateur peut modifier les invitations.' })
-  }
+  const canManageAccounts = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'accounts'))
 
   const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Identifiant d’invitation invalide.' })
@@ -21,8 +19,27 @@ export default defineEventHandler(async (event) => {
   if (!input.success) {
     throw createError({ statusCode: 400, statusMessage: 'Vérifiez le nom, le site et les permissions à accorder.' })
   }
+  if (!canManageInvitationType(input.data.type, canManageAccounts)) {
+    throw createError({ statusCode: 403, statusMessage: 'Seules les invitations de collaboration peuvent être modifiées ici.' })
+  }
 
   const db = getDatabase()
+  const [existing] = await db
+    .select({ permissions: invitations.permissions })
+    .from(invitations)
+    .where(eq(invitations.id, id.data))
+    .limit(1)
+  if (!existing) throw createError({ statusCode: 404, statusMessage: 'Cette invitation n’existe pas.' })
+  const existingPermissions = storedInvitationPermissionsSchema.safeParse(existing.permissions)
+  if (!existingPermissions.success) {
+    throw createError({ statusCode: 500, statusMessage: 'Les permissions de cette invitation sont invalides.' })
+  }
+  if (!canManageAccounts) {
+    if (!isCollaboratorInvitation(existingPermissions.data)) {
+      throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez modifier que les invitations de collaboration sur vos sites.' })
+    }
+    await requireSitePermission(event, existingPermissions.data.siteId, 'canEdit')
+  }
   if (input.data.type === 'collaborator') {
     const [site] = await db.select({ id: sites.id }).from(sites).where(eq(sites.id, input.data.siteId)).limit(1)
     if (!site) throw createError({ statusCode: 404, statusMessage: 'Ce site n’existe pas.' })

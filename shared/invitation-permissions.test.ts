@@ -1,22 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { invitationPermissions, invitationRequestSchema, storedInvitationPermissionsSchema } from './invitation-permissions.ts'
+import { canManageInvitationType, invitationPermissions, invitationRequestSchema, invitationUpdateRequestSchema, isCollaboratorInvitation, storedInvitationPermissionsSchema } from './invitation-permissions.ts'
 
 const identity = { inviteeName: 'Camille', inviteeEmail: 'camille@example.test', temporaryPassword: 'temporary-credential-12' }
 
-test('creator invitations grant independent site creation without a pre-existing site', () => {
-  const parsed = invitationRequestSchema.safeParse({ type: 'creator', ...identity, inviteeName: '  Camille  ', canCreateSites: true })
-  assert.equal(parsed.success, true)
-  if (parsed.success) {
-    assert.equal(parsed.data.inviteeName, 'Camille')
-    assert.deepEqual(invitationPermissions(parsed.data), { canCreateSites: true })
-  }
+test('new creator invitations are disabled while legacy stored permissions remain readable', () => {
+  assert.equal(invitationRequestSchema.safeParse({ type: 'creator', ...identity, canCreateSites: true }).success, false)
+  assert.equal(invitationUpdateRequestSchema.safeParse({ type: 'creator', ...identity, canCreateSites: true }).success, false)
+  assert.equal(storedInvitationPermissionsSchema.safeParse({ canCreateSites: true }).success, true)
 })
 
 test('invitation recipient name is required and bounded', () => {
-  assert.equal(invitationRequestSchema.safeParse({ type: 'creator', ...identity, inviteeName: ' ', canCreateSites: true }).success, false)
-  assert.equal(invitationRequestSchema.safeParse({ type: 'creator', ...identity, inviteeName: 'x'.repeat(121), canCreateSites: true }).success, false)
-  assert.equal(invitationRequestSchema.safeParse({ type: 'creator', ...identity, inviteeEmail: 'not-an-email', canCreateSites: true }).success, false)
+  const collaboration = { type: 'collaborator', ...identity, siteId: '4c4a8f4c-9bb4-4f58-b38d-8a77ba36e295', canEdit: true, canPublish: false, canManageMedia: false }
+  assert.equal(invitationRequestSchema.safeParse({ ...collaboration, inviteeName: ' ' }).success, false)
+  assert.equal(invitationRequestSchema.safeParse({ ...collaboration, inviteeName: 'x'.repeat(121) }).success, false)
+  assert.equal(invitationRequestSchema.safeParse({ ...collaboration, inviteeEmail: 'not-an-email' }).success, false)
 })
 
 test('collaboration invitations still require a site and at least one scoped permission', () => {
@@ -52,4 +50,16 @@ test('admin invitations accept selectable scopes or every scope', () => {
   assert.equal(invitationRequestSchema.safeParse(all).success, true)
   assert.equal(storedInvitationPermissionsSchema.safeParse({ adminScopes: ['overview', 'accounts'] }).success, true)
   assert.equal(storedInvitationPermissionsSchema.safeParse({ adminScopes: [] }).success, false)
+})
+
+test('only account managers can manage non-collaborator invitations', () => {
+  assert.equal(canManageInvitationType('collaborator', false), true)
+  assert.equal(canManageInvitationType('admin', false), false)
+  assert.equal(canManageInvitationType('admin', true), true)
+})
+
+test('site collaborators cannot manage invitations for account or site-creation access', () => {
+  assert.equal(isCollaboratorInvitation({ siteId: 'site-id', canCreateSites: false }), true)
+  assert.equal(isCollaboratorInvitation({ siteId: 'site-id', canCreateSites: true }), false)
+  assert.equal(isCollaboratorInvitation({ adminScopes: ['accounts'], canCreateSites: false }), false)
 })

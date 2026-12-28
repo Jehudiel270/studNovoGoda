@@ -1,6 +1,20 @@
-# Refonte Studio de Vœux — todo
+# STUDNOVOGODA — todo
 
 Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent uniquement dans le `.env` local et ne doivent jamais être copiées dans ce fichier ou affichées dans les journaux.
+
+## Demandes en cours — accès, liens, comptes et marque
+
+- [ ] **Réparer les URL publiques des sites cadeaux** — supprimer la dépendance fragile à `NUXT_PUBLIC_SITE_URL` pour les liens internes; vérifier « voir », copier, dashboard, liste, édition et liens vers chaque site sur le domaine réel.
+- [x] **Corriger le fil d’Ariane du dashboard** — le faux parent « Espace de travail » est remplacé; le fil d’Ariane traduit les routes réelles et figure sur toutes les pages authentifiées du dashboard.
+- [x] **Créer la gestion des comptes pour le super-administrateur** — liste des comptes avec recherche, filtres, pagination, état et blocage/réactivation; gardes serveur, protections anti-verrouillage et tests d’autorisation.
+- [x] **Déléguer le scope de gestion des comptes** — les administrateurs autorisés ne peuvent attribuer que les scopes qu’ils possèdent, sans privilèges super-admin ni auto-élévation.
+- [x] **Rendre la collaboration disponible aux propriétaires** — propriétaires et éditeurs invitent des collaborateurs avec permissions limitées au site; la gestion globale reste protégée par le scope Comptes.
+- [x] **Clarifier les invitations et l’accès public** — inscription ouverte; les nouveaux liens servent à inviter des administrateurs avec scopes ou des collaborateurs sur un site, pas à accorder une création de sites déjà publique.
+- [x] **Auditer langues et traduction de bout en bout** — tests des copies intégrées dans les 17 locales sans fallback silencieux; les textes saisis par les créateurs sont préservés et ne sont pas envoyés à un traducteur tiers.
+- [x] **Étendre les typographies des sites créés** — quatorze paires locales avec aperçu « STUDNOVOGODA » dans la création, l’édition et le dashboard, sans retirer le choix par défaut.
+- [x] **Intégrer Orbitron au choix de typographie** — graisses 400/500/600/700/800/900 chargées localement, aperçu « STUDNOVOGODA », poids 900 pour les titres, choix facultatif.
+- [x] **Appliquer la marque STUDNOVOGODA** — logo utilisé sur le site, titre, favicon, métadonnées SEO/Open Graph et interfaces actualisées.
+- [ ] **Vérifier, livrer et déployer** — tests ciblés de liens, scopes, bannissement, invitations, langues et polices; typecheck, lint, build, vérification responsive en clair/sombre, push puis confirmation du déploiement et des liens publics.
 
 ## Fondations
 
@@ -77,9 +91,9 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [x] **Adapter les couleurs au thème** — les accents et rendus canvas des pages reprises suivent les couleurs du site sans remplacer leurs interactions.
 - [x] **Harmoniser les chapitres publics** — Voyage, Lettres et Galerie gardent leur contenu configurable tout en reprenant les compositions et interactions des références.
 - [x] **Reformuler les textes propres à l’anniversaire** — seuls les textes d’anniversaire ont été rendus neutres; consignes et règles fonctionnelles des jeux restent intactes.
-- [x] **Permettre les invitations de créateurs autonomes** — invitation de créateur sans site ciblé; invitations de collaboration toujours limitées à un site.
-- [x] **Ajouter l’ouverture globale des inscriptions** — commande super-admin pour les inscriptions créateurs; elle ne rend pas publics les sites privés.
-- [x] **Gérer les invitations et les accès après création** — prénom visible et prérempli à l’acceptation; liste avec états en attente/acceptée/expirée/révoquée; modification/révocation des invitations en attente; activation de compte, création de sites et droits par site réservés au super-admin. La migration additive 0008 est appliquée; tests API simulés, typecheck, lint, build et parcours responsive vérifiés sans données de test persistantes.
+- [x] **Ouvrir l’inscription sans invitation de création** — tout visiteur peut créer un compte et ses sites; les nouveaux liens d’invitation ne servent plus à accorder la création autonome, tandis que les invitations historiques restent lisibles.
+- [x] **Supprimer le verrou global des inscriptions** — l’inscription publique n’est plus pilotée par un réglage super-admin et ne rend pas publics les sites privés.
+- [x] **Gérer les invitations et les accès après création** — prénom visible et prérempli à l’acceptation; invitations en attente/acceptées/expirées/révoquées, modification/révocation et mot de passe temporaire; propriétaires/éditeurs gèrent les collaborateurs de leurs sites, les administrateurs autorisés gèrent les comptes et scopes. La migration additive 0008 reste compatible avec les données antérieures.
 - [x] **Appliquer la migration d’accès créateur** — migration additive `0006_creator_access.sql` appliquée via le script du projet sans afficher les secrets.
 - [x] **Appliquer la migration de suivi des invitations** — `0008_invitation_management.sql` ajoute le prénom, le compte ayant accepté et la révocation sans exposer ni remplacer le hash du jeton.
 - [x] **Valider le nouveau parcours côté code et serveur** — typecheck, lint, tests ciblés, build, migration, page admin et ressource analyste du serveur local vérifiés; le parcours authentifié reste à contrôler visuellement sans navigateur.
@@ -91,8 +105,8 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [x] **Refaire la couverture publique** — composition éditoriale responsive accordée au thème, hiérarchie plus nette, destinataire affiché, illustration mise en valeur et sélecteur conservé; l’ouverture mène toujours au visualiseur 3D.
 - [x] **Valider les correctifs publics et Vercel** — installation verrouillée pnpm 11.15.0, typecheck, lint ciblé, build, tests d’intro/design (11/11), démarrage automatique CRT testé avec une réponse publique interceptée, couverture testée à 1280×800 et 390×844 sans débordement; scrollbar `thin` et personnalisée conservée.
 - [x] **Mettre en place une vraie authentification à deux facteurs** — enrôlement manuel TOTP avec lien `otpauth://`, codes de secours hachés et à usage unique, secrets chiffrés AES-GCM, anti-rejeu atomique sous verrou de ligne, limite de tentatives et procédure de réinitialisation locale confirmée; le compte super-admin existant n’est pas modifié par la migration `0011_totp.sql`. Tests RFC 6238 et d’intégrité du chiffrement réussis.
-- [x] **Clarifier accès public, invitations et comptes** — inscription créateur fermée par défaut et pilotée par le super-admin; la connexion distingue état fermé et indisponibilité de l’API, les invitations restent acceptables, les sites publiés restent consultables par lien sauf mot de passe, et les droits de créateur restent limités au propriétaire ou aux permissions par site existantes.
-- [x] **Séparer l’accueil public et ajouter des administrateurs par périmètres** — `/` devient une interface publique réduite vers la connexion privée, les inscriptions publiques sont fermées, les liens « Ouvrir le site » sont retirés du dashboard et les invitations peuvent créer un administrateur non super-admin avec des scopes modulaires ou un accès complet. Migration `0012_admin_scopes.sql` appliquée.
+- [x] **Clarifier l’accès public, les rôles et les invitations** — inscription ouverte sans invitation, rôle et état actif vérifiés à la connexion; sites publiés consultables par lien sauf protection par mot de passe; invitations réservées aux collaborateurs d’un site et aux administrateurs avec scopes limités.
+- [x] **Séparer l’accueil public et ajouter des administrateurs par périmètres** — `/` explique le produit et présente la connexion et l’inscription; les sites publics restent accessibles par lien; les invitations administrateur attribuent des scopes modulaires sans créer de super-administrateur. Migration `0012_admin_scopes.sql` appliquée.
 - [x] **Importer les fonctions utiles de l’archive Claude** — expérience Nouvel An opt-in par site, mini-jeux 2D/3D, capsule, partage avec retour visible, livre d’or modéré et migrations additives 0009–0011 intégrés; corrections cinématiques et gestion des invitations plus récentes conservées. Les fonctions Gemini et la génération de traductions envoyée à un service tiers n’ont pas été reprises.
 - [x] **Créer les illustrations originales Aseprite et Blender** — sources éditables et exports ponctuels conservés dans `D:\art\studio-de-voeux`; les couvertures et chapitres publics utilisent désormais la collection de 25 illustrations 2D et le visualiseur GLB interactif.
 - [x] **Produire une collection de 25 nouvelles illustrations Aseprite** — 25 PNG RGBA distincts en 256×256 dans `public/illustrations/2d` et 25 sources `.aseprite` éditables dans `D:\art\studio-de-voeux\collection-2d`; script générateur et commande de rendu vérifiés.

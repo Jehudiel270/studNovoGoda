@@ -2,15 +2,17 @@
 import PublicIllustrationViewer from '../components/PublicIllustrationViewer.client.vue'
 
 useSeoMeta({
-  title: 'Studio de Vœux — cadeaux personnalisés',
-  description: 'Créez et partagez des expériences de vœux privées, personnalisées et riches en souvenirs.'
+  title: 'STUDNOVOGODA — cadeaux personnalisés',
+  description: 'Créez gratuitement des expériences de vœux personnalisées et partagez-les avec les personnes qui comptent.',
+  ogTitle: 'STUDNOVOGODA — cadeaux personnalisés',
+  ogDescription: 'Créez gratuitement des expériences de vœux personnalisées et partagez-les avec les personnes qui comptent.'
 })
 </script>
 
 <template>
   <main class="public-home">
     <header class="public-home__header">
-      <NuxtLink to="/" class="public-home__brand"><UIcon name="i-lucide-sparkles" /><strong>STUDIO DE VŒUX</strong></NuxtLink>
+      <NuxtLink to="/" class="public-home__brand"><img src="/studnovogoda-logo.png" alt="STUDNOVOGODA" width="144" height="96"></NuxtLink>
       <nav aria-label="Navigation de présentation">
         <a href="#concept">Concept</a>
         <a href="#features">Fonctionnalités</a>
@@ -24,13 +26,13 @@ useSeoMeta({
 
     <section id="concept" class="public-home__hero">
       <div class="public-home__copy">
-        <p class="eyebrow">STUDIO DE VŒUX</p>
+        <p class="eyebrow">STUDNOVOGODA</p>
         <h1>Une histoire personnelle,<em> offerte à quelqu’un d’unique.</em></h1>
         <p class="public-home__lead">Créez une expérience privée à partir de vos photos, vos mots et vos souvenirs, puis partagez-la avec la personne qui compte.</p>
-        <p class="public-home__privacy"><UIcon name="i-lucide-shield-check" />Les comptes sont sur invitation. Les sites restent privés jusqu’au partage.</p>
+        <p class="public-home__privacy"><UIcon name="i-lucide-shield-check" />L’inscription est ouverte. Chaque création reste privée jusqu’à ce que vous la partagiez.</p>
         <div class="public-home__hero-actions">
-          <NuxtLink to="/admin/login" class="public-home__hero-login"><UIcon name="i-lucide-log-in" />Se connecter</NuxtLink>
-          <a href="#features" class="public-home__hero-secondary">Découvrir le studio <UIcon name="i-lucide-arrow-down" /></a>
+          <NuxtLink to="/admin/register" class="public-home__hero-login"><UIcon name="i-lucide-user-round-plus" />Créer mon compte</NuxtLink>
+          <a href="#features" class="public-home__hero-secondary">Découvrir STUDNOVOGODA <UIcon name="i-lucide-arrow-down" /></a>
         </div>
       </div>
       <div class="public-home__visual">
@@ -55,14 +57,14 @@ useSeoMeta({
       </div>
     </section>
 
-    <section id="features" class="public-home__features" aria-label="Ce que permet le Studio de Vœux">
+    <section id="features" class="public-home__features" aria-label="Ce que permet STUDNOVOGODA">
       <article><UIcon name="i-lucide-images" /><div><h2>Vos souvenirs</h2><p>Photos, vidéos et musique pour raconter ce qui vous relie.</p></div></article>
       <article><UIcon name="i-lucide-message-circle-heart" /><div><h2>Vos mots</h2><p>Une lettre, des vœux et des messages qui sonnent comme vous.</p></div></article>
       <article><UIcon name="i-lucide-sparkles" /><div><h2>Votre expérience</h2><p>Des scènes, des jeux et des surprises conçus pour une seule personne.</p></div></article>
     </section>
 
     <footer class="public-home__footer">
-      <span>Une expérience privée, personnalisée et sauvegardée.</span>
+      <span>Des créations personnelles, à partager librement.</span>
       <NuxtLink to="/confidentialite" class="privacy-link">Confidentialité et suppression des données</NuxtLink>
     </footer>
   </main>
@@ -70,7 +72,7 @@ useSeoMeta({
 
 <style scoped>
 .public-home{--home-blue:#0066ff;--home-blue-soft:#73a8ff;--home-white:#fff;min-height:100vh;padding:clamp(2.2rem,7vw,5.5rem) clamp(1rem,5vw,4.5rem) 2rem;background:radial-gradient(circle at 78% 16%,rgba(0,102,255,.22),transparent 28rem),radial-gradient(circle at 12% 82%,rgba(115,168,255,.12),transparent 24rem),var(--page);color:var(--ink)}
-.public-home__header{position:sticky;top:.75rem;z-index:5;display:flex;width:min(78rem,100%);align-items:center;justify-content:space-between;gap:1rem;margin:0 auto 2.5rem;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.85rem;background:color-mix(in srgb,var(--panel-solid) 88%,transparent);backdrop-filter:blur(18px)}.public-home__brand{display:flex;align-items:center;gap:.45rem;color:var(--ink);font-size:.66rem;letter-spacing:.12em;text-decoration:none}.public-home__brand :deep(svg){width:.95rem;color:#73a8ff}.public-home__header nav{display:flex;align-items:center;gap:1rem}.public-home__header nav a{color:var(--muted);font-size:.63rem;text-decoration:none}.public-home__header nav a:hover{color:var(--ink)}.public-home__header-actions{display:flex;align-items:center;gap:.45rem}.public-home__login,.public-home__cta{display:inline-flex;min-height:2.25rem;align-items:center;gap:.4rem;padding:.45rem .7rem;border-radius:.62rem;font-size:.62rem;font-weight:750;text-decoration:none}.public-home__login{border:1px solid var(--line);background:var(--panel-solid);color:var(--ink)}.public-home__login:hover{border-color:#0066ff;background:rgba(0,102,255,.10)}.public-home__cta{background:#0066ff;color:#fff}.public-home__login :deep(svg),.public-home__cta :deep(svg){width:.85rem}
+.public-home__header{position:sticky;top:.75rem;z-index:5;display:flex;width:min(78rem,100%);align-items:center;justify-content:space-between;gap:1rem;margin:0 auto 2.5rem;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.85rem;background:color-mix(in srgb,var(--panel-solid) 88%,transparent);backdrop-filter:blur(18px)}.public-home__brand{display:flex;align-items:center}.public-home__brand img{display:block;width:4.5rem;height:3rem;object-fit:cover;border-radius:.4rem}.public-home__header nav{display:flex;align-items:center;gap:1rem}.public-home__header nav a{color:var(--muted);font-size:.63rem;text-decoration:none}.public-home__header nav a:hover{color:var(--ink)}.public-home__header-actions{display:flex;align-items:center;gap:.45rem}.public-home__login,.public-home__cta{display:inline-flex;min-height:2.25rem;align-items:center;gap:.4rem;padding:.45rem .7rem;border-radius:.62rem;font-size:.62rem;font-weight:750;text-decoration:none}.public-home__login{border:1px solid var(--line);background:var(--panel-solid);color:var(--ink)}.public-home__login:hover{border-color:#0066ff;background:rgba(0,102,255,.10)}.public-home__cta{background:#0066ff;color:#fff}.public-home__login :deep(svg),.public-home__cta :deep(svg){width:.85rem}
 .public-home__hero{display:grid;width:min(78rem,100%);grid-template-columns:minmax(0,1fr) minmax(18rem,.78fr);align-items:center;gap:clamp(2rem,7vw,6rem);margin:0 auto}
 .public-home__copy{max-width:44rem}.eyebrow{margin:0;color:var(--home-blue-soft);font-size:.64rem;font-weight:800;letter-spacing:.19em}.public-home h1{margin:.75rem 0 1rem;font-family:var(--font-display);font-size:clamp(2.8rem,5.6vw,5rem);font-weight:500;line-height:.94;letter-spacing:-.055em}.public-home h1 em{display:block;color:var(--home-blue-soft);font-weight:500}
 .public-home__lead{max-width:38rem;margin:0;color:var(--muted);font-size:clamp(.83rem,1.4vw,1rem);line-height:1.75}.public-home__privacy{display:flex;align-items:flex-start;gap:.55rem;margin:1.25rem 0 0;color:var(--muted);font-size:.67rem}.public-home__privacy :deep(svg){width:1rem;flex:none;margin-top:.05rem;color:var(--home-blue-soft)}

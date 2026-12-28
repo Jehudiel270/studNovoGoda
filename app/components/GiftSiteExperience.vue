@@ -273,7 +273,7 @@ watch(() => currentSection.value?.kind, (kind) => {
 })
 
 useSeoMeta({
-  title: () => site.value ? `${site.value.displayName} — Studio de Vœux` : 'Site-cadeau — Studio de Vœux',
+  title: () => site.value ? `${site.value.displayName} — STUDNOVOGODA` : 'Site-cadeau — STUDNOVOGODA',
   description: () => site.value ? `Un site personnel préparé pour ${site.value.displayName}.` : 'Un site-cadeau personnel vous attend.',
   robots: 'noindex, nofollow'
 })
@@ -388,7 +388,7 @@ async function sendReply() {
   </main>
   <main v-else-if="isLocked" class="gift-page gift-page--locked">
     <div class="lock-card surface">
-      <NuxtLink to="/" class="gift-brand"><span>✦</span> STUDIO DE VŒUX</NuxtLink>
+      <NuxtLink to="/" class="gift-brand"><span>✦</span> STUDNOVOGODA</NuxtLink>
       <span class="lock-icon"><UIcon name="i-lucide-lock-keyhole" /></span>
       <p class="eyebrow">{{ publicCopy.personalSite }}</p>
       <h1 class="serif">Un mot de passe, <em>puis la surprise.</em></h1>
@@ -418,7 +418,7 @@ async function sendReply() {
     <CinematicIntro v-if="currentSection?.kind === 'home' && introAnimation === 'crt-reveal'" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
     <audio v-if="site.music" ref="musicElement" class="gift-audio" :src="site.music.url" preload="none" loop />
     <header class="gift-header">
-      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDIO DE VŒUX</span></NuxtLink>
+      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDNOVOGODA</span></NuxtLink>
       <span class="gift-edition"><span aria-hidden="true" />{{ publicCopy.personalSite }} · {{ site.displayName }}</span>
     </header>
 
@@ -636,14 +636,14 @@ async function sendReply() {
 .gift-intro-kicker{display:flex;align-items:center;gap:.7rem;margin:0 0 1.25rem;color:var(--theme-muted-text);font-size:.57rem;font-weight:650;letter-spacing:.16em;text-transform:uppercase}
 .gift-intro-kicker>span{display:grid;width:1.7rem;height:1.7rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 38%,transparent);border-radius:50%;color:var(--gift-primary);font-size:.52rem;letter-spacing:0}
 .chapter-heading .eyebrow{font-size:.57rem}
-.gift-intro-copy h1{max-width:10ch;margin:0 0 1rem;font-size:clamp(3.25rem,7vw,6rem);font-weight:500;line-height:.94;letter-spacing:-.055em;text-wrap:balance}
+.gift-intro-copy h1{max-width:10ch;margin:0 0 1rem;font-size:clamp(3.25rem,7vw,6rem);font-weight:var(--font-display-weight,500);line-height:.94;letter-spacing:-.055em;text-wrap:balance}
 .gift-intro-copy h1 em,.gift-home h1 em{color:var(--gold-bright);font-weight:500}
 .gift-intro-copy>p:not(.gift-intro-kicker):not(.gift-intro-recipient),.gift-home>p:not(.eyebrow){max-width:29rem;margin:0;color:var(--theme-muted-text);font-size:.87rem;line-height:1.85}
 .gift-intro-recipient{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:1.35rem 0 0;color:var(--theme-muted-text);font-size:.57rem;letter-spacing:.12em}
 .gift-intro-recipient strong{color:var(--gift-primary);font-weight:650}
 .gift-intro-copy .primary-button{margin-top:1.45rem}
 .gift-opened-message{position:relative;z-index:1;max-width:34rem}
-.gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
+.gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:var(--font-display-weight,500);line-height:.96;letter-spacing:-.05em}
 .gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
 .gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr) minmax(18rem,.9fr);min-height:calc(100svh - 13rem);gap:clamp(1.5rem,6vw,5rem);text-align:left}
 .gift-home:has(.gift-opened-message) .gift-opened-message{max-width:36rem}
@@ -680,12 +680,12 @@ async function sendReply() {
 .gift-chapter{width:min(1000px,100%);margin:0 auto;padding:4rem 0 2rem}
 .chapter-reveal{min-width:0}
 .chapter-heading{margin-bottom:1.35rem;text-align:center}
-.chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:500;line-height:1.05}
+.chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:var(--font-display-weight,500);line-height:1.05}
 .chapter-heading h1 em{display:block;margin-top:.35rem;color:var(--gold-bright);font-weight:500}
 .chapter-content{max-width:48rem;margin:0 auto;padding:clamp(1.4rem,4vw,2.6rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
 .chapter-algorithm{width:100%;padding:clamp(.9rem,3vw,1.4rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
 .rich-content{color:#c7c2ba;font-size:.97rem;line-height:1.9}
-.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:500}
+.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:var(--font-display-weight,500)}
 .rich-content :deep(a){color:var(--gold-bright);text-decoration:underline;text-underline-offset:.2em}
 .rich-content :deep(img){max-width:100%;height:auto;border-radius:.8rem}
 .chapter-signature{margin:1.25rem 0 0;color:#e5d1a5;font-size:1.2rem}

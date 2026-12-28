@@ -40,7 +40,7 @@ const permissionLabels = computed(() => {
   ].filter(Boolean)
 })
 
-useSeoMeta({ title: 'Accepter une invitation — Studio de Vœux', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Accepter une invitation — STUDNOVOGODA', robots: 'noindex, nofollow' })
 useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 onMounted(async () => {
@@ -96,7 +96,7 @@ function formatDate(value: string) {
 <template>
   <main class="accept-page">
     <section class="accept-card surface">
-      <NuxtLink to="/" class="brand"><UIcon name="i-lucide-sparkles" />STUDIO DE VŒUX</NuxtLink>
+      <NuxtLink to="/" class="brand"><UIcon name="i-lucide-sparkles" />STUDNOVOGODA</NuxtLink>
       <template v-if="complete">
         <UIcon class="success-icon" name="i-lucide-circle-check" />
         <p class="eyebrow">INVITATION ACCEPTÉE</p>
@@ -146,7 +146,7 @@ function formatDate(value: string) {
 .accept-card{display:grid;width:min(30rem,100%);justify-items:center;gap:.75rem;padding:clamp(1.3rem,5vw,2.4rem);text-align:center}
 .brand{display:flex;align-items:center;gap:.45rem;margin-bottom:1.1rem;color:var(--muted);font-size:.56rem;font-weight:700;letter-spacing:.15em;text-decoration:none}.brand :deep(svg){width:.9rem;color:var(--gold)}.eyebrow{margin:0;color:var(--gold);font-size:.56rem;font-weight:700;letter-spacing:.16em}
 .accept-card h1{margin:.15rem 0;font-size:clamp(1.8rem,5vw,2.4rem);font-weight:500}.accept-card h1 em{color:var(--gold-bright)}.accept-card>p:not(.eyebrow){margin:0;color:var(--muted);font-size:.7rem;line-height:1.6}.addressed-to strong{color:var(--ink)}.success-icon,.loading-icon,.error-icon{width:2rem}.success-icon{color:var(--green)}.loading-icon{color:var(--gold)}.error-icon{color:var(--danger)}.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-.invitation-details{display:flex;width:100%;flex-wrap:wrap;justify-content:center;gap:.45rem;padding:.8rem;border:1px solid var(--line);border-radius:.72rem;background:color-mix(in srgb,var(--panel) 65%,transparent)}.invitation-details>strong{width:100%;color:var(--ink);font-size:.66rem}.permission-chip{padding:.28rem .48rem;border:1px solid var(--line);border-radius:999px;color:#d9d1c3;font-size:.54rem}.invitation-details>small{width:100%;color:var(--muted);font-size:.54rem;line-height:1.5}
-.accept-form{display:grid;width:100%;gap:.8rem;margin-top:.5rem;text-align:left}.field-label{display:grid;gap:.35rem;color:var(--ink);font-size:.63rem}.required{color:var(--danger);font-weight:700}.field-control{width:100%;min-height:2.55rem;padding:.62rem .72rem;border:1px solid var(--line);border-radius:.62rem;background:color-mix(in srgb,var(--page) 70%,transparent);color:var(--ink);font:inherit;font-size:.7rem}.field-control:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.field-label small{color:var(--muted);font-size:.56rem}.form-error{margin:0;color:#ef9ca4;font-size:.63rem}.accept-form .primary-button,.accept-card>.primary-button{width:100%;justify-content:center}.primary-button,.quiet-button{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;gap:.45rem;padding:.58rem .85rem;border:1px solid transparent;border-radius:.65rem;background:var(--gold);color:#1a1712;font-size:.64rem;font-weight:650;text-decoration:none;cursor:pointer}.primary-button:disabled{opacity:.6;cursor:wait}.quiet-button{border-color:var(--line);background:transparent;color:var(--ink)}.primary-button :deep(svg),.quiet-button :deep(svg){width:.9rem}
+.invitation-details{display:flex;width:100%;flex-wrap:wrap;justify-content:center;gap:.45rem;padding:.8rem;border:1px solid var(--line);border-radius:.72rem;background:color-mix(in srgb,var(--panel) 65%,transparent)}.invitation-details>strong{width:100%;color:var(--ink);font-size:.66rem}.permission-chip{padding:.28rem .48rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.54rem}.invitation-details>small{width:100%;color:var(--muted);font-size:.54rem;line-height:1.5}
+.accept-form{display:grid;width:100%;gap:.8rem;margin-top:.5rem;text-align:left}.field-label{display:grid;gap:.35rem;color:var(--ink);font-size:.63rem}.required{color:var(--danger);font-weight:700}.field-control{width:100%;min-height:2.55rem;padding:.62rem .72rem;border:1px solid var(--line);border-radius:.62rem;background:color-mix(in srgb,var(--page) 70%,transparent);color:var(--ink);font:inherit;font-size:.7rem}.field-control:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.field-label small{color:var(--muted);font-size:.56rem}.form-error{margin:0;color:#ef9ca4;font-size:.63rem}.accept-form .primary-button,.accept-card>.primary-button{width:100%;justify-content:center}.primary-button,.quiet-button{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;gap:.45rem;padding:.58rem .85rem;border:1px solid transparent;border-radius:.65rem;background:var(--gold);color:var(--ink);font-size:.64rem;font-weight:650;text-decoration:none;cursor:pointer}.primary-button:disabled{opacity:.6;cursor:wait}.quiet-button{border-color:var(--line);background:transparent;color:var(--ink)}.primary-button :deep(svg),.quiet-button :deep(svg){width:.9rem}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>

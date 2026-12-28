@@ -27,7 +27,7 @@ const errorMessage = ref('')
 const notice = ref('')
 const deletingId = ref('')
 
-useSeoMeta({ title: 'Médiathèque — Studio de Vœux', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Médiathèque — STUDNOVOGODA', robots: 'noindex, nofollow' })
 
 const filteredMedia = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
@@ -75,6 +75,7 @@ onMounted(() => {
 
 <template>
   <main class="media-admin">
+    <AdminBreadcrumb />
     <header class="media-header">
       <span>MÉDIATHÈQUE</span>
     </header>

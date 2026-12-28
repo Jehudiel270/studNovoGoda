@@ -538,7 +538,7 @@ useHead(() => ({
 .memory-intro { position: relative; z-index: 1; }
 .memory-kicker, .memory-note__eyebrow { color: var(--memory-rose); font-size: 0.69rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
 .memory-kicker span { margin-right: 0.35rem; color: var(--memory-lemon); font-size: 1rem; }
-.memory-intro h1 { margin-top: 1.3rem; font-family: var(--font-display); font-size: clamp(3.5rem, 6vw, 6rem); font-weight: 500; line-height: 0.88; }
+.memory-intro h1 { margin-top: 1.3rem; font-family: var(--font-display); font-size: clamp(3.5rem, 6vw, 6rem); font-weight: var(--font-display-weight, 500); line-height: 0.88; }
 .memory-intro h1 em { color: var(--memory-rose); font-weight: 500; }
 .memory-intro__copy { max-width: 22rem; margin-top: 1.6rem; color: var(--memory-muted); font-size: 0.95rem; line-height: 1.8; }
 .memory-intro__scribble { display: inline-block; margin-top: 1.6rem; color: var(--memory-rose); font-family: var(--font-script); font-size: 1.45rem; transform: rotate(-5deg); }
@@ -677,7 +677,7 @@ useHead(() => ({
 .capsule-heading { display: flex; max-width: 68rem; align-items: flex-end; justify-content: space-between; gap: 2rem; margin: 0 auto; padding: 3.8rem 0 2.7rem; }
 .capsule-kicker, .capsule-step { display: flex; align-items: center; gap: 0.65rem; color: var(--capsule-orange); font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .capsule-kicker > span { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--capsule-orange); }
-.capsule-heading h1 { margin-top: 1.1rem; font-family: var(--font-display); font-size: 4.4rem; font-weight: 500; line-height: 0.9; }
+.capsule-heading h1 { margin-top: 1.1rem; font-family: var(--font-display); font-size: 4.4rem; font-weight: var(--font-display-weight, 500); line-height: 0.9; }
 .capsule-heading h1 em { color: var(--capsule-orange); font-weight: 500; }
 .capsule-intro { max-width: 29rem; margin-top: 1.15rem; color: var(--capsule-muted); font-size: 0.95rem; line-height: 1.7; }
 .capsule-heading__seal { display: grid; width: 7.5rem; aspect-ratio: 1; flex: 0 0 auto; align-content: center; justify-items: center; gap: 0.45rem; margin: 0 2rem 0.2rem 0; border: 1px solid var(--capsule-orange); border-radius: 50%; color: var(--capsule-orange); font-family: var(--font-mono); font-size: 0.58rem; line-height: 1.4; text-align: center; text-transform: uppercase; transform: rotate(9deg); }
@@ -802,7 +802,7 @@ useHead(() => ({
 
 .motion-heading { display: flex; max-width: 78rem; align-items: flex-end; justify-content: space-between; gap: 3rem; margin: 0 auto; padding: 3rem 0 2.2rem; }
 .motion-kicker { color: var(--theme-accent-text); font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; }
-.motion-heading h1 { margin-top: 0.85rem; font-family: var(--font-display); font-size: 4rem; font-weight: 500; line-height: 0.92; }
+.motion-heading h1 { margin-top: 0.85rem; font-family: var(--font-display); font-size: 4rem; font-weight: var(--font-display-weight, 500); line-height: 0.92; }
 .motion-heading h1 em { color: var(--theme-heading); font-weight: 500; }
 .motion-intro { max-width: 25rem; padding-bottom: 0.35rem; color: var(--lab-muted); font-size: 0.9rem; line-height: 1.75; }
 

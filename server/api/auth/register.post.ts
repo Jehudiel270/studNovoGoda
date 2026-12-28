@@ -4,7 +4,6 @@ import { adminUsers } from '../../database/schema'
 import { clearRateLimit, consumeRateLimit } from '../../utils/rate-limit'
 import { getDatabase } from '../../utils/database'
 import { hashAdminPassword } from '../../utils/password.mjs'
-import { isCreatorRegistrationOpen } from '../../utils/creator-registration'
 
 const registrationSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
@@ -13,10 +12,6 @@ const registrationSchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  if (!await isCreatorRegistrationOpen()) {
-    throw createError({ statusCode: 403, statusMessage: 'Les inscriptions au studio sont fermées.' })
-  }
-
   const input = registrationSchema.safeParse(await readBody(event))
   if (!input.success) {
     throw createError({ statusCode: 400, statusMessage: 'Vérifiez votre nom, votre adresse e-mail et votre mot de passe.' })

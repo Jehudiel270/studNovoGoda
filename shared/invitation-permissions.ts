@@ -18,11 +18,6 @@ export const invitationRequestSchema = z.discriminatedUnion('type', [
     message: 'Accordez au moins un périmètre à ce compte administrateur.'
   }),
   z.object({
-    type: z.literal('creator'),
-    ...invitationIdentitySchema,
-    canCreateSites: z.literal(true)
-  }),
-  z.object({
     type: z.literal('collaborator'),
     ...invitationIdentitySchema,
     siteId: z.string().uuid(),
@@ -50,11 +45,6 @@ export const invitationUpdateRequestSchema = z.discriminatedUnion('type', [
     message: 'Accordez au moins un périmètre à ce compte administrateur.'
   }),
   z.object({
-    type: z.literal('creator'),
-    ...invitationUpdateIdentitySchema,
-    canCreateSites: z.literal(true)
-  }),
-  z.object({
     type: z.literal('collaborator'),
     ...invitationUpdateIdentitySchema,
     siteId: z.string().uuid(),
@@ -67,23 +57,35 @@ export const invitationUpdateRequestSchema = z.discriminatedUnion('type', [
 ])
 
 export type InvitationRequest = z.infer<typeof invitationRequestSchema>
+export type InvitationType = InvitationRequest['type']
 type InvitationPermissionInput =
   | { type: 'admin', adminScopes: z.infer<typeof adminScopesSchema>, allScopes?: boolean }
-  | { type: 'creator', canCreateSites: true }
   | { type: 'collaborator', siteId: string, canEdit: boolean, canPublish: boolean, canManageMedia: boolean }
+
+export function canManageInvitationType(type: InvitationType, canManageAccounts: boolean): boolean {
+  return type === 'collaborator' || canManageAccounts
+}
+
+export function isCollaboratorInvitation(
+  permissions: {
+  adminScopes?: string[]
+  canCreateSites: boolean
+  siteId?: string
+  }
+): permissions is { adminScopes?: undefined, canCreateSites: false, siteId: string } {
+  return permissions.adminScopes === undefined && !permissions.canCreateSites && Boolean(permissions.siteId)
+}
 
 export function invitationPermissions(input: InvitationPermissionInput) {
   if (input.type === 'admin') {
     return { adminScopes: input.allScopes ? ['overview', 'sites', 'accounts', 'replies', 'letters', 'new-year', 'security', 'media'] : input.adminScopes }
   }
-  return input.type === 'creator'
-    ? { canCreateSites: true }
-    : {
-        siteId: input.siteId,
-        canEdit: input.canEdit,
-        canPublish: input.canPublish,
-        canManageMedia: input.canManageMedia
-      }
+  return {
+    siteId: input.siteId,
+    canEdit: input.canEdit,
+    canPublish: input.canPublish,
+    canManageMedia: input.canManageMedia
+  }
 }
 
 export const storedInvitationPermissionsSchema = z.object({

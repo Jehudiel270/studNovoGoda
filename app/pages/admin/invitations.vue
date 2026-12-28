@@ -1,7 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'admin-auth' })
 
-type SiteChoice = { id: string, displayName: string, recipientName: string }
+type SiteChoice = { id: string, displayName: string, recipientName: string, canEdit: boolean }
 type SiteGrant = {
   siteId: string
   siteName: string
@@ -45,7 +45,7 @@ type CreatorItem = {
   id: string
   displayName: string
   email: string
-  role?: 'super_admin' | 'admin' | 'creator'
+  role: 'super_admin' | 'admin' | 'creator'
   adminScopes?: string[]
   canCreateSites: boolean
   canCreatePermanentSites: boolean
@@ -53,12 +53,13 @@ type CreatorItem = {
   createdAt: string
   siteAccess: SiteGrant[]
 }
+type CreatorPage = { items: CreatorItem[], total: number, page: number, pageSize: number }
 type InvitationDraft = {
   id: string
   inviteeName: string
   inviteeEmail: string
   temporaryPassword: string
-  type: 'admin' | 'creator' | 'collaborator'
+  type: 'admin' | 'collaborator'
   adminScopes: string[]
   allScopes: boolean
   siteId: string
@@ -84,12 +85,22 @@ const canManageAccounts = computed(() => isSuperAdmin.value || (Array.isArray(se
 const sites = ref<SiteChoice[]>([])
 const invitations = ref<InvitationItem[]>([])
 const creators = ref<CreatorItem[]>([])
+const editableSites = computed(() => sites.value.filter(site => site.canEdit))
+const canUseInvitationManagement = computed(() => canManageAccounts.value || editableSites.value.length > 0)
+const accountsTotal = ref(0)
+const accountPage = ref(1)
+const accountPageSize = 10
+const accountSearch = ref('')
+const accountRoleFilter = ref<'all' | 'super_admin' | 'admin' | 'creator'>('all')
+const accountStatusFilter = ref<'all' | 'active' | 'inactive'>('all')
+const accountLoading = ref(false)
+const accountError = ref('')
 const activeTab = ref<'create' | 'invitations' | 'members'>('create')
 const loading = ref(true)
 const loadingError = ref('')
 const actionError = ref('')
 const notice = ref('')
-const inviteMode = ref<'admin' | 'creator' | 'collaborator'>('creator')
+const inviteMode = ref<'admin' | 'collaborator'>(canManageAccounts.value ? 'admin' : 'collaborator')
 const inviteAdminAllScopes = ref(false)
 const inviteAdminScopes = ref<string[]>(['overview', 'sites'])
 const inviteeName = ref('')
@@ -113,29 +124,62 @@ const editingCreatorId = ref('')
 const creatorDraft = ref<CreatorDraft | null>(null)
 const creatorSavingId = ref('')
 const creatorAccessError = ref('')
+let accountSearchTimer: ReturnType<typeof setTimeout> | undefined
+let accountRequestId = 0
 
-useSeoMeta({ title: 'Invitations et accès — Studio de Vœux', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Invitations et accès — STUDNOVOGODA', robots: 'noindex, nofollow' })
 
 const availableSites = computed(() => {
   if (!creatorDraft.value) return []
   const grantedSiteIds = new Set(creatorDraft.value.siteAccess.map(grant => grant.siteId))
   return sites.value.filter(site => !grantedSiteIds.has(site.id))
 })
+const accountPageCount = computed(() => Math.max(1, Math.ceil(accountsTotal.value / accountPageSize)))
+
+async function loadAccounts() {
+  const requestId = ++accountRequestId
+  accountLoading.value = true
+  accountError.value = ''
+  try {
+    const result = await $fetch<CreatorPage>('/api/admin/creators', {
+      query: {
+        search: accountSearch.value,
+        role: accountRoleFilter.value,
+        status: accountStatusFilter.value,
+        page: accountPage.value,
+        pageSize: accountPageSize
+      }
+    })
+    if (requestId !== accountRequestId) return
+    const lastPage = Math.max(1, Math.ceil(result.total / accountPageSize))
+    if (accountPage.value > lastPage) {
+      accountsTotal.value = result.total
+      accountPage.value = lastPage
+      return
+    }
+    creators.value = result.items
+    accountsTotal.value = result.total
+  } catch (error) {
+    if (requestId !== accountRequestId) return
+    console.error('Impossible de charger les comptes.', error)
+    accountError.value = 'Les comptes n’ont pas pu être chargés. Réessayez.'
+  } finally {
+    if (requestId === accountRequestId) accountLoading.value = false
+  }
+}
 
 async function loadManagement() {
-  if (!canManageAccounts.value) return
   loading.value = true
   loadingError.value = ''
   try {
-    const [siteRows, invitationRows, creatorRows] = await Promise.all([
+    const [siteRows, invitationRows] = await Promise.all([
       $fetch<SiteChoice[]>('/api/admin/sites'),
-      $fetch<InvitationItem[]>('/api/admin/invitations'),
-      $fetch<CreatorItem[]>('/api/admin/creators')
+      $fetch<InvitationItem[]>('/api/admin/invitations')
     ])
     sites.value = siteRows
     invitations.value = invitationRows
-    creators.value = creatorRows
-    if (!siteId.value && siteRows.length) siteId.value = siteRows[0]!.id
+    if (!editableSites.value.some(site => site.id === siteId.value)) siteId.value = editableSites.value[0]?.id ?? ''
+    if (canManageAccounts.value) await loadAccounts()
   } catch (error) {
     console.error('Impossible de charger les invitations et les accès créateurs.', error)
     loadingError.value = 'Les invitations et les accès n’ont pas pu être chargés. Réessayez.'
@@ -144,7 +188,17 @@ async function loadManagement() {
   }
 }
 
+watch([accountSearch, accountRoleFilter, accountStatusFilter], () => {
+  accountPage.value = 1
+  if (accountSearchTimer) clearTimeout(accountSearchTimer)
+  accountSearchTimer = setTimeout(() => void loadAccounts(), 250)
+})
+watch(accountPage, () => void loadAccounts())
 onMounted(() => void loadManagement())
+onBeforeUnmount(() => {
+  if (accountSearchTimer) clearTimeout(accountSearchTimer)
+  accountRequestId += 1
+})
 
 function clearFeedback() {
   actionError.value = ''
@@ -165,9 +219,7 @@ async function createInvitation() {
       method: 'POST',
       body: inviteMode.value === 'admin'
         ? { type: 'admin', inviteeName: inviteeName.value, inviteeEmail: inviteeEmail.value, temporaryPassword: temporaryPassword.value, allScopes: inviteAdminAllScopes.value, adminScopes: inviteAdminScopes.value }
-        : inviteMode.value === 'creator'
-          ? { type: 'creator', inviteeName: inviteeName.value, inviteeEmail: inviteeEmail.value, temporaryPassword: temporaryPassword.value, canCreateSites: true }
-          : {
+        : {
             type: 'collaborator',
             inviteeName: inviteeName.value,
             inviteeEmail: inviteeEmail.value,
@@ -216,11 +268,7 @@ function beginInvitationEdit(invitation: InvitationItem) {
     temporaryPassword: '',
     adminScopes: invitation.permissions.adminScopes ?? [],
     allScopes: (invitation.permissions.adminScopes?.length ?? 0) >= 8,
-    type: invitation.permissions.adminScopes !== undefined
-      ? 'admin'
-      : invitation.permissions.canCreateSites
-        ? 'creator'
-        : 'collaborator',
+    type: invitation.permissions.adminScopes !== undefined ? 'admin' : 'collaborator',
     siteId: invitation.permissions.siteId ?? sites.value[0]?.id ?? '',
     canEdit: invitation.permissions.canEdit,
     canPublish: invitation.permissions.canPublish,
@@ -242,9 +290,7 @@ async function saveInvitationEdit() {
     }
     const body = draft.type === 'admin'
       ? { type: 'admin', ...identity, allScopes: draft.allScopes, adminScopes: draft.adminScopes }
-      : draft.type === 'creator'
-        ? { type: 'creator', ...identity, canCreateSites: true }
-        : {
+      : {
           type: 'collaborator',
           ...identity,
           siteId: draft.siteId,
@@ -346,19 +392,31 @@ async function saveCreatorAccess(creator: CreatorItem) {
   creatorAccessError.value = ''
   creatorSavingId.value = creator.id
   try {
+    const nextSiteAccess = draft.siteAccess.map(({ siteId: grantSiteId, canEdit: edit, canPublish: publish, canManageMedia: media }) => ({
+      siteId: grantSiteId,
+      canEdit: edit,
+      canPublish: publish,
+      canManageMedia: media
+    }))
+    const siteAccessChanged = nextSiteAccess.length !== creator.siteAccess.length
+      || nextSiteAccess.some(next => !creator.siteAccess.some(current =>
+        current.siteId === next.siteId
+        && current.canEdit === next.canEdit
+        && current.canPublish === next.canPublish
+        && current.canManageMedia === next.canManageMedia
+      ))
     await $fetch(`/api/admin/creators/${creator.id}`, {
       method: 'PATCH',
       body: {
-        canCreateSites: draft.canCreateSites,
-        adminScopes: draft.adminScopes,
-        isActive: draft.isActive,
-        ...(isSuperAdmin.value ? { canCreatePermanentSites: draft.canCreatePermanentSites } : {}),
-        siteAccess: draft.siteAccess.map(({ siteId: grantSiteId, canEdit: edit, canPublish: publish, canManageMedia: media }) => ({
-          siteId: grantSiteId,
-          canEdit: edit,
-          canPublish: publish,
-          canManageMedia: media
-        }))
+        ...(creator.role === 'super_admin'
+          ? { isActive: draft.isActive }
+          : {
+              canCreateSites: draft.canCreateSites,
+              ...(creator.role === 'admin' ? { adminScopes: draft.adminScopes } : {}),
+              isActive: draft.isActive,
+              ...(isSuperAdmin.value ? { canCreatePermanentSites: draft.canCreatePermanentSites } : {}),
+              ...(siteAccessChanged ? { siteAccess: nextSiteAccess } : {})
+            })
       }
     })
     editingCreatorId.value = ''
@@ -406,6 +464,7 @@ function formatDate(value: string) {
 
 <template>
   <main class="invite-page">
+    <AdminBreadcrumb />
     <header class="invite-topbar">
       <span>GESTION DES ACCÈS</span>
     </header>
@@ -417,25 +476,24 @@ function formatDate(value: string) {
         <p>Invitez une personne par son prénom, suivez l’état de son lien et ajustez ses permissions après son inscription.</p>
       </header>
 
-      <p v-if="!canManageAccounts" class="feedback error" role="alert">Ce périmètre est réservé au super-administrateur ou à un administrateur avec la permission Comptes & permissions.</p>
+      <p v-if="loadingError" class="feedback error" role="alert">{{ loadingError }}</p>
+      <p v-if="loading" class="loading-state" role="status"><UIcon name="i-lucide-loader-circle" class="spin" /> Chargement des accès…</p>
+      <p v-else-if="!canUseInvitationManagement" class="feedback error" role="alert">Vous devez disposer d’un droit de modification sur au moins un site, ou de la permission Comptes &amp; permissions.</p>
       <template v-else>
         <div class="summary-grid" aria-label="Résumé des accès">
           <article class="summary-card"><strong>{{ invitations.filter(item => item.status === 'pending').length }}</strong><span>Invitations en attente</span></article>
-          <article class="summary-card"><strong>{{ creators.filter(item => item.isActive).length }}</strong><span>Comptes actifs</span></article>
-          <article class="summary-card"><strong>{{ sites.length }}</strong><span>Sites disponibles</span></article>
+          <article class="summary-card"><strong>{{ canManageAccounts ? accountsTotal : invitations.length }}</strong><span>{{ canManageAccounts ? 'Comptes correspondant aux filtres' : 'Invitations accessibles' }}</span></article>
+          <article class="summary-card"><strong>{{ editableSites.length }}</strong><span>Sites modifiables</span></article>
         </div>
 
         <nav class="invite-tabs" aria-label="Gestion des invitations">
           <button type="button" :aria-pressed="activeTab === 'create'" :class="{ selected: activeTab === 'create' }" @click="activeTab = 'create'; clearFeedback()">Nouvelle invitation</button>
           <button type="button" :aria-pressed="activeTab === 'invitations'" :class="{ selected: activeTab === 'invitations' }" @click="activeTab = 'invitations'; clearFeedback()">Invitations <span>{{ invitations.length }}</span></button>
-          <button type="button" :aria-pressed="activeTab === 'members'" :class="{ selected: activeTab === 'members' }" @click="activeTab = 'members'; clearFeedback()">Comptes <span>{{ creators.length }}</span></button>
+          <button v-if="canManageAccounts" type="button" :aria-pressed="activeTab === 'members'" :class="{ selected: activeTab === 'members' }" @click="activeTab = 'members'; clearFeedback()">Comptes <span>{{ accountsTotal }}</span></button>
         </nav>
 
-        <p v-if="loadingError" class="feedback error" role="alert">{{ loadingError }}</p>
         <p v-if="actionError" class="feedback error" role="alert">{{ actionError }}</p>
         <p v-if="notice" class="feedback success" role="status">{{ notice }}</p>
-        <p v-if="loading" class="loading-state" role="status"><UIcon name="i-lucide-loader-circle" class="spin" /> Chargement des accès…</p>
-
         <form v-if="activeTab === 'create' && !loading" class="invite-card surface" @submit.prevent="createInvitation">
           <div class="card-heading"><div><p class="eyebrow">01 · PERSONNE INVITÉE</p><h2>À qui envoyer l’accès ?</h2></div><UIcon name="i-lucide-user-round-plus" /></div>
           <label class="field-label">Prénom de la personne <span class="required">*</span>
@@ -451,15 +509,10 @@ function formatDate(value: string) {
 
           <fieldset class="invite-modes">
             <legend>Type d’accès</legend>
-            <label class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'admin' }">
+            <label v-if="canManageAccounts" class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'admin' }">
               <input v-model="inviteMode" type="radio" value="admin">
               <span class="mode-icon"><UIcon name="i-lucide-shield-check" /></span>
               <span><strong>Administrateur</strong><small>Accès au dashboard limité à des zones choisies, ou à toutes les zones sauf les réglages globaux réservés au super-admin.</small></span>
-            </label>
-            <label class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'creator' }">
-              <input v-model="inviteMode" type="radio" value="creator">
-              <span class="mode-icon"><UIcon name="i-lucide-panels-top-left" /></span>
-              <span><strong>Créer ses propres sites</strong><small>La personne dispose de son espace créateur et peut créer ses sites.</small></span>
             </label>
             <label class="invite-mode" :class="{ 'invite-mode--active': inviteMode === 'collaborator' }">
               <input v-model="inviteMode" type="radio" value="collaborator">
@@ -496,10 +549,10 @@ function formatDate(value: string) {
 
           <template v-if="inviteMode === 'collaborator'">
             <label class="field-label">Site concerné <span class="required">*</span>
-              <select v-model="siteId" class="field-control" required :disabled="!sites.length">
-                <option v-for="site in sites" :key="site.id" :value="site.id">{{ site.displayName }} · {{ site.recipientName }}</option>
+              <select v-model="siteId" class="field-control" required :disabled="!editableSites.length">
+                <option v-for="site in editableSites" :key="site.id" :value="site.id">{{ site.displayName }} · {{ site.recipientName }}</option>
               </select>
-              <small v-if="!sites.length" class="field-help">Aucun site n’est disponible pour une collaboration.</small>
+              <small v-if="!editableSites.length" class="field-help">Aucun site modifiable n’est disponible pour une collaboration.</small>
             </label>
             <fieldset class="permissions">
               <legend>Autorisations accordées <span class="required">*</span></legend>
@@ -512,7 +565,7 @@ function formatDate(value: string) {
 
           <button class="primary-button" type="submit" :disabled="creating || !inviteeName.trim() || !inviteeEmail.trim() || temporaryPassword.length < 12 || (inviteMode === 'admin' && !inviteAdminAllScopes && !inviteAdminScopes.length) || (inviteMode === 'collaborator' && (!siteId || (!canEdit && !canPublish && !canManageMedia)))">
             <UIcon :name="creating ? 'i-lucide-loader-circle' : 'i-lucide-link'" :class="{ spin: creating }" />
-            {{ creating ? 'Création…' : inviteMode === 'creator' ? 'Créer le lien d’invitation' : 'Inviter sur ce site' }}
+            {{ creating ? 'Création…' : inviteMode === 'admin' ? 'Créer l’invitation administrateur' : 'Inviter sur ce site' }}
           </button>
           <p class="form-note">Lien à usage unique valable sept jours. L’adresse est vérifiée à l’acceptation. Le mot de passe temporaire est haché et n’est jamais envoyé par e-mail ni inclus dans le lien.</p>
         </form>
@@ -550,7 +603,7 @@ function formatDate(value: string) {
           <article v-for="invitation in invitations" :key="invitation.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ invitation.inviteeName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
-              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.inviteeEmail || 'Adresse non renseignée' }} · {{ invitation.permissions.adminScopes !== undefined ? 'Administrateur' : invitation.permissions.canCreateSites ? 'Création autonome' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
+              <div class="person-copy"><strong>{{ invitation.inviteeName }}</strong><small>{{ invitation.inviteeEmail || 'Adresse non renseignée' }} · {{ invitation.permissions.adminScopes !== undefined ? 'Administrateur' : invitation.permissions.canCreateSites ? 'Invitation créateur existante' : `Collaboration · ${invitationSiteName(invitation.permissions)}` }}</small></div>
               <span :class="['status-chip', `status-${invitation.status}`]">{{ invitationStatusLabel(invitation.status) }}</span>
             </header>
             <div class="record-details">
@@ -560,7 +613,7 @@ function formatDate(value: string) {
               <small v-else>Créée le {{ formatDate(invitation.createdAt) }}</small>
             </div>
             <div v-if="invitation.status === 'pending'" class="record-actions">
-              <button type="button" class="quiet-button" @click="beginInvitationEdit(invitation)"><UIcon name="i-lucide-pencil" />Modifier les droits</button>
+              <button v-if="!invitation.permissions.canCreateSites" type="button" class="quiet-button" @click="beginInvitationEdit(invitation)"><UIcon name="i-lucide-pencil" />Modifier les droits</button>
               <button type="button" class="quiet-button danger-button" :disabled="invitationRevokingId === invitation.id" @click="revokeInvitation(invitation)"><UIcon name="i-lucide-ban" />{{ invitationRevokingId === invitation.id ? 'Révocation…' : 'Révoquer le lien' }}</button>
             </div>
             <form v-if="invitationDraft?.id === invitation.id" class="inline-editor" @submit.prevent="saveInvitationEdit">
@@ -577,7 +630,7 @@ function formatDate(value: string) {
               <template v-if="invitationDraft.type === 'collaborator'">
                 <label class="field-label">Site concerné
                   <select v-model="invitationDraft.siteId" class="field-control" required>
-                    <option v-for="site in sites" :key="site.id" :value="site.id">{{ site.displayName }} · {{ site.recipientName }}</option>
+                    <option v-for="site in editableSites" :key="site.id" :value="site.id">{{ site.displayName }} · {{ site.recipientName }}</option>
                   </select>
                 </label>
                 <fieldset class="permissions compact-permissions">
@@ -606,24 +659,47 @@ function formatDate(value: string) {
         </section>
 
         <section v-else-if="activeTab === 'members' && !loading" class="list-section">
-          <header class="section-heading"><div><p class="eyebrow">COMPTES &amp; PERMISSIONS</p><h2>Comptes</h2><p>Gérez les comptes administrateurs et créateurs, leurs scopes et les accès par site.</p></div><span class="count-chip">{{ creators.length }}</span></header>
-          <div v-if="!creators.length" class="empty-state surface"><UIcon name="i-lucide-users-round" /><strong>Aucun compte à gérer</strong><span>Les personnes ayant accepté une invitation apparaîtront ici.</span></div>
+          <header class="section-heading"><div><p class="eyebrow">COMPTES &amp; PERMISSIONS</p><h2>Comptes</h2><p>Recherchez les comptes, filtrez par rôle ou état, et gérez les accès ou le blocage.</p></div><span class="count-chip">{{ accountsTotal }}</span></header>
+          <div class="account-filters">
+            <label class="field-label">Recherche
+              <input v-model.trim="accountSearch" class="field-control" type="search" autocomplete="off" placeholder="Nom ou adresse e-mail">
+            </label>
+            <label class="field-label">Rôle
+              <select v-model="accountRoleFilter" class="field-control">
+                <option value="all">Tous les rôles</option>
+                <option value="super_admin">Super-administrateur</option>
+                <option value="admin">Administrateur</option>
+                <option value="creator">Créateur</option>
+              </select>
+            </label>
+            <label class="field-label">État du compte
+              <select v-model="accountStatusFilter" class="field-control">
+                <option value="all">Tous les états</option>
+                <option value="active">Actif</option>
+                <option value="inactive">Bloqué</option>
+              </select>
+            </label>
+          </div>
+          <p v-if="accountError" class="feedback error" role="alert">{{ accountError }}</p>
+          <p v-if="accountLoading" class="loading-state" role="status"><UIcon name="i-lucide-loader-circle" class="spin" /> Chargement des comptes…</p>
+          <div v-if="!accountLoading && !creators.length" class="empty-state surface"><UIcon name="i-lucide-users-round" /><strong>Aucun compte trouvé</strong><span>Modifiez les filtres de recherche ou créez une invitation.</span></div>
           <article v-for="creator in creators" :key="creator.id" class="record-card surface">
             <header class="record-heading">
               <div class="person-mark">{{ creator.displayName.slice(0, 1).toLocaleUpperCase('fr-FR') }}</div>
-              <div class="person-copy"><strong>{{ creator.displayName }}</strong><small>{{ creator.email }} · {{ creator.role === 'admin' ? 'Administrateur' : 'Créateur' }}</small></div>
+              <div class="person-copy"><strong>{{ creator.displayName }}</strong><small>{{ creator.email }} · {{ creator.role === 'super_admin' ? 'Super-administrateur' : creator.role === 'admin' ? 'Administrateur' : 'Créateur' }}</small></div>
               <span :class="['status-chip', creator.isActive ? 'status-active' : 'status-revoked']">{{ creator.isActive ? 'Compte actif' : 'Compte bloqué' }}</span>
             </header>
             <div class="record-details">
-              <span v-if="creator.canCreateSites" class="permission-chip">Créer des sites</span>
+              <span v-if="creator.role !== 'super_admin' && creator.canCreateSites" class="permission-chip">Créer des sites</span>
               <span v-if="creator.canCreatePermanentSites" class="permission-chip">Sites à vie autorisés</span>
               <span v-if="creator.role === 'admin'" class="permission-chip">{{ (creator.adminScopes?.length ?? 0) >= 8 ? 'Tous les périmètres administratifs' : `Périmètres : ${creator.adminScopes?.join(', ')}` }}</span>
               <span v-for="grant in creator.siteAccess" :key="grant.siteId" class="permission-chip">{{ grant.siteName }} · {{ permissionLabels(grant).join(', ') }}</span>
-              <small v-if="!creator.canCreateSites && !creator.siteAccess.length">Aucun droit de création ou de collaboration n’est attribué.</small>
+              <small v-if="creator.role === 'creator' && !creator.canCreateSites && !creator.siteAccess.length">Aucun droit de création ou de collaboration n’est attribué.</small>
             </div>
-            <button type="button" class="quiet-button" @click="beginCreatorEdit(creator)"><UIcon :name="editingCreatorId === creator.id ? 'i-lucide-chevron-up' : 'i-lucide-settings-2'" />{{ editingCreatorId === creator.id ? 'Fermer la gestion' : 'Gérer les accès' }}</button>
+            <button v-if="creator.role !== 'super_admin' || isSuperAdmin" type="button" class="quiet-button" @click="beginCreatorEdit(creator)"><UIcon :name="editingCreatorId === creator.id ? 'i-lucide-chevron-up' : 'i-lucide-settings-2'" />{{ editingCreatorId === creator.id ? 'Fermer la gestion' : creator.role === 'super_admin' ? 'Gérer le compte' : 'Gérer les accès' }}</button>
             <form v-if="editingCreatorId === creator.id && creatorDraft" class="inline-editor" @submit.prevent="saveCreatorAccess(creator)">
-              <label class="toggle-line"><span><strong>Compte actif</strong><small>Désactivé, ce compte ne peut plus se connecter au studio.</small></span><input v-model="creatorDraft.isActive" type="checkbox"></label>
+              <label class="toggle-line"><span><strong>Compte actif</strong><small>Désactivé, ce compte ne peut plus se connecter au studio.</small></span><input v-model="creatorDraft.isActive" type="checkbox" :disabled="creator.id === session.user.value?.id"></label>
+              <template v-if="creator.role !== 'super_admin'">
               <fieldset v-if="creator.role === 'admin'" class="permissions">
                 <legend>Périmètres administratifs</legend>
                 <label
@@ -662,6 +738,7 @@ function formatDate(value: string) {
                 </fieldset>
                 <button class="quiet-button" type="button" :disabled="!creatorDraft.newSiteId" @click="addSiteGrant"><UIcon name="i-lucide-plus" />Ajouter ces droits</button>
               </div>
+              </template>
               <p v-if="creatorAccessError" class="feedback error" role="alert">{{ creatorAccessError }}</p>
               <div class="record-actions">
                 <button class="primary-button small-button" type="submit" :disabled="creatorSavingId === creator.id"><UIcon name="i-lucide-check" />{{ creatorSavingId === creator.id ? 'Enregistrement…' : 'Enregistrer les accès' }}</button>
@@ -669,6 +746,11 @@ function formatDate(value: string) {
               </div>
             </form>
           </article>
+          <nav v-if="accountsTotal > accountPageSize" class="account-pagination" aria-label="Pages des comptes">
+            <button type="button" class="quiet-button" :disabled="accountPage <= 1 || accountLoading" @click="accountPage -= 1">Précédent</button>
+            <span>Page {{ accountPage }} sur {{ accountPageCount }}</span>
+            <button type="button" class="quiet-button" :disabled="accountPage >= accountPageCount || accountLoading" @click="accountPage += 1">Suivant</button>
+          </nav>
         </section>
       </template>
     </section>
@@ -690,9 +772,10 @@ function formatDate(value: string) {
 .primary-button,.quiet-button{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;gap:.45rem;padding:.58rem .85rem;border:1px solid transparent;border-radius:.65rem;font:inherit;font-size:.64rem;font-weight:650;text-decoration:none;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}.primary-button{background:var(--primary-color);color:#fff}.primary-button:hover:not(:disabled){background:var(--gold-bright);transform:translateY(-1px)}.primary-button:disabled,.quiet-button:disabled{opacity:.55;cursor:not-allowed}.primary-button :deep(svg),.quiet-button :deep(svg){width:.9rem}.quiet-button{border-color:var(--line);background:color-mix(in srgb,var(--panel) 55%,transparent);color:var(--ink)}.quiet-button:hover:not(:disabled){border-color:color-mix(in srgb,var(--primary-color) 42%,transparent);background:color-mix(in srgb,var(--primary-color) 9%,transparent)}.danger-button{color:#f1a1a8}.small-button{min-height:2.25rem;padding:.45rem .65rem}.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .feedback{margin:.7rem 0;padding:.7rem .8rem;border:1px solid var(--line);border-radius:.65rem;font-size:.63rem;line-height:1.5}.feedback.error{border-color:color-mix(in srgb,var(--danger) 35%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent);color:#f0abb1}.feedback.success{border-color:color-mix(in srgb,var(--green) 36%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent);color:#b9d3b8}.loading-state{display:flex;align-items:center;gap:.5rem;color:var(--muted);font-size:.65rem}.loading-state :deep(svg){width:.9rem}
 .list-section{display:grid;gap:.75rem}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.6rem 0 .2rem}.section-heading>div>p:last-child{margin:.35rem 0 0;color:var(--muted);font-size:.62rem;line-height:1.5}.section-heading h2{font-size:1rem}.section-heading .count-chip{width:1.8rem;height:1.8rem;font-size:.62rem}
+.account-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.65rem;padding:.8rem;border:1px solid var(--line);border-radius:.8rem;background:var(--panel)}.account-pagination{display:flex;align-items:center;justify-content:center;gap:.8rem;color:var(--muted);font-size:.6rem}.account-pagination button{min-height:2.2rem}
 .record-card{display:grid;gap:.8rem;padding:1rem}.record-heading{display:flex;align-items:center;gap:.65rem;min-width:0}.person-mark{display:grid;width:2.25rem;height:2.25rem;flex:none;place-items:center;border:1px solid color-mix(in srgb,var(--primary-color) 26%,transparent);border-radius:.72rem;background:color-mix(in srgb,var(--primary-color) 9%,transparent);color:var(--primary-color);font-family:var(--font-display);font-size:.9rem}.person-copy{display:grid;min-width:0;flex:1;gap:.15rem}.person-copy strong{overflow:hidden;color:var(--ink);font-size:.73rem;text-overflow:ellipsis;white-space:nowrap}.person-copy small{overflow:hidden;color:var(--muted);font-size:.58rem;text-overflow:ellipsis;white-space:nowrap}.status-chip{flex:none;padding:.3rem .5rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.55rem}.status-pending{border-color:color-mix(in srgb,var(--primary-color) 35%,transparent);color:var(--primary-color)}.status-accepted,.status-active{border-color:color-mix(in srgb,var(--green) 36%,transparent);color:#b8d5b6}.status-expired,.status-revoked{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:#f0abb1}.record-details{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.record-details>small,.accepted-label{color:var(--muted);font-size:.56rem}.permission-chip{padding:.27rem .45rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.54rem}.record-actions{display:flex;flex-wrap:wrap;gap:.45rem}.inline-editor{display:grid;gap:.8rem;margin-top:.1rem;padding:.85rem;border:1px solid var(--line);border-radius:.7rem;background:color-mix(in srgb,var(--page) 35%,transparent)}.grant-editor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;padding:.65rem;border:1px solid var(--line);border-radius:.6rem}.grant-editor header{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:.5rem}.grant-editor header strong{font-size:.62rem}.grant-editor label{display:flex;align-items:center;gap:.3rem;padding:.25rem;border:0;background:none;color:var(--muted);font-size:.55rem}.grant-editor input{margin:0}.text-action{padding:.2rem;border:0;background:none;color:#f0abb1;font:inherit;font-size:.55rem;cursor:pointer}.add-grant{display:grid;gap:.55rem;padding:.75rem;border:1px dashed var(--line);border-radius:.65rem}.empty-state{display:grid;justify-items:center;gap:.6rem;padding:2rem 1rem;text-align:center}.empty-state :deep(svg){width:1.4rem;color:var(--primary-color)}.empty-state strong{font-size:.72rem}.empty-state span{max-width:25rem;color:var(--muted);font-size:.6rem;line-height:1.5}
 .invite-result{display:flex;gap:.8rem;padding:1rem}.result-icon{width:1.2rem;flex:none;color:var(--green)}.result-copy{display:grid;width:100%;gap:.55rem}.result-copy h2{margin:0;font-size:.82rem}.result-copy p{margin:0;color:var(--muted);font-size:.62rem;line-height:1.5}.result-copy small{color:var(--muted);font-size:.55rem}.result-copy .quiet-button{justify-self:start}
 .danger-button,.text-action,.feedback.error,.status-expired,.status-revoked{color:var(--danger)}.feedback.success,.status-accepted,.status-active{color:var(--green)}
-@media(max-width:600px){.invite-shell{padding:1.35rem .8rem 3rem}.summary-grid{gap:.4rem}.summary-card{padding:.65rem .55rem}.summary-card strong{font-size:1.1rem}.summary-card span{font-size:.52rem}.invite-tabs button{padding:.5rem .55rem;font-size:.57rem}.record-card{padding:.8rem}.record-heading{gap:.45rem}.person-mark{width:1.9rem;height:1.9rem}.person-copy strong{font-size:.65rem}.person-copy small{font-size:.51rem}.status-chip{padding:.25rem .38rem;font-size:.5rem}.grant-editor{grid-template-columns:1fr}.grant-editor header{grid-column:auto}.record-actions>*{flex:1}}
+@media(max-width:600px){.invite-shell{padding:1.35rem .8rem 3rem}.summary-grid{gap:.4rem}.summary-card{padding:.65rem .55rem}.summary-card strong{font-size:1.1rem}.summary-card span{font-size:.52rem}.invite-tabs button{padding:.5rem .55rem;font-size:.57rem}.record-card{padding:.8rem}.record-heading{gap:.45rem}.person-mark{width:1.9rem;height:1.9rem}.person-copy strong{font-size:.65rem}.person-copy small{font-size:.51rem}.status-chip{padding:.25rem .38rem;font-size:.5rem}.grant-editor{grid-template-columns:1fr}.grant-editor header{grid-column:auto}.record-actions>*{flex:1}.account-filters{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}.primary-button,.quiet-button{transition:none}}
 </style>

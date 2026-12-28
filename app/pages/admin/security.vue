@@ -71,6 +71,7 @@ async function copyRecoveryCodes() {
 
 <template>
   <main class="security-page">
+    <AdminBreadcrumb />
     <section class="security-card surface">
       <p class="eyebrow">SÉCURITÉ DU COMPTE</p>
       <h1 class="serif">Double authentification</h1>

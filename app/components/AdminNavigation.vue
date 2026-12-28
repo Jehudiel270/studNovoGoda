@@ -31,9 +31,9 @@ onUnmounted(() => {
 <template>
   <aside class="admin-navigation" :class="{ 'is-open': mobileOpen }" aria-label="Navigation de l’administration">
     <div class="admin-navigation__header">
-      <NuxtLink to="/admin" class="admin-navigation__brand" aria-label="Studio de Vœux, vue d’ensemble">
+      <NuxtLink to="/admin" class="admin-navigation__brand" aria-label="STUDNOVOGODA, tableau de bord">
         <span><UIcon name="i-lucide-sparkles" /></span>
-        <strong>studio<small>DE VŒUX · 2027</small></strong>
+        <strong>STUDNOVOGODA<small>ESPACE DE CRÉATION</small></strong>
       </NuxtLink>
       <div class="admin-navigation__header-actions">
         <ColorModeToggle embedded />
@@ -72,8 +72,8 @@ onUnmounted(() => {
       <NuxtLink v-if="hasScope('security')" to="/admin/security" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/security') }">
         <UIcon name="i-lucide-shield-check" /><span>Sécurité</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('accounts')" to="/admin/invitations" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/invitations') }">
-        <UIcon name="i-lucide-user-round-plus" /><span>Comptes & permissions</span>
+      <NuxtLink v-if="hasScope('accounts') || hasScope('sites') || session.user.value?.role === 'creator'" to="/admin/invitations" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/invitations') }">
+        <UIcon name="i-lucide-user-round-plus" /><span>{{ hasScope('accounts') ? 'Comptes & permissions' : 'Collaborations' }}</span>
       </NuxtLink>
       <NuxtLink v-if="isSuperAdmin" to="/admin/privacy-requests" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/privacy-requests') }">
         <UIcon name="i-lucide-shield" /><span>Confidentialité</span>

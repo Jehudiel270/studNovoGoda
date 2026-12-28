@@ -17,6 +17,12 @@
 @import "@fontsource-variable/inter/wght.css";
 @import "@fontsource-variable/literata/wght.css";
 @import "@fontsource-variable/urbanist/wght.css";
+@import "@fontsource/orbitron/400.css";
+@import "@fontsource/orbitron/500.css";
+@import "@fontsource/orbitron/600.css";
+@import "@fontsource/orbitron/700.css";
+@import "@fontsource/orbitron/800.css";
+@import "@fontsource/orbitron/900.css";
 
 :root {
   color-scheme: dark;
@@ -43,6 +49,8 @@
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
   --font-body: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-display: "DM Serif Display", Georgia, serif;
+  --font-display-weight: 500;
+  --font-display-heavy-weight: 600;
   font-family: var(--font-body);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -76,6 +84,50 @@ html[data-dashboard-typography="bodoni-inter"] {
 html[data-dashboard-typography="literata-urbanist"] {
   --font-body: Urbanist, Inter, ui-sans-serif, system-ui, sans-serif;
   --font-display: Literata, Georgia, serif;
+}
+
+html[data-dashboard-typography="space-grotesk-inter"] {
+  --font-body: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Inter, sans-serif;
+  --font-display-weight: 600;
+  --font-display-heavy-weight: 700;
+}
+
+html[data-dashboard-typography="outfit-cormorant"] {
+  --font-body: Outfit, Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+}
+
+html[data-dashboard-typography="manrope-playfair"] {
+  --font-body: Manrope, Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-display-heavy-weight: 700;
+}
+
+html[data-dashboard-typography="jakarta-literata"] {
+  --font-body: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: Literata, Georgia, serif;
+  --font-display-heavy-weight: 700;
+}
+
+html[data-dashboard-typography="dm-mono-inter"] {
+  --font-body: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "DM Mono", monospace;
+  --font-display-weight: 400;
+  --font-display-heavy-weight: 500;
+}
+
+html[data-dashboard-typography="urbanist-bodoni"] {
+  --font-body: Urbanist, Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bodoni Moda", Georgia, serif;
+  --font-display-heavy-weight: 700;
+}
+
+html[data-dashboard-typography="orbitron-dm-sans"] {
+  --font-body: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: Orbitron, "DM Sans", sans-serif;
+  --font-display-weight: 900;
+  --font-display-heavy-weight: 900;
 }
 
 * { box-sizing: border-box; }
@@ -125,8 +177,8 @@ html[data-contrast="high"] {
 
 html[data-color-mode="light"] {
   color-scheme: light;
-  --page: #f7fbff;
-  --page-soft: #eef6ff;
+  --page: #ffffff;
+  --page-soft: #f2f7ff;
   --panel: rgba(255, 255, 255, .96);
   --panel-solid: #ffffff;
   --panel-raised: #e8f2ff;
@@ -149,8 +201,8 @@ html[data-color-mode="light"] {
 
 html[data-color-mode="light"] body {
   background:
-    radial-gradient(ellipse at 82% 4%, rgba(0, 102, 255, .12), transparent 30rem),
-    radial-gradient(ellipse at 7% 55%, rgba(115, 168, 255, .10), transparent 27rem),
+    radial-gradient(ellipse at 82% 4%, rgba(0, 102, 255, .08), transparent 30rem),
+    radial-gradient(ellipse at 7% 55%, rgba(115, 168, 255, .06), transparent 27rem),
     var(--page);
   color: var(--ink);
 }

@@ -6,6 +6,7 @@ import { requireAdmin, requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 import { creatorAccessUpdateSchema } from '../../../../shared/creator-access'
 import { canGrantAdminScopes, hasAdminScope, normalizeAdminScopes } from '../../../../shared/admin-scopes'
+import { accountBanRestriction } from '../../../../shared/account-management'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
@@ -32,14 +33,47 @@ export default defineEventHandler(async (event) => {
 
   const db = getDatabase()
   await db.transaction(async (transaction) => {
+    const activeSuperAdmins = input.data.isActive === false
+      ? await transaction
+          .select({ id: adminUsers.id })
+          .from(adminUsers)
+          .where(and(eq(adminUsers.role, 'super_admin'), eq(adminUsers.isActive, true)))
+          .for('update')
+      : []
     const [creator] = await transaction
-      .select({ id: adminUsers.id, role: adminUsers.role })
+      .select({ id: adminUsers.id, role: adminUsers.role, isActive: adminUsers.isActive })
       .from(adminUsers)
       .where(eq(adminUsers.id, id.data))
+      .for('update')
       .limit(1)
     if (!creator) throw createError({ statusCode: 404, statusMessage: 'Ce compte créateur n’existe pas.' })
     if (creator.role === 'super_admin') {
-      throw createError({ statusCode: 403, statusMessage: 'Le compte super-administrateur ne peut pas être modifié ici.' })
+      if (admin.role !== 'super_admin') {
+        throw createError({ statusCode: 403, statusMessage: 'Seul un super-administrateur peut gérer un compte super-administrateur.' })
+      }
+      if (Object.keys(input.data).some(key => key !== 'isActive') || input.data.isActive === undefined) {
+        throw createError({ statusCode: 400, statusMessage: 'Seul l’état du compte super-administrateur peut être modifié ici.' })
+      }
+      if (input.data.isActive === false && creator.isActive) {
+        const restriction = accountBanRestriction(admin, creator, activeSuperAdmins.length)
+        if (restriction === 'self') {
+          throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas bloquer votre propre compte.' })
+        }
+        if (restriction === 'last-super-admin') {
+          throw createError({ statusCode: 409, statusMessage: 'Le dernier super-administrateur actif ne peut pas être bloqué.' })
+        }
+      }
+      await transaction.update(adminUsers).set({
+        isActive: input.data.isActive,
+        updatedAt: new Date()
+      }).where(eq(adminUsers.id, creator.id))
+      return
+    }
+    if (input.data.isActive === false && creator.isActive) {
+      const restriction = accountBanRestriction(admin, creator, activeSuperAdmins.length)
+      if (restriction === 'self') {
+        throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas bloquer votre propre compte.' })
+      }
     }
     if (creator.role !== 'admin' && input.data.adminScopes !== undefined) {
       throw createError({ statusCode: 400, statusMessage: 'Les périmètres administratifs ne peuvent être attribués qu’à un compte administrateur.' })

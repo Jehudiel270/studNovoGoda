@@ -9,7 +9,7 @@ const errorMessage = ref('')
 const successMessage = ref('')
 
 useSeoMeta({
-  title: 'Dictionnaire des lettres — Studio de Vœux',
+  title: 'Dictionnaire des lettres — STUDNOVOGODA',
   description: 'Définissez les significations proposées par défaut dans les chapitres Lettres.'
 })
 
@@ -51,6 +51,7 @@ onMounted(loadMeanings)
 
 <template>
   <main class="letters-admin">
+    <AdminBreadcrumb />
     <header class="letters-admin__topbar">
       <NuxtLink to="/admin/sites/new" class="primary-button"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
     </header>
@@ -81,7 +82,7 @@ onMounted(loadMeanings)
 
 <style scoped>
 .letters-admin{min-height:100vh;background:var(--page,#040b18);color:var(--ink,#f5f9ff)}
-.letters-admin__topbar{position:sticky;z-index:2;top:0;display:flex;min-height:4rem;align-items:center;justify-content:space-between;gap:.8rem;padding:.6rem clamp(1rem,4vw,3rem);border-bottom:1px solid var(--line,rgba(255,255,255,.1));background:rgba(13,16,24,.92);backdrop-filter:blur(16px)}
+.letters-admin__topbar{position:sticky;z-index:2;top:0;display:flex;min-height:4rem;align-items:center;justify-content:space-between;gap:.8rem;padding:.6rem clamp(1rem,4vw,3rem);border-bottom:1px solid var(--line,rgba(255,255,255,.1));background:color-mix(in srgb,var(--panel-solid) 92%,transparent);backdrop-filter:blur(16px)}
 .letters-admin__topbar :deep(svg){width:.9rem}
 .letters-admin__back{display:flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.7rem;text-decoration:none}
 .letters-admin__shell{width:min(68rem,100%);margin:0 auto;padding:clamp(1.5rem,5vw,3.5rem) 1rem 5rem}

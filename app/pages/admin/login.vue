@@ -6,27 +6,14 @@ const password = ref('')
 const code = ref('')
 const pending = ref(false)
 const errorMessage = ref('')
-const registrationOpen = ref(false)
-const registrationStatusLoaded = ref(false)
-const registrationStatusError = ref('')
 const route = useRoute()
 const { fetch: refreshSession } = useUserSession()
 const accountCreated = computed(() => route.query.created === '1')
 
 useSeoMeta({
-  title: 'Connexion — Studio de Vœux',
-  description: 'Connectez-vous à votre espace Studio de Vœux.'
-})
-
-onMounted(async () => {
-  try {
-    const status = await $fetch<{ open: boolean }>('/api/auth/registration-status')
-    registrationOpen.value = status.open
-    registrationStatusLoaded.value = true
-  } catch (error) {
-    console.error('Impossible de vérifier si les inscriptions au studio sont ouvertes.', error)
-    registrationStatusError.value = 'L’état des inscriptions n’a pas pu être vérifié. Réessayez plus tard.'
-  }
+  title: 'Connexion — STUDNOVOGODA',
+  description: 'Connectez-vous à votre espace de création STUDNOVOGODA.',
+  robots: 'noindex, nofollow'
 })
 
 async function signIn() {
@@ -69,14 +56,13 @@ async function signIn() {
   <main class="login-page">
     <section class="login-card surface">
       <NuxtLink to="/" class="login-brand">
-        <span class="brand-mark"><UIcon name="i-lucide-sparkles" /></span>
-        <span><strong>studio</strong><small>DE VŒUX · 2027</small></span>
+        <img src="/studnovogoda-logo.png" alt="STUDNOVOGODA" width="288" height="192">
       </NuxtLink>
 
       <div class="login-heading">
-        <p class="eyebrow">ESPACE ADMINISTRATEUR</p>
+        <p class="eyebrow">VOTRE ESPACE</p>
         <h1 class="serif">Heureux de vous <em>revoir.</em></h1>
-        <p>Connectez-vous pour retrouver vos sites-cadeaux.</p>
+        <p>Connectez-vous pour retrouver vos créations et collaborations.</p>
       </div>
 
       <form class="login-form" @submit.prevent="signIn">
@@ -99,17 +85,16 @@ async function signIn() {
           {{ pending ? 'Connexion…' : 'Se connecter' }}
         </button>
       </form>
-      <p v-if="registrationStatusError" class="login-note" role="status">{{ registrationStatusError }}</p>
-      <p v-else-if="registrationStatusLoaded" class="login-note">Les inscriptions publiques sont fermées. Demandez au super-administrateur un accès nominatif ou un lien d’invitation. Les cadeaux publiés restent accessibles séparément.</p>
-      <p class="login-note"><UIcon name="i-lucide-shield-check" />Connexion sécurisée à votre espace privé.</p>
+      <NuxtLink to="/admin/register" class="register-link"><UIcon name="i-lucide-user-round-plus" />Créer un compte gratuitement</NuxtLink>
+      <p class="login-note"><UIcon name="i-lucide-shield-check" />Connexion sécurisée à votre espace de création.</p>
     </section>
   </main>
 </template>
 
 <style scoped>
-.login-page{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;place-items:center;padding:1.25rem;background:radial-gradient(ellipse at 50% 20%,rgba(139,103,135,.17),transparent 34rem),var(--page)}
+.login-page{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;place-items:center;padding:1.25rem;background:radial-gradient(ellipse at 50% 20%,rgba(0,102,255,.16),transparent 34rem),var(--page)}
 .login-card{width:100%;max-width:28rem;min-width:0;padding:clamp(1.4rem,5vw,2.4rem)}
-.login-brand{display:flex;align-items:center;gap:.7rem;width:max-content}.brand-mark{display:grid;width:2.4rem;height:2.4rem;place-items:center;border:1px solid rgba(0,102,255,.42);border-radius:.85rem;background:rgba(0,102,255,.08);color:var(--gold-bright)}.login-brand strong{display:block;font-family:var(--font-display);font-size:1.18rem}.login-brand small{display:block;margin-top:.1rem;color:var(--muted);font-size:.57rem;letter-spacing:.18em}
+.login-brand{display:block;width:max-content}.login-brand img{display:block;width:9rem;height:auto;border-radius:.5rem}
 .login-heading{margin:2.1rem 0 1.5rem}.login-heading .eyebrow{font-size:.58rem}.login-heading h1{margin:.6rem 0 .35rem;font-size:clamp(1.6rem,8vw,2.25rem);font-weight:500;letter-spacing:-.04em;line-height:1.1;overflow-wrap:anywhere}.login-heading h1 em{color:var(--gold-bright);font-weight:500}.login-heading>p:last-child{margin:0;color:var(--muted);font-size:.78rem}
 .login-form{display:grid;gap:1rem}.login-error{margin:0;color:var(--danger);font-size:.72rem}.login-success{margin:0;color:#a7c7a6;font-size:.7rem}.login-submit{width:100%;margin-top:.3rem}.login-submit :deep(svg){width:.95rem}.register-link{display:flex;min-height:2.6rem;align-items:center;justify-content:center;gap:.45rem;margin-top:.85rem;border:1px solid rgba(0,102,255,.2);border-radius:.7rem;color:var(--gold-bright);font-size:.68rem;text-decoration:none}.register-link:hover{background:rgba(0,102,255,.08)}.register-link :deep(svg){width:.9rem}.is-spinning{animation:spin 1s linear infinite}.login-note{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:1.25rem 0 0;color:var(--muted);font-size:.62rem}.login-note :deep(svg){width:.85rem;color:var(--green)}
 @keyframes spin{to{transform:rotate(360deg)}}

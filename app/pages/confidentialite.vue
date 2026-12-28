@@ -11,8 +11,8 @@ const requestError = ref('')
 const requestSent = ref(false)
 
 useSeoMeta({
-  title: 'Confidentialité — Studio de Vœux',
-  description: 'Informations sur les données du Studio de Vœux et formulaire de demande de suppression.'
+  title: 'Confidentialité — STUDNOVOGODA',
+  description: 'Informations sur les données de STUDNOVOGODA et formulaire de demande de suppression.'
 })
 
 async function submitRequest() {
@@ -47,13 +47,13 @@ async function submitRequest() {
 <template>
   <main class="privacy-page">
     <header class="privacy-header">
-      <NuxtLink to="/" class="brand"><UIcon name="i-lucide-sparkles" />STUDIO DE VŒUX</NuxtLink>
-      <NuxtLink to="/admin/login" class="login-link">Accès administrateur</NuxtLink>
+      <NuxtLink to="/" class="brand"><UIcon name="i-lucide-sparkles" />STUDNOVOGODA</NuxtLink>
+      <NuxtLink to="/admin/login" class="login-link">Se connecter</NuxtLink>
     </header>
     <article class="privacy-content">
       <p class="eyebrow">INFORMATIONS & CONTRÔLE</p>
       <h1 class="serif">Votre vie privée <em>compte.</em></h1>
-      <p class="intro">Cette page décrit les données utilisées par le Studio de Vœux et vous permet de demander leur suppression.</p>
+      <p class="intro">Cette page décrit les données utilisées par STUDNOVOGODA et vous permet de demander leur suppression.</p>
 
       <section class="privacy-section">
         <h2>Données traitées</h2>
@@ -69,8 +69,8 @@ async function submitRequest() {
       </section>
       <section class="privacy-section">
         <h2>Conservation et suppression</h2>
-        <p>Par défaut, chaque site cadeau est conservé 30 jours à compter de sa création. Les sites déjà présents lors du déploiement de cette règle bénéficient d’un délai de 30 jours à compter de ce déploiement. Avant l’échéance, le propriétaire ou un administrateur autorisé peut ajouter 30 jours; certains comptes peuvent être autorisés par le super-administrateur à choisir une conservation sans échéance. À expiration, le site est bloqué publiquement puis sa base de données et ses médias sont supprimés lors du traitement quotidien. Les comptes et demandes de suppression sont traités après vérification.</p>
-        <p>Vous pouvez demander la suppression de votre compte, d’un site ou d’un contenu à l’aide du formulaire. Pour éviter la suppression des données d’une autre personne, l’administration vérifie chaque demande avant de l’exécuter. L’envoi du formulaire ne déclenche donc pas une suppression automatique.</p>
+        <p>Par défaut, chaque site cadeau est conservé 30 jours à compter de sa création. Les sites déjà présents lors du déploiement de cette règle bénéficient d’un délai de 30 jours à compter de ce déploiement. Avant l’échéance, le propriétaire ou une personne disposant des droits nécessaires peut ajouter 30 jours; certains comptes peuvent être autorisés à choisir une conservation sans échéance. À expiration, le site est bloqué publiquement puis sa base de données et ses médias sont supprimés lors du traitement quotidien. Les comptes et demandes de suppression sont traités après vérification.</p>
+        <p>Vous pouvez demander la suppression de votre compte, d’un site ou d’un contenu à l’aide du formulaire. Pour éviter la suppression des données d’une autre personne, l’équipe de STUDNOVOGODA vérifie chaque demande avant de l’exécuter. L’envoi du formulaire ne déclenche donc pas une suppression automatique.</p>
       </section>
 
       <section class="request-card surface">
@@ -78,14 +78,14 @@ async function submitRequest() {
           <span class="request-icon"><UIcon name="i-lucide-trash-2" /></span>
           <div><p class="eyebrow">VOTRE DEMANDE</p><h2>Demander une suppression</h2></div>
         </div>
-        <p>Indiquez l’adresse liée aux données. La demande sera transmise à l’administration du studio pour vérification et traitement.</p>
+        <p>Indiquez l’adresse liée aux données. La demande sera transmise à l’équipe de STUDNOVOGODA pour vérification et traitement.</p>
         <form class="request-form" @submit.prevent="submitRequest">
           <label class="field-label">Adresse e-mail <span aria-hidden="true">*</span>
             <input v-model.trim="email" class="field-control" type="email" autocomplete="email" maxlength="320" required>
           </label>
           <label class="field-label">Données concernées
             <select v-model="requestType" class="field-control">
-              <option value="account">Mon compte administrateur/créateur</option>
+              <option value="account">Mon compte STUDNOVOGODA</option>
               <option value="site">Un site cadeau</option>
               <option value="content">Un contenu ou un média précis</option>
             </select>

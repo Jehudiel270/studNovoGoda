@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { apiStatusMessage } from '~/utils/api-status-message'
+import { publicSitePath, publicSiteUrl } from '~/utils/site-url'
 
 definePageMeta({ middleware: 'admin-auth' })
 
@@ -17,7 +18,6 @@ type DashboardSite = {
 }
 
 const { locale } = useI18n()
-const runtimeConfig = useRuntimeConfig()
 const sites = ref<DashboardSite[]>([])
 const loading = ref(true)
 const loadError = ref('')
@@ -34,7 +34,7 @@ const linkNotice = ref('')
 const siteActionErrorId = ref('')
 const siteActionError = ref('')
 
-useSeoMeta({ title: 'Tous les sites — Studio de Vœux', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Tous les sites — STUDNOVOGODA', robots: 'noindex, nofollow' })
 
 const filteredSites = computed(() => {
   const result = sites.value.filter(site =>
@@ -54,11 +54,7 @@ watch([search, filter, sort], () => { page.value = 1 })
 watch(pageCount, count => { if (page.value > count) page.value = count })
 
 function siteUrl(site: DashboardSite) {
-  try {
-    return new URL(`/v/${encodeURIComponent(site.code)}`, runtimeConfig.public.siteUrl).toString()
-  } catch {
-    return ''
-  }
+  return publicSitePath(site.code)
 }
 
 function statusLabel(status: DashboardSite['status']) {
@@ -129,14 +125,8 @@ async function saveSiteLink(site: DashboardSite) {
 }
 
 async function copySiteLink(site: DashboardSite) {
-  const url = siteUrl(site)
-  if (!url) {
-    siteActionError.value = 'L’URL du site n’est pas configurée.'
-    siteActionErrorId.value = site.id
-    return
-  }
   try {
-    await navigator.clipboard.writeText(url)
+    await navigator.clipboard.writeText(publicSiteUrl(site.code, window.location.origin))
     linkNoticeId.value = site.id
     linkNotice.value = 'Lien copié.'
   } catch (error) {
@@ -153,6 +143,7 @@ onMounted(() => {
 
 <template>
   <main class="all-sites-page">
+    <AdminBreadcrumb />
     <header class="all-sites-header">
       <div><p class="eyebrow">STUDIO · SITES</p><h1>Tous les <em>sites.</em></h1><p>Retrouvez chaque expérience, son état, son lien et ses actions.</p></div>
       <NuxtLink to="/admin/sites/new" class="primary-button"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>

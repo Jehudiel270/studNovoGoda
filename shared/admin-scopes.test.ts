@@ -11,6 +11,7 @@ test('a scoped administrator can grant only scopes they already hold', () => {
 test('only administrators and super-administrators can use global admin scopes', () => {
   assert.equal(canAccessAdminScope('super_admin', [], 'letters'), true)
   assert.equal(canAccessAdminScope('admin', ['letters'], 'letters'), true)
+  assert.equal(canAccessAdminScope('admin', ['accounts'], 'accounts'), true)
   assert.equal(canAccessAdminScope('creator', ['letters'], 'letters'), false)
   assert.equal(canAccessAdminScope('admin', ['media'], 'letters'), false)
 })

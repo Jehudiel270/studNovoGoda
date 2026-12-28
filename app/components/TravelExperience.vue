@@ -109,7 +109,7 @@ function toggleStop(stop: PublicGiftTravelStop, index: number) {
 .travel-experience__copy{position:relative;z-index:2}
 .travel-experience__kicker{display:flex;align-items:center;gap:.55rem;margin:0;color:var(--gift-secondary);font-size:.58rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
 .travel-experience__kicker>span{width:1.5rem;height:1px;background:var(--gift-secondary)}
-.travel-experience__copy h2,.travel-experience__chapter-heading h2{margin:.75rem 0 0;color:#f5eee4;font:600 clamp(2rem,5vw,3.7rem)/1.02 var(--font-display,serif)}
+.travel-experience__copy h2,.travel-experience__chapter-heading h2{margin:.75rem 0 0;color:#f5eee4;font:var(--font-display-heavy-weight,600) clamp(2rem,5vw,3.7rem)/1.02 var(--font-display,serif)}
 .travel-experience__copy h2 em,.travel-experience__chapter-heading h2 em{color:var(--gift-primary);font-weight:500}
 .travel-experience__copy>p:last-child{max-width:26rem;margin:1.1rem 0 0;color:#bfb9af;font-size:.78rem;line-height:1.75}
 .travel-experience__photo-stage{position:relative;display:grid;height:31rem;place-items:center;perspective:1200px}

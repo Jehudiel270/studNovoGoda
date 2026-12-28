@@ -21,7 +21,7 @@ const errorMessage = ref('')
 const notice = ref('')
 const updatingId = ref('')
 
-useSeoMeta({ title: 'Demandes de confidentialité — Studio de Vœux', robots: 'noindex, nofollow' })
+useSeoMeta({ title: 'Demandes de confidentialité — STUDNOVOGODA', robots: 'noindex, nofollow' })
 
 async function loadRequests() {
   loading.value = true
@@ -68,6 +68,7 @@ onMounted(() => {
 
 <template>
   <main class="privacy-admin">
+    <AdminBreadcrumb />
     <header class="admin-header">
       <span>ESPACE SUPER-ADMIN</span>
     </header>
