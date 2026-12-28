@@ -1,5 +1,13 @@
 export type GiftPublicLanguage = 'fr' | 'en' | 'es' | 'pt' | 'de' | 'it' | 'nl' | 'pl' | 'ru' | 'uk' | 'tr' | 'ar' | 'hi' | 'zh' | 'ja' | 'ko' | 'sw'
 
+export type GiftReplyCopy = {
+  suggestion: string
+  privacy: string
+  sentTitle: string
+  sentDescription: string
+  error: string
+}
+
 export type GiftPublicCopy = {
   loading: string
   unavailableTitle: string
@@ -108,9 +116,34 @@ const COPY: Record<GiftPublicLanguage, GiftPublicCopy> = {
   }
 }
 
+const REPLY_COPY: Record<GiftPublicLanguage, GiftReplyCopy> = {
+  fr: { suggestion: 'Un remerciement, un souvenir ou quelques mots personnels : écrivez ce que vous aimeriez lui dire.', privacy: 'Votre message est transmis à la personne qui a préparé ce cadeau. Il reste privé et n’apparaît pas sur le site public.', sentTitle: 'Votre réponse a bien été envoyée.', sentDescription: 'Merci d’avoir pris le temps de répondre. La personne qui a préparé ce cadeau pourra lire votre message.', error: 'Votre réponse n’a pas pu être envoyée. Vérifiez les champs et réessayez.' },
+  en: { suggestion: 'A thank-you, a memory, or a few personal words—write what you would like to tell them.', privacy: 'Your message is sent privately to the person who prepared this gift. It will not appear on the public site.', sentTitle: 'Your reply has been sent.', sentDescription: 'Thank you for taking the time to reply. The person who prepared this gift can now read your message.', error: 'Your reply could not be sent. Check the fields and try again.' },
+  es: { suggestion: 'Un agradecimiento, un recuerdo o unas palabras personales: escribe lo que te gustaría decirle.', privacy: 'Tu mensaje se enviará en privado a quien preparó este regalo. No aparecerá en el sitio público.', sentTitle: 'Tu respuesta se ha enviado.', sentDescription: 'Gracias por tomarte el tiempo de responder. Quien preparó este regalo ya puede leer tu mensaje.', error: 'No se pudo enviar tu respuesta. Comprueba los campos e inténtalo de nuevo.' },
+  pt: { suggestion: 'Um agradecimento, uma recordação ou algumas palavras pessoais: escreve o que gostarias de lhe dizer.', privacy: 'A tua mensagem será enviada em privado a quem preparou este presente. Não será publicada no site.', sentTitle: 'A tua resposta foi enviada.', sentDescription: 'Obrigado por responderes. A pessoa que preparou este presente já pode ler a tua mensagem.', error: 'Não foi possível enviar a tua resposta. Verifica os campos e tenta novamente.' },
+  de: { suggestion: 'Ein Dankeschön, eine Erinnerung oder ein paar persönliche Worte – schreibe, was du sagen möchtest.', privacy: 'Deine Nachricht wird privat an die Person gesendet, die dieses Geschenk vorbereitet hat. Sie erscheint nicht auf der öffentlichen Website.', sentTitle: 'Deine Antwort wurde gesendet.', sentDescription: 'Danke, dass du dir Zeit für eine Antwort genommen hast. Die Person, die dieses Geschenk vorbereitet hat, kann deine Nachricht jetzt lesen.', error: 'Deine Antwort konnte nicht gesendet werden. Prüfe die Felder und versuche es erneut.' },
+  it: { suggestion: 'Un ringraziamento, un ricordo o qualche parola personale: scrivi ciò che vorresti dirgli o dirle.', privacy: 'Il tuo messaggio sarà inviato in privato a chi ha preparato questo regalo. Non apparirà sul sito pubblico.', sentTitle: 'La tua risposta è stata inviata.', sentDescription: 'Grazie per aver dedicato del tempo alla risposta. Chi ha preparato questo regalo ora può leggere il tuo messaggio.', error: 'Non è stato possibile inviare la risposta. Controlla i campi e riprova.' },
+  nl: { suggestion: 'Een bedankje, een herinnering of een paar persoonlijke woorden: schrijf wat je graag wilt zeggen.', privacy: 'Je bericht wordt privé verstuurd naar degene die dit cadeau heeft gemaakt. Het verschijnt niet op de openbare site.', sentTitle: 'Je antwoord is verstuurd.', sentDescription: 'Bedankt dat je de tijd hebt genomen om te reageren. De maker van dit cadeau kan je bericht nu lezen.', error: 'Je antwoord kon niet worden verstuurd. Controleer de velden en probeer het opnieuw.' },
+  pl: { suggestion: 'Podziękowanie, wspomnienie lub kilka osobistych słów — napisz, co chcesz przekazać.', privacy: 'Wiadomość zostanie przekazana prywatnie osobie, która przygotowała ten prezent. Nie pojawi się na publicznej stronie.', sentTitle: 'Twoja odpowiedź została wysłana.', sentDescription: 'Dziękujemy za poświęcony czas. Osoba, która przygotowała ten prezent, może już przeczytać Twoją wiadomość.', error: 'Nie udało się wysłać odpowiedzi. Sprawdź pola i spróbuj ponownie.' },
+  ru: { suggestion: 'Поблагодарите, поделитесь воспоминанием или напишите несколько личных слов — всё, что хотите сказать.', privacy: 'Сообщение будет отправлено лично человеку, подготовившему этот подарок. На открытом сайте оно не появится.', sentTitle: 'Ваш ответ отправлен.', sentDescription: 'Спасибо, что нашли время ответить. Человек, подготовивший этот подарок, теперь сможет прочитать ваше сообщение.', error: 'Не удалось отправить ответ. Проверьте поля и попробуйте ещё раз.' },
+  uk: { suggestion: 'Подякуйте, поділіться спогадом або напишіть кілька особистих слів — усе, що хочете сказати.', privacy: 'Повідомлення буде надіслано особисто людині, яка підготувала цей подарунок. На публічному сайті воно не з’явиться.', sentTitle: 'Вашу відповідь надіслано.', sentDescription: 'Дякуємо, що знайшли час відповісти. Людина, яка підготувала цей подарунок, тепер зможе прочитати ваше повідомлення.', error: 'Не вдалося надіслати відповідь. Перевірте поля та спробуйте ще раз.' },
+  tr: { suggestion: 'Bir teşekkür, bir anı ya da birkaç kişisel söz: söylemek istediklerini yaz.', privacy: 'Mesajın bu hediyeyi hazırlayan kişiye özel olarak iletilir. Herkese açık sitede görünmez.', sentTitle: 'Yanıtın gönderildi.', sentDescription: 'Yanıt vermeye zaman ayırdığın için teşekkürler. Bu hediyeyi hazırlayan kişi artık mesajını okuyabilir.', error: 'Yanıtın gönderilemedi. Alanları kontrol edip tekrar dene.' },
+  ar: { suggestion: 'اكتب كلمة شكر أو ذكرى جميلة أو بضع كلمات شخصية تودّ قولها.', privacy: 'ستُرسل رسالتك بشكل خاص إلى من أعدّ هذه الهدية، ولن تظهر على الموقع العام.', sentTitle: 'تم إرسال ردك.', sentDescription: 'شكرًا لوقتك. يمكن الآن لمن أعدّ هذه الهدية قراءة رسالتك.', error: 'تعذّر إرسال ردك. تحقّق من الحقول وحاول مرة أخرى.' },
+  hi: { suggestion: 'धन्यवाद कहें, कोई याद साझा करें या कुछ निजी शब्द लिखें—जो आप उनसे कहना चाहते हैं।', privacy: 'आपका संदेश इस उपहार को तैयार करने वाले व्यक्ति को निजी रूप से भेजा जाएगा। यह सार्वजनिक साइट पर दिखाई नहीं देगा।', sentTitle: 'आपका जवाब भेज दिया गया है।', sentDescription: 'जवाब देने के लिए समय निकालने का धन्यवाद। इस उपहार को तैयार करने वाला व्यक्ति अब आपका संदेश पढ़ सकता है।', error: 'आपका जवाब नहीं भेजा जा सका। फ़ील्ड जाँचें और फिर कोशिश करें।' },
+  zh: { suggestion: '写下感谢、回忆，或几句想对对方说的心里话。', privacy: '消息会私下发送给准备这份礼物的人，不会显示在公开页面上。', sentTitle: '回复已发送。', sentDescription: '感谢你抽出时间回复。准备这份礼物的人现在可以看到你的留言。', error: '回复发送失败。请检查填写内容后重试。' },
+  ja: { suggestion: '感謝の言葉や思い出、伝えたい気持ちを自由に書いてください。', privacy: 'メッセージはこのギフトを用意した人に個別に送られ、公開ページには表示されません。', sentTitle: '返信を送信しました。', sentDescription: '返信してくださりありがとうございます。このギフトを用意した人がメッセージを読めるようになりました。', error: '返信を送信できませんでした。入力内容を確認して、もう一度お試しください。' },
+  ko: { suggestion: '고마운 마음이나 추억, 전하고 싶은 말을 자유롭게 적어 주세요.', privacy: '메시지는 이 선물을 준비한 사람에게 비공개로 전달되며 공개 사이트에는 표시되지 않습니다.', sentTitle: '답장을 보냈습니다.', sentDescription: '답장을 남겨 주셔서 감사합니다. 이 선물을 준비한 사람이 이제 메시지를 읽을 수 있습니다.', error: '답장을 보내지 못했습니다. 입력 내용을 확인하고 다시 시도해 주세요.' },
+  sw: { suggestion: 'Andika shukrani, kumbukumbu au maneno machache ya moyoni unayotaka kumwambia.', privacy: 'Ujumbe wako utatumwa kwa faragha kwa mtu aliyeandaa zawadi hii. Hautaonekana kwenye tovuti ya umma.', sentTitle: 'Jibu lako limetumwa.', sentDescription: 'Asante kwa kuchukua muda kujibu. Mtu aliyeandaa zawadi hii sasa anaweza kusoma ujumbe wako.', error: 'Jibu lako halikuweza kutumwa. Kagua sehemu ulizojaza na ujaribu tena.' }
+}
+
 export function giftPublicCopy(language: string): GiftPublicCopy {
   const locale = language.toLowerCase().split('-')[0] as GiftPublicLanguage
   return COPY[locale] ?? COPY.fr
+}
+
+export function giftReplyCopy(language: string): GiftReplyCopy {
+  const locale = language.toLowerCase().split('-')[0] as GiftPublicLanguage
+  return REPLY_COPY[locale] ?? REPLY_COPY.fr
 }
 
 export function giftDockLabels(language: string): GiftDockLabels {

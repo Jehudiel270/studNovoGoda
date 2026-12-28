@@ -8,7 +8,7 @@ import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, isIntroAnimation }
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { buildCinematicBootScript, sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
-import { giftPublicCopy, giftRecipientGreeting } from '#shared/gift-public-copy'
+import { giftPublicCopy, giftRecipientGreeting, giftReplyCopy } from '#shared/gift-public-copy'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
@@ -112,6 +112,7 @@ watch(musicVolume, (volume) => {
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
 const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.kind === 'image').map(asset => asset.url) ?? [])
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
+const replyCopy = computed(() => giftReplyCopy(siteLanguage.value))
 const illustrationCopy = computed(() => getPublicIllustrationCopy(siteLanguage.value))
 const illustrationOffset = ref(0)
 const themeIllustration = computed(() => getPublicIllustrationForTheme(site.value?.theme))
@@ -372,7 +373,7 @@ async function sendReply() {
     replyMessage.value = ''
   } catch (error) {
     console.error('Impossible d’enregistrer la réponse au site.', error)
-    replyError.value = 'Votre réponse n’a pas pu être envoyée. Vérifiez les champs et réessayez.'
+    replyError.value = replyCopy.value.error
   } finally {
     replySending.value = false
   }
@@ -510,13 +511,20 @@ async function sendReply() {
       <ScrollReveal v-else-if="currentSection.kind === 'reply'" class="chapter-reveal" :delay="90">
       <section class="chapter-content reply-panel surface">
         <template v-if="replySent">
-          <UIcon class="reply-success-icon" name="i-lucide-circle-check" />
-          <h2 class="serif">Votre réponse a été envoyée.</h2>
-          <p>Merci d’avoir pris le temps de laisser un mot.</p>
+          <div class="reply-success">
+            <UIcon class="reply-success-icon" name="i-lucide-circle-check" />
+            <h2 class="serif">{{ replyCopy.sentTitle }}</h2>
+            <p>{{ replyCopy.sentDescription }}</p>
+          </div>
         </template>
         <form v-else class="reply-form" @submit.prevent="sendReply">
           <h2 class="serif">{{ publicCopy.replyTitle }}</h2>
-          <p>{{ publicCopy.replyDescription }}</p>
+          <p class="reply-form__description">{{ publicCopy.replyDescription }}</p>
+          <p class="reply-form__suggestion">{{ replyCopy.suggestion }}</p>
+          <div class="reply-privacy" role="note">
+            <UIcon name="i-lucide-lock-keyhole" aria-hidden="true" />
+            <p>{{ replyCopy.privacy }}</p>
+          </div>
           <label class="field-label">{{ publicCopy.firstName }}
             <input v-model="replyName" class="field-control" autocomplete="given-name" maxlength="120" required>
           </label>
@@ -701,13 +709,19 @@ async function sendReply() {
 .game-panel{min-width:0;padding:1.1rem}
 .game-empty{margin:0;padding:1.2rem;color:#aaa9a4;font-size:.72rem;text-align:center}
 .reply-panel{display:grid;justify-items:center;gap:.65rem;text-align:center}
-.reply-success-icon{width:1.4rem;color:var(--gold)}
-.reply-panel h2{margin:.15rem 0;color:#f0e2c8;font-size:1.5rem;font-weight:500}
-.reply-panel>p{margin:0 0 .55rem;color:#989ca6;font-size:.7rem;line-height:1.6}
+.reply-success{display:grid;justify-items:center;gap:.65rem}
+.reply-success-icon{width:1.4rem;color:var(--gift-secondary)}
+.reply-panel h2{margin:.15rem 0;color:var(--theme-heading);font-size:1.5rem;font-weight:500}
+.reply-success p{max-width:32rem;margin:0;color:var(--theme-muted-text);font-size:.7rem;line-height:1.7}
 .reply-form{display:grid;width:min(32rem,100%);gap:.8rem;text-align:left}
 .reply-form h2{text-align:center}
 .reply-form>p{text-align:center}
-.reply-count{justify-self:end;color:#8b909c;font-size:.54rem}
+.reply-form__description,.reply-form__suggestion{margin:0;color:var(--theme-muted-text);font-size:.7rem;line-height:1.7}
+.reply-form__suggestion{margin-top:-.4rem}
+.reply-privacy{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem .85rem;border:1px solid color-mix(in srgb,var(--gift-primary) 24%,transparent);border-radius:.75rem;background:color-mix(in srgb,var(--gift-primary) 7%,var(--theme-panel));color:var(--theme-muted-text);font-size:.65rem;line-height:1.65}
+.reply-privacy :deep(svg){width:.95rem;flex:none;margin-top:.1rem;color:var(--gift-secondary)}
+.reply-privacy p{margin:0}
+.reply-count{justify-self:end;color:var(--theme-muted-text);font-size:.54rem}
 .reply-form textarea{min-height:8rem;resize:vertical}
 .empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:#969ba5;font-size:.68rem}
 .empty-chapter :deep(svg){width:.9rem;color:var(--gold)}
