@@ -3,6 +3,7 @@ import { defineEventHandler, getQuery, getRouterParam, createError } from 'h3'
 import { normalizeGalleryLayout, normalizeGiftGalleryItems, resolveGiftGalleryItems } from '#shared/gallery-experience'
 import { sanitizeHtml } from '#shared/rich-text'
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
+import { normalizeGiftSectionKind } from '#shared/gift-section-kind'
 import { normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops, resolveGiftTravelStops } from '#shared/travel-experience'
 import { publicNewYear } from '../../../../shared/new-year'
@@ -168,6 +169,7 @@ export default defineEventHandler(async (event) => {
         const html = section.content.html
         return {
           ...section,
+          kind: normalizeGiftSectionKind(section),
           content: {
             ...section.content,
             ...(typeof html === 'string' ? { html: sanitizeHtml(html) } : {}),

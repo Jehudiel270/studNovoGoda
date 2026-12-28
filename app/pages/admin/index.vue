@@ -68,7 +68,7 @@ const lastVisibleSite = computed(() => Math.min(page.value * pageSize, filteredS
 const publishedSites = computed(() => sites.value.filter(site => site.status === 'published'))
 const draftSites = computed(() => sites.value.filter(site => site.status === 'draft'))
 const totalVisits = computed(() => sites.value.reduce((total, site) => total + site.visitCount, 0))
-const displayName = computed(() => session.user.value?.displayName || 'Administrateur')
+const displayName = computed(() => session.user.value?.displayName || 'Compte')
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
 const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
 const hasAdminScope = (scope: string) => isSuperAdmin.value || adminScopes.value.includes(scope)

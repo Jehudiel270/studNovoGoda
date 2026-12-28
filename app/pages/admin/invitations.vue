@@ -81,6 +81,7 @@ type CreatorDraft = {
 
 const session = useUserSession()
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
+const isAdminAccount = computed(() => isSuperAdmin.value || session.user.value?.role === 'admin')
 const canManageAccounts = computed(() => isSuperAdmin.value || (Array.isArray(session.user.value?.adminScopes) && (session.user.value.adminScopes as string[]).includes('accounts')))
 const sites = ref<SiteChoice[]>([])
 const invitations = ref<InvitationItem[]>([])
@@ -471,7 +472,7 @@ function formatDate(value: string) {
 
     <section class="invite-shell">
       <header class="invite-heading">
-        <p class="eyebrow">ESPACE ADMINISTRATION</p>
+        <p class="eyebrow">{{ isAdminAccount ? 'ESPACE ADMINISTRATION' : 'MES COLLABORATIONS' }}</p>
         <h1 class="serif">Invitations &amp; <em>accès.</em></h1>
         <p>Invitez une personne par son prénom, suivez l’état de son lien et ajustez ses permissions après son inscription.</p>
       </header>

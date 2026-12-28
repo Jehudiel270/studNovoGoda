@@ -3,6 +3,10 @@ const route = useRoute()
 const session = useUserSession()
 const mobileOpen = ref(false)
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
+const isAdminAccount = computed(() => isSuperAdmin.value || session.user.value?.role === 'admin')
+const roleLabel = computed(() => isSuperAdmin.value
+  ? 'Super administrateur'
+  : session.user.value?.role === 'admin' ? 'Administrateur' : 'Créateur')
 const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
 const hasScope = (scope: string) => isSuperAdmin.value || adminScopes.value.includes(scope)
 const isActive = (path: string) => path === '/admin'
@@ -29,7 +33,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <aside class="admin-navigation" :class="{ 'is-open': mobileOpen }" aria-label="Navigation de l’administration">
+  <aside class="admin-navigation" :class="{ 'is-open': mobileOpen }" :aria-label="isAdminAccount ? 'Navigation de l’administration' : 'Navigation de l’espace de création'">
     <div class="admin-navigation__header">
       <NuxtLink to="/admin" class="admin-navigation__brand" aria-label="STUDNOVOGODA, tableau de bord">
         <img src="/studnovogoda-logo.png" alt="" width="160" height="107">
@@ -85,7 +89,7 @@ onUnmounted(() => {
 
     <div class="admin-navigation__profile">
       <span>{{ session.user.value?.displayName?.slice(0, 1)?.toUpperCase() ?? 'A' }}</span>
-      <div><strong>{{ session.user.value?.displayName ?? 'Administrateur' }}</strong><small>{{ isSuperAdmin ? 'Super administrateur' : 'Administrateur' }}</small></div>
+      <div><strong>{{ session.user.value?.displayName ?? 'Compte' }}</strong><small>{{ roleLabel }}</small></div>
     </div>
   </aside>
   <button v-if="mobileOpen" class="admin-navigation__backdrop" type="button" aria-label="Fermer le menu" @click="mobileOpen = false" />

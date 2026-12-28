@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
+import { normalizeGiftSectionKind } from '#shared/gift-section-kind'
 
 export default defineEventHandler(async (event) => {
   const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
@@ -48,5 +49,11 @@ export default defineEventHandler(async (event) => {
     .where(eq(siteSections.siteId, site.id))
     .orderBy(asc(siteSections.position))
 
-  return { ...details, sections }
+  return {
+    ...details,
+    sections: sections.map(section => ({
+      ...section,
+      kind: normalizeGiftSectionKind(section)
+    }))
+  }
 })

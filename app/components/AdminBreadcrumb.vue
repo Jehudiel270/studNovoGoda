@@ -23,7 +23,7 @@ const items = computed<BreadcrumbItem[]>(() => {
     return [dashboard, { label: 'Sites', to: '/admin/sites' }, { label: 'Modifier le site' }]
   }
 
-  return [dashboard, { label: pageLabels[path] ?? 'Espace d’administration' }]
+  return [dashboard, { label: pageLabels[path] ?? 'Espace de travail' }]
 })
 </script>
 
