@@ -4,7 +4,8 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 
 ## Demandes en cours — accès, liens, comptes et marque
 
-- [ ] **Réparer les URL publiques des sites cadeaux** — supprimer la dépendance fragile à `NUXT_PUBLIC_SITE_URL` pour les liens internes; vérifier « voir », copier, dashboard, liste, édition et liens vers chaque site sur le domaine réel.
+- [x] **Réparer la génération des URL publiques des sites cadeaux** — les liens internes utilisent `/v/:code` et l’origine courante; helper et tests dédiés couvrent l’ouverture et la copie sans dépendre de `NUXT_PUBLIC_SITE_URL`.
+- [ ] **Tester un cadeau déjà publié en production** — ouvrir et vérifier un vrai lien `/v/:code` ainsi que les actions voir/copier depuis un compte autorisé; aucun code cadeau ni session dashboard n’était disponible pour ce contrôle visuel.
 - [x] **Corriger le fil d’Ariane du dashboard** — le faux parent « Espace de travail » est remplacé; le fil d’Ariane traduit les routes réelles et figure sur toutes les pages authentifiées du dashboard.
 - [x] **Créer la gestion des comptes pour le super-administrateur** — liste des comptes avec recherche, filtres, pagination, état et blocage/réactivation; gardes serveur, protections anti-verrouillage et tests d’autorisation.
 - [x] **Déléguer le scope de gestion des comptes** — les administrateurs autorisés ne peuvent attribuer que les scopes qu’ils possèdent, sans privilèges super-admin ni auto-élévation.
@@ -14,7 +15,7 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [x] **Étendre les typographies des sites créés** — quatorze paires locales avec aperçu « STUDNOVOGODA » dans la création, l’édition et le dashboard, sans retirer le choix par défaut.
 - [x] **Intégrer Orbitron au choix de typographie** — graisses 400/500/600/700/800/900 chargées localement, aperçu « STUDNOVOGODA », poids 900 pour les titres, choix facultatif.
 - [x] **Appliquer la marque STUDNOVOGODA** — logo utilisé sur le site, titre, favicon, métadonnées SEO/Open Graph et interfaces actualisées.
-- [ ] **Vérifier, livrer et déployer** — tests ciblés de liens, scopes, bannissement, invitations, langues et polices; typecheck, lint, build, vérification responsive en clair/sombre, push puis confirmation du déploiement et des liens publics.
+- [x] **Vérifier, livrer et déployer** — 30 tests ciblés, ESLint, typecheck, build et `git diff --check` réussis; commit `d097269` poussé sur `main`, statut Vercel réussi; accueil vérifié en 1280×800 et 390×844, en clair/sombre, avec scrollbar bleue et sans débordement. Connexion, inscription et confidentialité répondent en production; les parcours admin authentifiés et un vrai lien cadeau restent à contrôler avec un compte/code disponible.
 
 ## Fondations
 
