@@ -72,7 +72,6 @@ async function copyRecoveryCodes() {
 <template>
   <main class="security-page">
     <section class="security-card surface">
-      <NuxtLink to="/admin" class="security-back">← Tableau de bord</NuxtLink>
       <p class="eyebrow">SÉCURITÉ DU COMPTE</p>
       <h1 class="serif">Double authentification</h1>
       <p v-if="status?.enabled">

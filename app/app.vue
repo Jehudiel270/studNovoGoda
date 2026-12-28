@@ -12,6 +12,6 @@ const showAdminNavigation = computed(() =>
   <UApp>
     <NuxtPage />
     <AdminNavigation v-if="showAdminNavigation" />
-    <ColorModeToggle />
+    <ColorModeToggle v-if="!showAdminNavigation" />
   </UApp>
 </template>

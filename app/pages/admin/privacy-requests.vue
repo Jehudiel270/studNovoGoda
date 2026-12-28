@@ -69,7 +69,6 @@ onMounted(() => {
 <template>
   <main class="privacy-admin">
     <header class="admin-header">
-      <NuxtLink to="/admin" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour au dashboard</NuxtLink>
       <span>ESPACE SUPER-ADMIN</span>
     </header>
     <section class="admin-content">
@@ -99,5 +98,6 @@ onMounted(() => {
 
 <style scoped>
 .privacy-admin{min-height:100vh;background:var(--page);color:var(--ink)}.admin-header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:.9rem clamp(1rem,5vw,4rem);border-bottom:1px solid var(--line);background:var(--panel-solid)}.admin-header>span{color:var(--gold);font-size:.55rem;letter-spacing:.16em}.back-link{display:inline-flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.63rem}.back-link :deep(svg){width:.85rem}.admin-content{width:min(54rem,100%);margin:0 auto;padding:clamp(1.6rem,5vw,3rem) 1rem}.eyebrow{margin:0;color:var(--gold);font-size:.58rem;font-weight:700;letter-spacing:.16em}h1{margin:.45rem 0;font-size:clamp(2rem,6vw,3.4rem);font-weight:500}h1 em{color:var(--gold-bright)}.intro{max-width:42rem;color:var(--muted);font-size:.69rem;line-height:1.65}.request-list{display:grid;gap:.7rem;margin-top:1.3rem}.request-card{display:grid;gap:.55rem;padding:1rem}.request-card>header{display:flex;align-items:center;justify-content:space-between;gap:.65rem}.request-card>header>div{display:grid;gap:.3rem}.request-kind,.status{width:max-content;padding:.25rem .45rem;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.54rem}.request-card strong{font-size:.72rem}.status--pending{color:var(--gold)}.status--processing{color:#6288a9}.status--completed{color:var(--green)}.request-meta,.request-details{margin:0;color:var(--muted);font-size:.63rem;line-height:1.5}.request-card small{color:var(--muted);font-size:.55rem}.request-card footer{display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap}.primary-button,.quiet-button{min-height:2.3rem;padding:.48rem .7rem;border:1px solid var(--line);border-radius:.6rem;background:var(--gold);color:#18150f;font-size:.6rem;font-weight:650;cursor:pointer}.quiet-button{background:transparent;color:var(--ink)}button:disabled{opacity:.5;cursor:wait}.state{padding:1rem;color:var(--muted);font-size:.68rem}.feedback{padding:.7rem;border:1px solid var(--line);border-radius:.6rem;font-size:.63rem}.feedback--error{color:var(--danger)}.feedback--success{color:var(--green)}
+.primary-button{background:var(--primary-color);color:#fff}.status--pending{color:var(--primary-color)}.status--processing{color:var(--muted)}
 @media(max-width:600px){.request-card>header{align-items:flex-start}.request-card footer>*{flex:1}}
 </style>

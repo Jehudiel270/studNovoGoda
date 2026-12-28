@@ -77,7 +77,6 @@ function resetDefaults() {
 <template>
   <main class="new-year-page">
     <header class="new-year-header">
-      <NuxtLink to="/admin" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour au tableau de bord</NuxtLink>
       <span>EXPÉRIENCE NOUVEL AN</span>
     </header>
 

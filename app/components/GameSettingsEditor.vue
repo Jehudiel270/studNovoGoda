@@ -184,18 +184,18 @@ function colorRgbChannels(color: string) {
 </template>
 
 <style scoped>
-.game-settings{display:grid;gap:.8rem;margin-top:1rem;padding:1rem;border:1px solid rgba(0,102,255,.18);border-radius:.9rem;background:linear-gradient(145deg,rgba(0,102,255,.055),rgba(7,9,15,.2))}
+.game-settings{display:grid;gap:.8rem;margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:.9rem;background:var(--panel);color:var(--ink)}
 .game-settings__heading{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
 .game-settings__eyebrow{margin:0 0 .2rem;color:var(--gold);font-size:.52rem;font-weight:750;letter-spacing:.14em}
 .game-settings__heading h3{margin:0;color:var(--ink);font-size:.82rem}
 .game-settings__heading>span{color:var(--muted);font-size:.57rem}
 .game-settings__choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-height:27rem;overflow:auto}
-.game-settings__search{display:grid;gap:.35rem;color:#d4d0c8;font-size:.6rem}
+.game-settings__search{display:grid;gap:.35rem;color:var(--muted);font-size:.6rem}
 .game-settings__search .field-control{min-height:2.4rem;font-size:.62rem}
 .game-settings__categories{display:flex;flex-wrap:wrap;gap:.35rem}
 .game-settings__categories button{min-height:2rem;padding:.35rem .6rem;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--muted);font:inherit;font-size:.55rem;cursor:pointer}
-.game-settings__categories button[aria-pressed=true]{border-color:rgba(0,102,255,.45);background:rgba(0,102,255,.1);color:#f0e8d9}
-.game-settings__choice{display:flex;min-width:0;min-height:4rem;align-items:center;gap:.55rem;padding:.6rem;border:1px solid var(--line);border-radius:.7rem;background:rgba(7,9,15,.24);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.game-settings__categories button[aria-pressed=true]{border-color:rgba(0,102,255,.45);background:rgba(0,102,255,.1);color:var(--ink)}
+.game-settings__choice{display:flex;min-width:0;min-height:4rem;align-items:center;gap:.55rem;padding:.6rem;border:1px solid var(--line);border-radius:.7rem;background:var(--panel-solid);color:var(--ink);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
 .game-settings__choice:hover{transform:translateY(-1px);border-color:rgba(0,102,255,.42)}
 .game-settings__choice--selected{border-color:rgba(0,102,255,.56);background:rgba(0,102,255,.08)}
 .game-settings__choice>:deep(svg:first-child){width:1rem;flex:none;color:var(--gold)}
@@ -209,12 +209,12 @@ function colorRgbChannels(color: string) {
 .game-settings__activity-setting{display:grid;gap:.35rem;font-size:.62rem}
 .game-settings__activity-setting .field-control{min-height:2.55rem;font-size:.62rem}
 .game-settings__hint{margin:0;color:var(--muted);font-size:.58rem;line-height:1.45}
-.game-settings__empty{margin:0;color:#e0b2a1;font-size:.6rem;line-height:1.5}
-.game-settings__preview{display:grid;gap:.6rem;padding:.75rem;border:1px solid rgba(0,102,255,.2);border-radius:.75rem;background:rgba(7,9,15,.3)}
-.game-settings__preview>header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;color:#73a8ff;font-size:.58rem}
-.game-settings__preview>header label{display:flex;align-items:center;gap:.4rem;color:#d4d0c8;font-size:.55rem}
+.game-settings__empty{margin:0;color:var(--muted);font-size:.6rem;line-height:1.5}
+.game-settings__preview{display:grid;gap:.6rem;padding:.75rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}
+.game-settings__preview>header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;color:var(--primary-color);font-size:.58rem}
+.game-settings__preview>header label{display:flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.55rem}
 .game-settings__preview>header .field-control{min-width:8rem;min-height:2rem;padding:.35rem;font-size:.56rem}
-.game-settings__preview-stage{max-height:34rem;overflow:auto;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(7,9,15,.25)}
+.game-settings__preview-stage{max-height:34rem;overflow:auto;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:var(--page-soft)}
 .game-settings__preview-stage :deep(.gift-games){max-width:none}
 @media(max-width:600px){.game-settings{padding:.75rem}.game-settings__choices,.game-settings__parameters{grid-template-columns:1fr}}
 @media(max-width:440px){.game-settings__preview>header{align-items:stretch;flex-direction:column}.game-settings__preview>header label{align-items:stretch;flex-direction:column}}

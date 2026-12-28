@@ -28,6 +28,9 @@
   --ink: #f5f9ff;
   --muted: #9fb8d9;
   --line: rgba(115, 168, 255, 0.18);
+  --surface-start: rgba(13, 29, 54, .96);
+  --surface-end: rgba(8, 18, 37, .98);
+  --field-background: rgba(4, 11, 24, .55);
   --gold: #0066ff;
   --gold-bright: #73a8ff;
   --scrollbar-accent: var(--gold-bright);
@@ -110,7 +113,7 @@ a { color: inherit; text-decoration: none; }
 ::selection { color: #14131a; background: var(--gold-bright); }
 
 :focus-visible {
-  outline: 2px solid var(--gold-bright);
+  outline: 2px solid var(--primary-color);
   outline-offset: 3px;
 }
 
@@ -130,12 +133,15 @@ html[data-color-mode="light"] {
   --ink: #0b1f3a;
   --muted: #3f5f86;
   --line: rgba(0, 102, 255, .18);
-  --gold: #0066ff;
-  --gold-bright: #73a8ff;
+  --surface-start: #ffffff;
+  --surface-end: #f2f7ff;
+  --field-background: #ffffff;
+  --gold: #0058d8;
+  --gold-bright: #0058d8;
   --scrollbar-accent: #0066ff;
   --scrollbar-track: #eef6ff;
   --primary-color: #0066ff;
-  --rose: #73a8ff;
+  --rose: #0066ff;
   --green: #197d69;
   --danger: #b83f50;
   --shadow: 0 24px 70px rgba(20, 60, 110, .12);
@@ -189,8 +195,225 @@ select option {
 }
 
 select:focus-visible {
-  outline: 2px solid var(--gold-bright);
+  outline: 2px solid var(--primary-color);
   outline-offset: 2px;
+}
+
+html[data-color-mode="light"] body[data-admin-route] :is(
+  .invite-topbar,
+  .edit-topbar,
+  .wizard-topbar,
+  .replies-topbar,
+  .new-year-header,
+  .letters-admin__topbar,
+  .media-header,
+  .admin-header
+) {
+  background: color-mix(in srgb, var(--panel-solid) 96%, transparent);
+  color: var(--muted);
+}
+
+html[data-color-mode="light"] body[data-admin-route] :is(
+  .field-control,
+  .invite-page input:not([type="checkbox"]):not([type="radio"]),
+  .invite-page select,
+  .edit-page input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .edit-page select,
+  .wizard-page input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .wizard-page select,
+  .letters-admin textarea,
+  .search-control,
+  .filter-control
+) {
+  background-color: var(--field-background);
+  color: var(--ink);
+}
+
+html[data-color-mode="light"] body[data-admin-route] :is(
+  .back-link,
+  .pending-badge,
+  .reply-status,
+  .reply-message,
+  .message-state,
+  .permission-chip,
+  .letters-admin__entry textarea,
+  .chapter-content-heading > span,
+  .field-label,
+  .field-label-title
+) {
+  color: var(--ink);
+}
+
+html[data-color-mode="light"] body[data-admin-route] :is(.primary-button, button.primary-button, a.primary-button) {
+  background-color: var(--primary-color);
+  color: #fff;
+}
+
+html[data-color-mode="light"] body[data-admin-route] :is(
+  .new-year-header > span,
+  .new-year-content h1 em,
+  .setting-group summary svg,
+  .range-control output,
+  .settings-actions p,
+  .guestbook-panel > header > svg,
+  .guestbook-entry span,
+  .empty-selection svg,
+  .letters-admin h1 em,
+  .letters-admin__eyebrow,
+  .section-summary small,
+  .status-chip--draft,
+  .row-menu--primary,
+  .status-pending
+) {
+  color: var(--primary-color);
+}
+
+body[data-admin-route] :is(
+  .back-link,
+  .letters-admin__back,
+  .field-label,
+  .field-label-title,
+  .reply-message,
+  .message-state,
+  .permission-chip,
+  .state-card
+) {
+  color: var(--ink);
+}
+
+body[data-admin-route] :is(
+  .pending-badge,
+  .new-year-header > span,
+  .new-year-content h1 em,
+  .letters-admin__eyebrow,
+  .letters-admin h1 em,
+  .section-summary small,
+  .range-control output,
+  .settings-actions p
+) {
+  color: var(--primary-color);
+}
+
+body[data-admin-route] .reply-status:not(.reply-status--approved):not(.reply-status--hidden),
+body[data-admin-route] .status-pending {
+  color: var(--primary-color);
+}
+
+body[data-admin-route] :is(
+  .field-control,
+  .letters-admin__entry textarea,
+  .edit-actions,
+  .section-editor__details > summary
+) {
+  background-color: var(--field-background);
+  color: var(--ink);
+}
+
+body[data-admin-route] :is(.wizard-page, .edit-page) :is(
+  .step-panel,
+  .section-choice,
+  .chapter-details,
+  .audio-preview,
+  .gallery-layout-fieldset,
+  .review-card,
+  .letter-meanings-editor,
+  .letter-meaning-card,
+  .travel-editor,
+  .travel-editor__stop,
+  .section-add,
+  .recipient-link,
+  .music-settings,
+  .upload-status,
+  .audio-track-card,
+  .video-library__item,
+  .gallery-editor,
+  .section-letter-editor,
+  .section-travel-editor,
+  .section-travel-editor__stop,
+  .gallery-admin-item,
+  .gallery-picker__item,
+  .media-view-switch,
+  .gallery-caption-details,
+  .edit-actions
+) {
+  border-color: var(--line);
+  background-color: var(--panel);
+  color: var(--ink);
+}
+
+body[data-admin-route] :is(.wizard-page, .edit-page) :is(
+  .back-link,
+  .draft-indicator,
+  .wizard-heading > p:last-child,
+  .stepper-step,
+  .stepper-step--active,
+  .wizard-summary,
+  .wizard-summary strong,
+  .wizard-summary span,
+  .panel-title p,
+  .field-label-title,
+  .required-legend,
+  .field-help,
+  .chapter-details > p,
+  .music-note,
+  .music-upload-progress,
+  .review-heading small,
+  .travel-editor > header h3,
+  .travel-editor > header p,
+  .travel-editor__stop > header,
+  .travel-editor .icon-button,
+  .edit-status,
+  .edit-page .field-label,
+  .section-summary small,
+  .icon-button,
+  .enable-toggle,
+  .state-card,
+  .media-item strong,
+  .audio-library h3,
+  .audio-track-picker h3,
+  .video-library h3,
+  .video-library__details > strong,
+  .audio-track-card,
+  .upload-status,
+  .gallery-editor h3,
+  .section-letter-editor h3,
+  .section-travel-editor h3,
+  .section-travel-editor__stop > header,
+  .gallery-picker__item,
+  .media-view-switch button,
+  .media-item-details summary,
+  .gallery-caption-details summary
+) {
+  color: var(--ink);
+}
+
+body[data-admin-route] :is(.wizard-page, .edit-page) :is(
+  .draft-indicator,
+  .stepper-step--active,
+  .wizard-heading h1 em,
+  .wizard-summary strong,
+  .section-summary small,
+  .media-view-switch button[aria-pressed="true"],
+  .media-item-details summary,
+  .gallery-caption-details summary
+) {
+  color: var(--primary-color);
+}
+
+body[data-admin-route] :is(.wizard-page, .edit-page) :is(
+  .required-mark,
+  .section-remove,
+  .travel-editor__remove,
+  .media-item .icon-button,
+  .video-library__item > .icon-button,
+  .gallery-admin-actions .icon-button:last-child,
+  .danger-button
+) {
+  color: var(--danger);
+}
+
+body[data-admin-route] :is(.wizard-page, .edit-page) :is(.edit-status, .save-success, .success-message) {
+  color: var(--green);
 }
 
 html[data-effects="reduced"] *,
@@ -219,7 +442,7 @@ html[data-effects="reduced"] *::after {
 .surface {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: linear-gradient(145deg, rgba(33, 37, 51, .88), rgba(20, 23, 32, .9));
+  background: linear-gradient(145deg, var(--surface-start), var(--surface-end));
   box-shadow: var(--shadow);
 }
 
@@ -247,7 +470,7 @@ html[data-effects="reduced"] *::after {
 .quiet-button:hover { border-color: rgba(115,168,255,.35); background: rgba(255,255,255,.06); }
 .primary-button:disabled, .quiet-button:disabled { cursor: not-allowed; opacity: .5; transform: none; }
 
-.field-label { display: grid; gap: .48rem; color: #d8d2c8; font-size: .78rem; font-weight: 600; }
+.field-label { display: grid; gap: .48rem; color: var(--ink); font-size: .78rem; font-weight: 600; }
 .field-control {
   width: 100%;
   min-height: 2.85rem;
@@ -255,7 +478,7 @@ html[data-effects="reduced"] *::after {
   border: 1px solid var(--line);
   border-radius: .72rem;
   outline: none;
-  background: rgba(7, 9, 15, .55);
+  background: var(--field-background);
   color: var(--ink);
   transition: border-color .16s ease, box-shadow .16s ease;
 }

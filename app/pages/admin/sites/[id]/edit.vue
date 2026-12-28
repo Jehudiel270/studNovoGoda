@@ -996,7 +996,6 @@ async function loadLetterDefaults() {
 <template>
   <main class="edit-page">
     <header class="edit-topbar">
-      <NuxtLink to="/admin" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour au studio</NuxtLink>
     <span v-if="site" class="edit-status" :class="{ 'edit-status--published': site.status === 'published', 'edit-status--suspended': site.status === 'suspended' }"><i />{{ site.status === 'published' ? 'Site publié' : site.status === 'suspended' ? 'Site suspendu' : 'Brouillon' }}</span>
     </header>
 
@@ -1405,7 +1404,7 @@ async function loadLetterDefaults() {
         <p v-if="saveError" class="form-error" role="alert">{{ saveError }}</p>
         <p v-if="saved" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />Modifications enregistrées.</p>
         <footer class="edit-actions">
-          <NuxtLink to="/admin" class="quiet-button">Annuler</NuxtLink>
+          <NuxtLink to="/admin/sites" class="quiet-button">Annuler</NuxtLink>
           <button type="submit" class="primary-button" :disabled="saving"><UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" :class="{ spin: saving }" />{{ saving ? 'Enregistrement…' : 'Enregistrer les modifications' }}</button>
         </footer>
       </form>

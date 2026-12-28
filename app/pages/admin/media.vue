@@ -76,7 +76,6 @@ onMounted(() => {
 <template>
   <main class="media-admin">
     <header class="media-header">
-      <NuxtLink to="/admin" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour au dashboard</NuxtLink>
       <span>MÉDIATHÈQUE</span>
     </header>
     <section class="media-content">

@@ -870,7 +870,6 @@ async function copyRecipientPassword() {
 <template>
   <main class="wizard-page">
     <header class="wizard-topbar">
-      <NuxtLink to="/admin" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour au studio</NuxtLink>
       <div class="draft-indicator"><i />{{ createdSite ? 'Brouillon créé' : createdDraft ? 'Finalisation en cours' : 'Création en cours' }}</div>
     </header>
 
@@ -926,7 +925,7 @@ async function copyRecipientPassword() {
           </div>
           <div class="created-actions">
             <NuxtLink :to="`/admin/sites/${createdSite.id}/edit`" class="primary-button"><UIcon name="i-lucide-pencil-line" />Modifier les chapitres</NuxtLink>
-            <NuxtLink to="/admin" class="quiet-button"><UIcon name="i-lucide-layout-dashboard" />Voir mes sites</NuxtLink>
+            <NuxtLink to="/admin/sites" class="quiet-button"><UIcon name="i-lucide-panels-top-left" />Voir mes sites</NuxtLink>
           </div>
         </div>
 
