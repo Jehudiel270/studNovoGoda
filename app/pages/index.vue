@@ -19,6 +19,7 @@ useSeoMeta({
         <NuxtLink to="/confidentialite">Confidentialité</NuxtLink>
       </nav>
       <div class="public-home__header-actions">
+        <ColorModeToggle embedded />
         <NuxtLink to="/admin/login" class="public-home__login"><UIcon name="i-lucide-log-in" />Se connecter</NuxtLink>
         <a href="#features" class="public-home__cta">Découvrir <UIcon name="i-lucide-arrow-down" /></a>
       </div>
@@ -82,6 +83,6 @@ useSeoMeta({
 .public-home__features{display:grid;width:min(78rem,100%);grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:clamp(2.5rem,8vw,5rem) auto 0}.public-home__features article{display:flex;gap:.8rem;padding:1.1rem;border:1px solid var(--line);border-radius:.95rem;background:rgba(10,23,48,.24)}.public-home__features article> :deep(svg){width:1.25rem;flex:none;color:var(--home-blue-soft)}.public-home__features h2{margin:0;color:var(--ink);font-size:.78rem}.public-home__features p{margin:.35rem 0 0;color:var(--muted);font-size:.64rem;line-height:1.55}
 .public-home__footer{display:flex;width:min(78rem,100%);align-items:center;justify-content:space-between;gap:1rem;margin:2.2rem auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.61rem}.privacy-link{color:var(--home-blue-soft);text-decoration:underline;text-underline-offset:.22em}
 @keyframes home-pulse{50%{transform:scale(1.08);opacity:.55}}
-@media(max-width:760px){.public-home{padding-top:1.2rem}.public-home__header{top:.45rem;align-items:center;padding-right:3.1rem}.public-home__header nav{display:none}.public-home__header-actions{margin-left:auto}.public-home__cta{display:none}.public-home__login{min-height:2.15rem;padding:.38rem .55rem;font-size:.58rem}.public-home__hero{grid-template-columns:1fr}.public-home__hero-actions{align-items:stretch;flex-direction:column}.public-home__hero-login,.public-home__hero-secondary{width:100%}.public-home__visual{min-height:20rem}.public-home__art{grid-template-columns:1fr}.public-home__2d{max-width:7rem}.public-home__3d{max-width:11rem}.public-home__features{grid-template-columns:1fr}.public-home__footer{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.public-home{padding-top:1.2rem}.public-home__header{top:.45rem;align-items:center}.public-home__header nav{display:none}.public-home__header-actions{margin-left:auto}.public-home__cta{display:none}.public-home__login{min-height:2.15rem;padding:.38rem .55rem;font-size:.58rem}.public-home__hero{grid-template-columns:1fr}.public-home__hero-actions{align-items:stretch;flex-direction:column}.public-home__hero-login,.public-home__hero-secondary{width:100%}.public-home__visual{min-height:20rem}.public-home__art{grid-template-columns:1fr}.public-home__2d{max-width:7rem}.public-home__3d{max-width:11rem}.public-home__features{grid-template-columns:1fr}.public-home__footer{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.public-home__orb{animation:none}}
 </style>
