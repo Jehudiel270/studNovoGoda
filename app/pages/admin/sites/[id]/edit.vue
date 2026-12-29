@@ -4,7 +4,18 @@ import { DEFAULT_INTRO_ANIMATION, isIntroAnimation, type IntroAnimation } from '
 import { DEFAULT_GIFT_DESIGN_SETTINGS, normalizeGiftDesignSettings, type GiftDesignSettings } from '#shared/gift-design'
 import { GIFT_THEME_CHOICES } from '#shared/gift-themes'
 import { normalizeGiftGameSettings, type GiftGameSettings } from '#shared/game-experience'
-import { lettersForName, normalizeGiftLetterMeanings, resolveGiftLetterMeanings } from '#shared/letter-experience'
+import {
+  lettersForName,
+  normalizeGiftLetterMeanings,
+  normalizeLetterExperienceStyle,
+  resolveGiftLetterMeanings,
+  type LetterExperienceStyle
+} from '#shared/letter-experience'
+import {
+  DEFAULT_GIFT_NAVIGATION_POSITION,
+  normalizeGiftNavigationPosition,
+  type GiftNavigationPosition
+} from '#shared/gift-navigation'
 import { normalizeGiftTravelStops, type GiftTravelStop, type PublicGiftTravelStop } from '#shared/travel-experience'
 import { validateSiteMediaUpload } from '#shared/site-media-upload'
 import { publicSiteUrl } from '~/utils/site-url'
@@ -34,6 +45,8 @@ type EditableSection = {
     designSettings?: GiftDesignSettings
     galleryItems?: GiftGallerySelection[]
     letterMeanings?: Record<string, string>
+    letterExperienceStyle?: LetterExperienceStyle
+    navigationPosition?: GiftNavigationPosition
     travelStops?: GiftTravelStop[]
     galleryLayout?: GalleryLayout
   }
@@ -183,6 +196,12 @@ const designSettings = computed<GiftDesignSettings>({
     if (homeSection.value) homeSection.value.content.designSettings = value
   }
 })
+const navigationPosition = computed<GiftNavigationPosition>({
+  get: () => normalizeGiftNavigationPosition(homeSection.value?.content.navigationPosition ?? DEFAULT_GIFT_NAVIGATION_POSITION),
+  set: (value) => {
+    if (homeSection.value) homeSection.value.content.navigationPosition = value
+  }
+})
 const gamesSection = computed(() => sections.value.find(section => section.kind === 'games'))
 const gameSettings = computed<GiftGameSettings>({
   get: () => normalizeGiftGameSettings(gamesSection.value?.content.gameSettings),
@@ -247,11 +266,13 @@ async function loadSite() {
       section.content.html = typeof section.content.html === 'string' ? section.content.html : ''
       if (section.kind === 'home') {
         section.content.designSettings = normalizeGiftDesignSettings(section.content.designSettings ?? DEFAULT_GIFT_DESIGN_SETTINGS)
+        section.content.navigationPosition = normalizeGiftNavigationPosition(section.content.navigationPosition)
       }
       if (section.kind === 'gallery') {
         section.content.galleryItems = normalizeGiftGalleryItems(section.content.galleryItems)
       }
       if (section.kind === 'letters') {
+        section.content.letterExperienceStyle = normalizeLetterExperienceStyle(section.content.letterExperienceStyle)
         section.content.letterMeanings = resolveGiftLetterMeanings(
           loaded.recipientName,
           section.content.letterMeanings,
@@ -1021,7 +1042,7 @@ async function loadLetterDefaults() {
           <header class="card-heading"><span>01</span><div><h2>Destinataire et ambiance</h2><p>Le ton, le thème et la typographie du site.</p></div></header>
           <p class="required-legend"><span aria-hidden="true">*</span> Champ obligatoire</p>
           <div class="field-grid">
-            <label class="field-label"><span>Prénom <span class="required-mark" aria-label="Obligatoire">*</span></span><input v-model="site.recipientName" class="field-control" required maxlength="120"></label>
+            <label class="field-label"><span>Prénom et nom <span class="required-mark" aria-label="Obligatoire">*</span></span><input v-model="site.recipientName" class="field-control" autocomplete="name" required maxlength="120"></label>
             <label class="field-label"><span>Nom affiché <span class="required-mark" aria-label="Obligatoire">*</span></span><input v-model="site.displayName" class="field-control" required maxlength="160"></label>
             <label class="field-label">Genre grammatical
               <select v-model="site.recipientGender" class="field-control"><option value="unspecified">Ne pas préciser</option><option value="female">Féminin</option><option value="male">Masculin</option><option value="nonbinary">Neutre</option></select>
@@ -1083,6 +1104,7 @@ async function loadLetterDefaults() {
 
         <section v-if="activeTab === 'design'" class="edit-card surface">
           <header class="card-heading"><span>02</span><div><h2>Direction artistique et ouverture</h2><p>Les réglages sont conservés avec l’accueil et appliqués au site publié après enregistrement.</p></div></header>
+          <GiftNavigationPositionPicker v-model="navigationPosition" :disabled="saving" />
           <GiftDesignStudio v-model:animation="site.introAnimation" v-model:settings="designSettings" />
         </section>
 
@@ -1196,6 +1218,11 @@ async function loadLetterDefaults() {
             </section>
             <label v-if="section.kind === 'letter'" class="field-label">Signature facultative<input v-model="section.content.signature" class="field-control" maxlength="120"></label>
             <section v-if="section.kind === 'letters'" class="section-letter-editor">
+              <LetterExperienceStylePicker
+                :model-value="normalizeLetterExperienceStyle(section.content.letterExperienceStyle)"
+                :disabled="saving"
+                @update:model-value="section.content.letterExperienceStyle = $event"
+              />
               <header><div><h3>Significations personnalisées</h3><p>Modifiez les valeurs appliquées à ce prénom et ce nom ; le dictionnaire commun reste inchangé.</p></div><span>{{ sectionLetterEntries(section).length }} lettre{{ sectionLetterEntries(section).length === 1 ? '' : 's' }}</span></header>
               <p v-if="letterDefaultsError" class="field-help" role="status">{{ letterDefaultsError }}</p>
               <div class="section-letter-editor__grid">
@@ -1208,6 +1235,7 @@ async function loadLetterDefaults() {
                 v-if="site"
                 :name="site.recipientName"
                 :meanings="(section.content.letterMeanings as Record<string, string>)"
+                :variant="normalizeLetterExperienceStyle(section.content.letterExperienceStyle)"
                 :style="{
                   '--gift-primary': designSettings.primaryColor,
                   '--gift-secondary': designSettings.secondaryColor,
@@ -1409,7 +1437,7 @@ async function loadLetterDefaults() {
         <p v-if="saveError" class="form-error" role="alert">{{ saveError }}</p>
         <p v-if="saved" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />Modifications enregistrées.</p>
         <footer class="edit-actions">
-          <NuxtLink to="/admin/sites" class="quiet-button">Annuler</NuxtLink>
+          <NuxtLink to="/admin#sites" class="quiet-button">Annuler</NuxtLink>
           <button type="submit" class="primary-button" :disabled="saving"><UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" :class="{ spin: saving }" />{{ saving ? 'Enregistrement…' : 'Enregistrer les modifications' }}</button>
         </footer>
       </form>

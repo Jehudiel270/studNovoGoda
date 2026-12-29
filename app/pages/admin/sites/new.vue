@@ -6,7 +6,19 @@ import { GALLERY_LAYOUT_CHOICES, normalizeGalleryLayout, type GalleryLayout } fr
 import { DEFAULT_GIFT_DESIGN_SETTINGS, normalizeGiftDesignSettings, type GiftDesignSettings } from '#shared/gift-design'
 import { GIFT_THEME_CHOICES } from '#shared/gift-themes'
 import { htmlToPlainText } from '#shared/rich-text'
-import { lettersForName, normalizeGiftLetterMeanings, resolveGiftLetterMeanings } from '#shared/letter-experience'
+import {
+  DEFAULT_LETTER_EXPERIENCE_STYLE,
+  lettersForName,
+  normalizeGiftLetterMeanings,
+  normalizeLetterExperienceStyle,
+  resolveGiftLetterMeanings,
+  type LetterExperienceStyle
+} from '#shared/letter-experience'
+import {
+  DEFAULT_GIFT_NAVIGATION_POSITION,
+  normalizeGiftNavigationPosition,
+  type GiftNavigationPosition
+} from '#shared/gift-navigation'
 import { isSecureGiftImageUrl, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { MAX_SITE_MEDIA_BYTES, validateSiteMediaUpload } from '#shared/site-media-upload'
 import { z } from 'zod'
@@ -80,6 +92,8 @@ const videosUploading = ref(false)
 const letterDefaults = ref<Record<string, string>>({})
 const letterOverrides = ref<Record<string, string>>({})
 const letterDefaultsError = ref('')
+const letterExperienceStyle = ref<LetterExperienceStyle>(DEFAULT_LETTER_EXPERIENCE_STYLE)
+const navigationPosition = ref<GiftNavigationPosition>(DEFAULT_GIFT_NAVIGATION_POSITION)
 type TravelStopDraft = { title: string, location: string, date: string, html: string, mediaId?: string, mediaUrl?: string }
 const travelStops = ref<TravelStopDraft[]>([{ title: '', location: '', date: '', html: '', mediaUrl: '' }])
 const travelImageSelections = ref<Record<number, string>>({})
@@ -103,7 +117,7 @@ const form = reactive({
   tone: 'warm',
   formality: 'informal',
   timezone: 'Europe/Paris',
-  sectionSlugs: ['accueil', 'lettre', 'voeux', 'jeux', 'surprise', 'reponse'],
+  sectionSlugs: ['accueil', 'lettre', 'lettres', 'voeux', 'jeux', 'surprise', 'reponse'],
   message: '',
   signature: '',
   theme: 'midnight-blue',
@@ -154,7 +168,7 @@ function setDraft(value: Record<string, unknown>) {
   for (const field of fields) {
     if (field in value) Object.assign(form, { [field]: value[field] })
   }
-  if (!Array.isArray(form.sectionSlugs)) form.sectionSlugs = ['accueil', 'lettre']
+  if (!Array.isArray(form.sectionSlugs)) form.sectionSlugs = ['accueil', 'lettre', 'lettres']
   form.sectionSlugs = form.sectionSlugs.filter(slug => sectionOptions.some(section => section.slug === slug))
   if (!form.sectionSlugs.includes('accueil')) form.sectionSlugs.unshift('accueil')
   if (!GIFT_THEME_CHOICES.some(theme => theme.value === form.theme)) form.theme = 'midnight-blue'
@@ -193,6 +207,8 @@ function restoreDraft() {
           mediaUrl: z.string().optional()
         })).optional(),
         designSettings: z.unknown().optional(),
+        navigationPosition: z.enum(['bottom', 'top']).optional(),
+        letterExperienceStyle: z.enum(['annif-rea', 'claude-zip']).optional(),
         signature: z.string(),
         theme: z.string(),
         typography: z.string(),
@@ -205,6 +221,8 @@ function restoreDraft() {
       }
       musicEnabled.value = valid.data.musicEnabled ?? valid.data.sectionSlugs.includes('musique')
       setDraft(valid.data)
+      navigationPosition.value = normalizeGiftNavigationPosition(valid.data.navigationPosition)
+      letterExperienceStyle.value = normalizeLetterExperienceStyle(valid.data.letterExperienceStyle)
       if (valid.data.sectionContent) Object.assign(sectionContent, valid.data.sectionContent)
       if (valid.data.letterOverrides) letterOverrides.value = valid.data.letterOverrides
       if (valid.data.travelStops) travelStops.value = valid.data.travelStops
@@ -243,7 +261,7 @@ function persistDraft() {
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ ...form, musicEnabled: musicEnabled.value, sectionContent, gameSettings: gameSettings.value, galleryLayout: galleryLayout.value, designSettings: designSettings.value, letterOverrides: letterOverrides.value, travelStops: travelStops.value }))
+      localStorage.setItem(draftKey, JSON.stringify({ ...form, musicEnabled: musicEnabled.value, sectionContent, gameSettings: gameSettings.value, galleryLayout: galleryLayout.value, designSettings: designSettings.value, navigationPosition: navigationPosition.value, letterExperienceStyle: letterExperienceStyle.value, letterOverrides: letterOverrides.value, travelStops: travelStops.value }))
       draftMessage.value = 'Progression enregistrée sur cet appareil. Le mot de passe reste uniquement en mémoire.'
     } catch {
       draftMessage.value = 'La sauvegarde locale a échoué. Vérifiez l’espace disponible puis réessayez.'
@@ -251,7 +269,7 @@ function persistDraft() {
   }, 450)
 }
 
-watch([() => form, musicEnabled, () => sectionContent, gameSettings, galleryLayout, designSettings, letterOverrides, travelStops], persistDraft, { deep: true })
+watch([() => form, musicEnabled, () => sectionContent, gameSettings, galleryLayout, designSettings, navigationPosition, letterExperienceStyle, letterOverrides, travelStops], persistDraft, { deep: true })
 
 onMounted(() => {
   restoreDraft()
@@ -410,11 +428,14 @@ function buildSections(includeMedia: boolean) {
       : []
 
     const content: Record<string, unknown> = slug === 'accueil'
-      ? { designSettings: designSettings.value }
+      ? { designSettings: designSettings.value, navigationPosition: navigationPosition.value }
       : slug === 'lettre'
         ? { html: form.message, signature: form.signature.trim() }
         : slug === 'lettres'
-          ? { letterMeanings: activeLetterMeanings.value }
+          ? {
+              letterMeanings: activeLetterMeanings.value,
+              letterExperienceStyle: letterExperienceStyle.value
+            }
           : slug === 'voyage'
             ? { travelStops: normalizeGiftTravelStops(stops) }
             : slug === 'galerie'
@@ -926,7 +947,7 @@ async function copyRecipientPassword() {
           </div>
           <div class="created-actions">
             <NuxtLink :to="`/admin/sites/${createdSite.id}/edit`" class="primary-button"><UIcon name="i-lucide-pencil-line" />Modifier les chapitres</NuxtLink>
-            <NuxtLink to="/admin/sites" class="quiet-button"><UIcon name="i-lucide-panels-top-left" />Voir mes sites</NuxtLink>
+            <NuxtLink to="/admin#sites" class="quiet-button"><UIcon name="i-lucide-panels-top-left" />Voir mes sites</NuxtLink>
           </div>
         </div>
 
@@ -939,8 +960,8 @@ async function copyRecipientPassword() {
 
             <p class="required-legend"><span aria-hidden="true">*</span> Obligatoire</p>
             <div class="form-grid">
-              <label class="field-label"><span class="field-label-title">Prénom <span class="required-mark" aria-label="Obligatoire">*</span></span>
-                <input v-model="form.recipientName" class="field-control" autocomplete="given-name" maxlength="120" placeholder="Ex. Camille" required>
+              <label class="field-label"><span class="field-label-title">Prénom et nom <span class="required-mark" aria-label="Obligatoire">*</span></span>
+                <input v-model="form.recipientName" class="field-control" autocomplete="name" maxlength="120" placeholder="Ex. Camille Dupont" required>
               </label>
               <label class="field-label"><span class="field-label-title">Nom affiché sur le site <span class="required-mark" aria-label="Obligatoire">*</span></span>
                 <input v-model="form.displayName" class="field-control" maxlength="160" placeholder="Ex. ma chère Camille" required>
@@ -1008,6 +1029,8 @@ async function copyRecipientPassword() {
                 <UIcon class="section-choice-check" :name="form.sectionSlugs.includes(section.slug) ? 'i-lucide-circle-check' : 'i-lucide-circle'" />
               </button>
             </div>
+
+            <GiftNavigationPositionPicker v-model="navigationPosition" :disabled="Boolean(createdDraft)" />
 
             <details v-if="form.sectionSlugs.includes('algorithmes')" class="chapter-details chapter-details--notice">
               <summary>Page Algorithmes</summary>
@@ -1173,6 +1196,7 @@ async function copyRecipientPassword() {
             <details v-if="form.sectionSlugs.includes('lettres')" class="chapter-details">
               <summary>Composez les lettres · {{ recipientLetters.length }} affichée{{ recipientLetters.length > 1 ? 's' : '' }}</summary>
             <section class="letter-meanings-editor">
+              <LetterExperienceStylePicker v-model="letterExperienceStyle" :disabled="Boolean(createdDraft)" />
               <header><div><h3>Composez les lettres</h3><p>Les valeurs du dictionnaire préremplissent chaque lettre ; remplacez-les uniquement pour ce site.</p></div><NuxtLink to="/admin/letters">Gérer mes valeurs par défaut</NuxtLink></header>
               <p v-if="letterDefaultsError" class="field-help" role="status">{{ letterDefaultsError }}</p>
               <div v-if="recipientLetters.length" class="letter-meanings-grid">
@@ -1188,6 +1212,7 @@ async function copyRecipientPassword() {
                   <LettersExperience
                     :name="form.recipientName"
                     :meanings="activeLetterMeanings"
+                    :variant="letterExperienceStyle"
                     :style="{
                       ...typographyStyles(form.typography),
                       '--gift-primary': designSettings.primaryColor,

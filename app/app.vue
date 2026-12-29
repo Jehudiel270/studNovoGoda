@@ -13,12 +13,13 @@ const showPublicHomeThemeToggle = computed(() => {
   const localizedHomePath = homePath.length > 1 ? homePath.replace(/\/+$/, '') : homePath
   return currentPath === localizedHomePath
 })
+const showGiftSiteControls = computed(() => route.path.split('/').includes('v'))
 </script>
 
 <template>
   <UApp>
     <NuxtPage />
     <AdminNavigation v-if="showAdminNavigation" />
-    <ColorModeToggle v-if="!showAdminNavigation && !showPublicHomeThemeToggle" />
+    <ColorModeToggle v-if="!showAdminNavigation && !showPublicHomeThemeToggle && !showGiftSiteControls" />
   </UApp>
 </template>

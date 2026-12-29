@@ -1,38 +1,18 @@
-import { desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { createError, defineEventHandler } from 'h3'
-import { adminUsers, invitations, siteCreatorAccess, sites } from '../../database/schema'
+import { adminUsers, invitations } from '../../database/schema'
 import { requireAdmin } from '../../utils/admin'
 import { getDatabase } from '../../utils/database'
-import { isCollaboratorInvitation, storedInvitationPermissionsSchema } from '../../../shared/invitation-permissions'
+import { storedInvitationPermissionsSchema } from '../../../shared/invitation-permissions'
 import { hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  const canManageAccounts = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'accounts'))
-  const canManageAllSites = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'sites'))
-  const db = getDatabase()
-  let siteFilter: SQL | undefined
-  if (!canManageAccounts) {
-    if (canManageAllSites) {
-      siteFilter = sql`${invitations.permissions}->>'siteId' IS NOT NULL`
-    } else {
-      const [ownedSites, grants] = await Promise.all([
-        db.select({ id: sites.id }).from(sites).where(eq(sites.ownerId, admin.id)),
-        db.select({ siteId: siteCreatorAccess.siteId, canEdit: siteCreatorAccess.canEdit })
-          .from(siteCreatorAccess)
-          .where(eq(siteCreatorAccess.creatorId, admin.id))
-      ])
-      const editableSiteIds = new Set<string>()
-      for (const site of ownedSites) editableSiteIds.add(site.id)
-      for (const grant of grants) {
-        if (grant.canEdit) editableSiteIds.add(grant.siteId)
-      }
-      if (!editableSiteIds.size) return []
-      siteFilter = inArray(sql<string>`${invitations.permissions}->>'siteId'`, [...editableSiteIds])
-    }
+  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
+    throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas consulter les comptes et permissions.' })
   }
 
-  const rows = await db
+  const rows = await getDatabase()
     .select({
       id: invitations.id,
       inviteeName: invitations.inviteeName,
@@ -47,17 +27,15 @@ export default defineEventHandler(async (event) => {
     })
     .from(invitations)
     .leftJoin(adminUsers, eq(invitations.acceptedBy, adminUsers.id))
-    .where(siteFilter)
     .orderBy(desc(invitations.createdAt))
     .limit(100)
 
   const now = Date.now()
-  return rows.flatMap((row) => {
+  return rows.map((row) => {
     const permissions = storedInvitationPermissionsSchema.safeParse(row.permissions)
     if (!permissions.success) {
       throw createError({ statusCode: 500, statusMessage: 'Les permissions d’une invitation sont invalides.' })
     }
-    if (!canManageAccounts && !isCollaboratorInvitation(permissions.data)) return []
 
     const status = row.revokedAt
       ? 'revoked'
@@ -67,7 +45,7 @@ export default defineEventHandler(async (event) => {
           ? 'expired'
           : 'pending'
 
-    return [{
+    return {
       id: row.id,
       inviteeName: row.inviteeName ?? 'Personne invitée',
       inviteeEmail: row.inviteeEmail,
@@ -79,6 +57,6 @@ export default defineEventHandler(async (event) => {
       revokedAt: row.revokedAt,
       createdAt: row.createdAt,
       status
-    }]
+    }
   })
 })

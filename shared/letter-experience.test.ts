@@ -3,9 +3,17 @@ import test from 'node:test'
 import {
   DEFAULT_GIFT_LETTER_MEANINGS,
   lettersForName,
+  normalizeLetterExperienceStyle,
   normalizeGiftLetterMeanings,
   resolveGiftLetterMeanings
 } from './letter-experience.ts'
+
+test('letter experience defaults to the animated Annif Réa orbit and preserves the ZIP variant', () => {
+  assert.equal(normalizeLetterExperienceStyle(undefined), 'annif-rea')
+  assert.equal(normalizeLetterExperienceStyle('annif-rea'), 'annif-rea')
+  assert.equal(normalizeLetterExperienceStyle('claude-zip'), 'claude-zip')
+  assert.equal(normalizeLetterExperienceStyle('unknown'), 'annif-rea')
+})
 
 test('letter chapters use unique plain A–Z entries and ignore blank values', () => {
   assert.deepEqual(normalizeGiftLetterMeanings({

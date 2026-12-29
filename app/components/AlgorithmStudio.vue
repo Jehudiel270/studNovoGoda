@@ -21,10 +21,12 @@ const props = withDefaults(defineProps<{
   language?: string
   showSelector?: boolean
   showDescription?: boolean
+  effectsOn?: boolean
 }>(), {
   showSelector: true,
   showDescription: true,
-  language: 'fr'
+  language: 'fr',
+  effectsOn: true
 })
 
 const emit = defineEmits<{
@@ -64,6 +66,7 @@ const paramErrors = computed(() => {
 })
 
 const state = ref<RunState>('idle')
+const isBusy = computed(() => ['loading-runtime', 'loading-packages', 'running'].includes(state.value))
 const output = shallowRef<RenderModel>()
 const errorMessage = ref('')
 const hasChanges = ref(false)
@@ -315,10 +318,16 @@ onBeforeUnmount(() => {
     </form>
 
     <p v-if="errorMessage" class="algorithm-studio__error" role="alert">{{ errorMessage }}</p>
-    <AlgorithmOutput v-if="output" :model="output" :playback-speed="selectedMode?.speed ?? 1" />
-    <p class="algorithm-studio__status" role="status" aria-live="polite" :aria-busy="state === 'loading-runtime' || state === 'loading-packages' || state === 'running'">
-      {{ statusMessage }}
-    </p>
+    <div v-if="isBusy" class="algorithm-studio__loader" :class="{ 'algorithm-studio__loader--quiet': !props.effectsOn }" role="status" aria-live="polite" aria-busy="true">
+      <span class="algorithm-studio__loader-scene" aria-hidden="true">
+        <i class="algorithm-studio__loader-orbit algorithm-studio__loader-orbit--outer" />
+        <i class="algorithm-studio__loader-orbit algorithm-studio__loader-orbit--inner" />
+        <UIcon name="i-lucide-heart" class="algorithm-studio__loader-heart" />
+      </span>
+      <span>{{ statusMessage }}</span>
+    </div>
+    <AlgorithmOutput v-else-if="output" :model="output" :playback-speed="selectedMode?.speed ?? 1" />
+    <p v-else class="algorithm-studio__status" role="status" aria-live="polite">{{ statusMessage }}</p>
   </section>
 </template>
 
@@ -342,6 +351,16 @@ onBeforeUnmount(() => {
 .algorithm-studio__param-error { color: var(--danger, #ef8290); font-size: .75rem; }
 .algorithm-studio__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
 .algorithm-studio__status { margin:0; color:var(--muted,#a9a9b5); font-size:.75rem; }
+.algorithm-studio__loader{display:grid;min-height:18rem;place-items:center;align-content:center;gap:1rem;padding:1.5rem;border:1px solid color-mix(in srgb,var(--gift-primary,var(--primary-color,#0066ff)) 24%,transparent);border-radius:1rem;background:radial-gradient(circle at center,color-mix(in srgb,var(--gift-primary,var(--primary-color,#0066ff)) 12%,transparent),color-mix(in srgb,var(--panel-solid,#081225) 94%,transparent) 68%);color:var(--ink,#f8f6fc);font-size:.78rem;text-align:center}
+.algorithm-studio__loader-scene{position:relative;display:grid;width:8rem;aspect-ratio:1;place-items:center}
+.algorithm-studio__loader-orbit{position:absolute;width:100%;height:100%;border:1px solid color-mix(in srgb,var(--gift-primary,var(--primary-color,#0066ff)) 54%,transparent);border-radius:50%;animation:algorithm-loader-orbit 5s linear infinite}
+.algorithm-studio__loader-orbit::after{position:absolute;top:10%;left:50%;width:.55rem;height:.55rem;border-radius:50%;background:var(--gift-secondary,var(--accent-color,#73a8ff));box-shadow:0 0 1rem color-mix(in srgb,var(--gift-secondary,var(--accent-color,#73a8ff)) 65%,transparent);content:""}
+.algorithm-studio__loader-orbit--inner{width:72%;height:72%;border-style:dashed;opacity:.65;animation-direction:reverse;animation-duration:7s}
+.algorithm-studio__loader-orbit--inner::after{top:auto;right:4%;bottom:18%;left:auto;width:.35rem;height:.35rem}
+.algorithm-studio__loader-heart{width:3.25rem;height:3.25rem;color:var(--gift-primary,var(--primary-color,#0066ff));fill:color-mix(in srgb,var(--gift-primary,var(--primary-color,#0066ff)) 18%,transparent);filter:drop-shadow(0 0 1.2rem color-mix(in srgb,var(--gift-primary,var(--primary-color,#0066ff)) 55%,transparent));animation:algorithm-loader-heart 1.15s ease-in-out infinite}
+.algorithm-studio__loader--quiet .algorithm-studio__loader-orbit,.algorithm-studio__loader--quiet .algorithm-studio__loader-heart{animation:none}
+@keyframes algorithm-loader-orbit{to{transform:rotate(1turn)}}
+@keyframes algorithm-loader-heart{0%,100%{transform:scale(.92)}50%{transform:scale(1.12)}}
 .algorithm-studio__run { min-height: 2.8rem; padding: .65rem 1rem; border: 0; border-radius: .72rem; background: linear-gradient(135deg, var(--gold-bright, #73a8ff), var(--gold, #0066ff)); color: #fff; font-weight: 700; cursor: pointer; }
 .algorithm-studio__run:disabled { opacity: .6; cursor: wait; }
 .algorithm-studio__error { margin: 0; padding: .8rem 1rem; border: 1px solid color-mix(in srgb,var(--danger) 40%,transparent); border-radius: .7rem; background: color-mix(in srgb,var(--danger) 8%,transparent); color: var(--danger); overflow-wrap: anywhere; }
@@ -349,6 +368,7 @@ onBeforeUnmount(() => {
   .algorithm-studio__actions { align-items: stretch; flex-direction: column; }
   .algorithm-studio__status { text-align:center; }
 }
+@media(prefers-reduced-motion:reduce){.algorithm-studio__loader-orbit,.algorithm-studio__loader-heart{animation:none}}
 @media (min-width: 55rem) {
   .algorithm-studio { 
     grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
@@ -357,7 +377,8 @@ onBeforeUnmount(() => {
   .algorithm-studio__form { grid-column: 1; max-height:min(65dvh,720px); overflow-y:auto; overscroll-behavior:contain; padding-right:.35rem; }
   .algorithm-studio__error { grid-column: 1 / -1; }
   .algorithm-studio .algorithm-output,
-  .algorithm-studio__status { grid-column: 2; }
+  .algorithm-studio__status,
+  .algorithm-studio__loader { grid-column: 2; }
   .algorithm-studio__form { position: sticky; top: 1rem; align-self:start; }
 }
 </style>

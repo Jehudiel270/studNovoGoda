@@ -1,5 +1,26 @@
 import { z } from 'zod'
 
+export const LETTER_EXPERIENCE_STYLE_CHOICES = [
+  {
+    value: 'annif-rea',
+    label: 'Annif Réa',
+    description: 'Les lettres du prénom et du nom tournent doucement autour des anneaux.'
+  },
+  {
+    value: 'claude-zip',
+    label: 'Version Claude (ZIP)',
+    description: 'La disposition de la version fournie dans le ZIP, avec des anneaux fixes.'
+  }
+] as const
+
+export type LetterExperienceStyle = typeof LETTER_EXPERIENCE_STYLE_CHOICES[number]['value']
+
+export const DEFAULT_LETTER_EXPERIENCE_STYLE: LetterExperienceStyle = 'annif-rea'
+
+export function normalizeLetterExperienceStyle(value: unknown): LetterExperienceStyle {
+  return value === 'claude-zip' ? 'claude-zip' : DEFAULT_LETTER_EXPERIENCE_STYLE
+}
+
 export const DEFAULT_GIFT_LETTER_MEANINGS: Record<string, string> = {
   A: 'Attentionnée',
   B: 'Bienveillante',

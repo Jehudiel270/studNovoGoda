@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TYPOGRAPHY_CHOICES, typographyStyles } from '#shared/typography'
+import { canCreateGiftSite } from '#shared/site-creation'
 import { SITE_RETENTION_REMINDER_DAYS } from '#shared/site-retention'
 import { apiStatusMessage } from '~/utils/api-status-message'
 import { publicSitePath, publicSiteUrl } from '~/utils/site-url'
@@ -72,7 +73,8 @@ const displayName = computed(() => session.user.value?.displayName || 'Compte')
 const isSuperAdmin = computed(() => session.user.value?.role === 'super_admin')
 const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
 const hasAdminScope = (scope: string) => isSuperAdmin.value || adminScopes.value.includes(scope)
-const canCreateOwnSites = computed(() => isSuperAdmin.value || session.user.value?.canCreateSites !== false)
+const canManageSites = computed(() => canCreateGiftSite(session.user.value?.role, hasAdminScope('sites')))
+const canCreateOwnSites = computed(() => canManageSites.value)
 const initials = computed(() => displayName.value.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join(''))
 const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, {
   weekday: 'long',
@@ -261,7 +263,7 @@ onMounted(() => {
       <p class="nav-caption">ESPACE DE TRAVAIL</p>
       <nav class="side-nav" aria-label="Navigation principale">
         <NuxtLink to="/admin" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('sites')" to="/admin/sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
+        <NuxtLink v-if="canManageSites" to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
         <NuxtLink v-if="hasAdminScope('replies')" to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
         <NuxtLink v-if="hasAdminScope('letters')" to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
         <NuxtLink v-if="hasAdminScope('media')" to="/admin/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
@@ -318,7 +320,7 @@ onMounted(() => {
             <p class="welcome-subtitle">Retrouvez vos sites, leurs liens, leurs états et leurs visites.</p>
           </div>
           <img class="welcome-art" src="/illustrations/2d/envelope.png" alt="" width="256" height="256" aria-hidden="true">
-          <NuxtLink v-if="canCreateOwnSites && hasAdminScope('sites')" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
+          <NuxtLink v-if="canManageSites" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
         </section>
 
         <ScrollReveal class="dashboard-reveal">
@@ -479,6 +481,7 @@ onMounted(() => {
 .demo-note{display:flex;align-items:center;gap:.48rem;margin:.9rem .15rem 0;color:var(--muted);font-size:.61rem}.demo-note :deep(svg){width:.86rem;color:#73a8ff}
 @media(max-width:1180px){.admin-shell{grid-template-columns:220px minmax(0,1fr)}.sidebar{padding-inline:.9rem}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(16rem,.9fr)}.person-card{grid-template-columns:2.2rem minmax(6rem,1fr) 5rem 2rem 1.5rem}.person-style{display:none}}
 @media(max-width:850px){.admin-shell{grid-template-columns:1fr}.sidebar{position:relative;height:auto;padding:.85rem 1rem;border-right:0;border-bottom:1px solid var(--line)}.brand-lockup{padding:.1rem .2rem .8rem}.sidebar .nav-caption,.sidebar-bottom{display:none}.side-nav{display:flex;overflow-x:auto;gap:.3rem}.nav-item{flex:none;min-height:2.45rem;font-size:.7rem}.nav-item--active{border-color:rgba(0,102,255,.14)}.topbar{height:3.55rem}.dashboard-grid{grid-template-columns:1fr}.right-column{grid-template-columns:1fr 1fr}.page-content{padding-top:1.5rem}}
+@media(max-width:850px){.topbar{display:none}}
 @media(max-width:600px){.topbar{padding:0 1rem}.crumb{font-size:.62rem;gap:.42rem}.top-actions{gap:.35rem}.page-content{padding:1.35rem .85rem 2rem}.welcome-row{grid-template-columns:minmax(0,1fr) auto;align-items:start;margin-bottom:1rem}.welcome-art{width:3.7rem;height:3.7rem}.welcome-row .primary-button{grid-column:1/-1;width:100%}.welcome-subtitle{max-width:26rem;font-size:.7rem}.creator-access-card{grid-template-columns:2.3rem minmax(0,1fr);align-items:start;padding:.8rem}.creator-access-toggle{grid-column:1/-1;width:100%}.stats-grid{gap:.55rem}.stat-card{min-height:6.5rem;padding:.7rem;grid-template-columns:2.1rem 1fr;gap:.45rem .55rem}.stat-icon{width:2rem;height:2rem;font-size:.8rem}.stat-meta>span{font-size:.58rem}.stat-meta>strong{font-size:1.42rem}.stat-card>small{font-size:.53rem}.cards-panel{padding:.9rem .7rem .65rem}.panel-heading{gap:.4rem}.panel-heading h2{font-size:.82rem}.panel-heading p{max-width:14rem;font-size:.6rem}.card-tools{gap:.4rem}.search-control,.filter-control{height:2.25rem;padding-inline:.5rem}.filter-control{max-width:8rem;font-size:.56rem}.search-control input{font-size:.59rem}.person-card{grid-template-columns:2rem minmax(0,1fr) 4.5rem auto;gap:.43rem;min-height:4rem}.person-avatar{width:1.85rem;height:1.85rem}.person-details strong{font-size:.66rem}.person-details small{font-size:.54rem}.status-chip{padding:.28rem .4rem;font-size:.52rem}.open-count{display:none}.row-actions{gap:0}.row-menu{width:1.55rem;height:1.75rem}.cards-footer{font-size:.54rem}.right-column{grid-template-columns:1fr}.mini-preview{min-height:12rem}.refresh-button span{display:none}.refresh-button{width:2.05rem;padding:.4rem;flex:none}.refresh-button :deep(svg){width:.9rem}}
 @media(max-width:600px){.typography-control{max-width:8rem}.typography-control select{width:6.5rem;font-size:.52rem}.typography-preview{font-size:.49rem}}
 @media(max-width:850px){.admin-shell{grid-template-columns:minmax(0,1fr)}.sidebar,.workspace{min-width:0;max-width:100%}.side-nav{min-width:0}}
@@ -513,4 +516,6 @@ onMounted(() => {
 .stat-icon--rose,.status-chip--suspended,.retention-meta--expired>small,.activity-icon--rose{color:var(--danger)}
 .status-chip--published,.status-chip--draft,.status-chip--suspended{border-color:color-mix(in srgb,currentColor 25%,transparent);background:color-mix(in srgb,currentColor 8%,transparent)}
 .person-avatar,.person-avatar--rose,.person-avatar--blue,.person-avatar--green{border-color:var(--line);background:var(--panel-raised);color:var(--primary-color)}
+.cards-panel#sites{scroll-margin-top:1rem}
+@media(max-width:850px){.cards-panel#sites{scroll-margin-top:5.25rem}}
 </style>

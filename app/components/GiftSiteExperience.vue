@@ -7,13 +7,13 @@ import { normalizeGalleryLayout, type PublicGiftGalleryItem } from '#shared/gall
 import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, isIntroAnimation } from '#shared/intro-animation'
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { buildCinematicBootScript, sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
-import { resolveGiftLetterMeanings } from '#shared/letter-experience'
-import { giftPublicCopy, giftRecipientGreeting, giftReplyCopy } from '#shared/gift-public-copy'
+import { normalizeLetterExperienceStyle, resolveGiftLetterMeanings } from '#shared/letter-experience'
+import { DEFAULT_GIFT_NAVIGATION_POSITION, normalizeGiftNavigationPosition } from '#shared/gift-navigation'
+import { giftPublicCopy, giftPublicMetaDescription, giftRecipientGreeting } from '#shared/gift-public-copy'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
 import CinematicIntro from './CinematicIntro.vue'
-import PublicIllustrationViewer from './PublicIllustrationViewer.client.vue'
 
 type GiftSection = {
   slug: string
@@ -59,7 +59,10 @@ type GiftSite = {
 type GiftSiteResponse = { locked: boolean, language?: string, site?: GiftSite }
 
 const route = useRoute()
+const requestUrl = useRequestURL()
 const code = computed(() => String(route.params.code ?? ''))
+const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png', requestUrl.origin).href)
+const metaSiteUrl = computed(() => publicSiteUrl(code.value, requestUrl.origin))
 const colorMode = useColorMode({
   attribute: 'data-color-mode',
   initialValue: 'dark',
@@ -103,16 +106,19 @@ const siteFetch = await useFetch<GiftSiteResponse>(siteEndpoint, {
 })
 const response = computed(() => siteFetch.data.value)
 const site = computed(() => response.value?.site)
-watch(site, (value) => {
-  musicVolume.value = value?.music?.volume ?? 0.6
-}, { immediate: true })
-watch(musicVolume, (volume) => {
-  if (musicElement.value) musicElement.value.volume = volume
+watch(site, value => { musicVolume.value = value?.music?.volume ?? 0.6 }, { immediate: true })
+watch(musicVolume, value => {
+  if (musicElement.value) musicElement.value.volume = value
 })
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
 const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.kind === 'image').map(asset => asset.url) ?? [])
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
-const replyCopy = computed(() => giftReplyCopy(siteLanguage.value))
+const metaTitle = computed(() => site.value
+  ? `${site.value.displayName} — STUDNOVOGODA`
+  : `${publicCopy.value.unavailableTitle} — STUDNOVOGODA`)
+const metaDescription = computed(() => site.value
+  ? giftPublicMetaDescription(siteLanguage.value, site.value.displayName)
+  : publicCopy.value.unavailableText)
 const illustrationCopy = computed(() => getPublicIllustrationCopy(siteLanguage.value))
 const illustrationOffset = ref(0)
 const themeIllustration = computed(() => getPublicIllustrationForTheme(site.value?.theme))
@@ -137,6 +143,11 @@ const currentSection = computed(() => visibleSections.value.find(section => sect
   ?? visibleSections.value.find(section => section.slug === 'accueil')
   ?? visibleSections.value[0])
 const homeSection = computed(() => sections.value.find(section => section.kind === 'home'))
+const navigationPosition = computed(() => normalizeGiftNavigationPosition(
+  homeSection.value?.content.navigationPosition ?? DEFAULT_GIFT_NAVIGATION_POSITION
+))
+const letterExperienceStyle = computed(() => normalizeLetterExperienceStyle(currentSection.value?.content.letterExperienceStyle))
+const giftNavigationVisible = computed(() => Boolean(site.value && (opened.value || currentSection.value?.kind !== 'home')))
 const designSettings = computed(() => normalizeGiftDesignSettings(homeSection.value?.content.designSettings))
 const cinematicIntro = computed(() => designSettings.value.cinematicIntro)
 const publicCinematicIntroSettings = computed(() => sanitizeCinematicIntroSettings({
@@ -163,6 +174,7 @@ useHead(() => ({
     dir: siteLanguage.value.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr',
     style: `--scrollbar-accent:${designSettings.value.primaryColor};--scrollbar-track:${designSettings.value.backgroundColor}`
   },
+  link: site.value ? [{ rel: 'canonical', href: metaSiteUrl.value }] : [],
   script: cinematicBootScript.value
     ? [{ key: `gift-cinematic-intro-${code.value}`, innerHTML: cinematicBootScript.value, tagPosition: 'head' }]
     : []
@@ -274,9 +286,21 @@ watch(() => currentSection.value?.kind, (kind) => {
 })
 
 useSeoMeta({
-  title: () => site.value ? `${site.value.displayName} — STUDNOVOGODA` : 'Site-cadeau — STUDNOVOGODA',
-  description: () => site.value ? `Un site personnel préparé pour ${site.value.displayName}.` : 'Un site-cadeau personnel vous attend.',
-  robots: 'noindex, nofollow'
+  title: metaTitle,
+  description: metaDescription,
+  robots: 'noindex, nofollow',
+  ogType: 'website',
+  ogSiteName: 'STUDNOVOGODA',
+  ogTitle: metaTitle,
+  ogDescription: metaDescription,
+  ogUrl: metaSiteUrl,
+  ogImage: metaLogoUrl,
+  ogImageAlt: 'Logo STUDNOVOGODA',
+  twitterCard: 'summary_large_image',
+  twitterTitle: metaTitle,
+  twitterDescription: metaDescription,
+  twitterImage: metaLogoUrl,
+  twitterImageAlt: 'Logo STUDNOVOGODA'
 })
 
 onMounted(() => {
@@ -339,7 +363,7 @@ async function toggleMusic() {
   const audio = musicElement.value
   if (!audio) return
   musicError.value = ''
-  audio.volume = Math.max(0, Math.min(1, musicVolume.value))
+  audio.volume = musicVolume.value
   try {
     if (audio.paused) {
       await audio.play()
@@ -348,7 +372,6 @@ async function toggleMusic() {
       audio.pause()
       musicPlaying.value = false
     }
-
   } catch (error) {
     console.error('La lecture de la musique du site a échoué.', error)
     musicError.value = 'La musique n’a pas pu démarrer. Réessayez avec le bouton.'
@@ -356,8 +379,11 @@ async function toggleMusic() {
 }
 
 function setMusicVolume(volume: number) {
-  musicVolume.value = Math.max(0, Math.min(1, volume))
-  if (musicElement.value) musicElement.value.volume = musicVolume.value
+  musicVolume.value = Math.min(1, Math.max(0, volume))
+}
+
+function toggleColorMode() {
+  colorMode.value = colorMode.value === 'light' ? 'dark' : 'light'
 }
 
 async function sendReply() {
@@ -373,7 +399,7 @@ async function sendReply() {
     replyMessage.value = ''
   } catch (error) {
     console.error('Impossible d’enregistrer la réponse au site.', error)
-    replyError.value = replyCopy.value.error
+    replyError.value = 'Votre réponse n’a pas pu être envoyée. Vérifiez les champs et réessayez.'
   } finally {
     replySending.value = false
   }
@@ -389,7 +415,7 @@ async function sendReply() {
   </main>
   <main v-else-if="isLocked" class="gift-page gift-page--locked">
     <div class="lock-card surface">
-      <NuxtLink to="/" class="gift-brand"><span>✦</span> STUDNOVOGODA</NuxtLink>
+      <NuxtLink to="/" class="gift-brand"><span>✦</span> STUDIO DE VŒUX</NuxtLink>
       <span class="lock-icon"><UIcon name="i-lucide-lock-keyhole" /></span>
       <p class="eyebrow">{{ publicCopy.personalSite }}</p>
       <h1 class="serif">Un mot de passe, <em>puis la surprise.</em></h1>
@@ -405,21 +431,43 @@ async function sendReply() {
     </div>
   </main>
   <template v-else-if="site">
-    <div v-if="currentSection?.kind === 'memories'" class="gift-memories-page" :style="siteStyles">
+    <div
+      v-if="currentSection?.kind === 'memories'"
+      class="gift-memories-page"
+      :class="{
+        'gift-memories-page--navigation-top': navigationPosition === 'top',
+        'gift-memories-page--navigation-bottom': navigationPosition === 'bottom'
+      }"
+      :style="siteStyles"
+    >
       <SouvenirsExperience
         :media="site.memories"
         :home-link="`/v/${site.code}`"
         :gallery-link="memoriesGalleryLink"
         :recipient-name="site.displayName"
         :language="site.language"
+        :effects-on="effectsOn"
       />
     </div>
-  <main v-else class="gift-page" :class="[`gift-page--${site.theme}`, { 'gift-page--quiet': !effectsOn, 'gift-page--no-decor': !designSettings.decorations }]" :style="siteStyles">
+  <main
+    v-else
+    class="gift-page"
+    :class="[
+      `gift-page--${site.theme}`,
+      {
+        'gift-page--quiet': !effectsOn,
+        'gift-page--no-decor': !designSettings.decorations,
+        'gift-page--navigation-top': giftNavigationVisible && navigationPosition === 'top',
+        'gift-page--navigation-bottom': giftNavigationVisible && navigationPosition === 'bottom'
+      }
+    ]"
+    :style="siteStyles"
+  >
     <FloatingIcons :enabled="designSettings.decorations && effectsOn" :intensity="designSettings.intensity" :color="designSettings.primaryColor" />
     <CinematicIntro v-if="currentSection?.kind === 'home' && introAnimation === 'crt-reveal'" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
     <audio v-if="site.music" ref="musicElement" class="gift-audio" :src="site.music.url" preload="none" loop />
     <header class="gift-header">
-      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDNOVOGODA</span></NuxtLink>
+      <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDIO DE VŒUX</span></NuxtLink>
       <span class="gift-edition"><span aria-hidden="true" />{{ publicCopy.personalSite }} · {{ site.displayName }}</span>
     </header>
 
@@ -465,17 +513,12 @@ async function sendReply() {
           <p>{{ publicCopy.openedText }}</p>
           <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
         </div>
-        <ClientOnly>
-          <PublicIllustrationViewer
-            class="gift-home-illustration"
-            :initial-model="selectedIllustration.model"
-            :language="siteLanguage"
-            :motion-enabled="effectsOn"
-          />
-          <template #fallback>
-            <img class="gift-home-illustration" :src="`/illustrations/2d/${selectedIllustration.id}.png`" alt="" width="256" height="256">
-          </template>
-        </ClientOnly>
+        <PublicIllustrationViewer
+          class="gift-home-illustration"
+          :initial-model="selectedIllustration.model"
+          :language="siteLanguage"
+          :motion-enabled="effectsOn"
+        />
       </template>
     </section>
 
@@ -493,7 +536,7 @@ async function sendReply() {
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'letters'" class="chapter-reveal" :delay="90">
-        <LettersExperience :name="site.recipientName" :meanings="letterMeanings" :language="site.language" />
+        <LettersExperience :name="site.recipientName" :meanings="letterMeanings" :language="site.language" :variant="letterExperienceStyle" :effects-on="effectsOn" />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'voyage'" class="chapter-reveal" :delay="90">
@@ -505,26 +548,19 @@ async function sendReply() {
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'algorithms'" class="chapter-reveal" :delay="90">
-        <GiftAlgorithmsExperience class="chapter-algorithm surface" :language="site.language" />
+        <GiftAlgorithmsExperience class="chapter-algorithm surface" :language="site.language" :effects-on="effectsOn" />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'reply'" class="chapter-reveal" :delay="90">
       <section class="chapter-content reply-panel surface">
         <template v-if="replySent">
-          <div class="reply-success">
-            <UIcon class="reply-success-icon" name="i-lucide-circle-check" />
-            <h2 class="serif">{{ replyCopy.sentTitle }}</h2>
-            <p>{{ replyCopy.sentDescription }}</p>
-          </div>
+          <UIcon class="reply-success-icon" name="i-lucide-circle-check" />
+          <h2 class="serif">Votre réponse a été envoyée.</h2>
+          <p>Merci d’avoir pris le temps de laisser un mot.</p>
         </template>
         <form v-else class="reply-form" @submit.prevent="sendReply">
           <h2 class="serif">{{ publicCopy.replyTitle }}</h2>
-          <p class="reply-form__description">{{ publicCopy.replyDescription }}</p>
-          <p class="reply-form__suggestion">{{ replyCopy.suggestion }}</p>
-          <div class="reply-privacy" role="note">
-            <UIcon name="i-lucide-lock-keyhole" aria-hidden="true" />
-            <p>{{ replyCopy.privacy }}</p>
-          </div>
+          <p>{{ publicCopy.replyDescription }}</p>
           <label class="field-label">{{ publicCopy.firstName }}
             <input v-model="replyName" class="field-control" autocomplete="given-name" maxlength="120" required>
           </label>
@@ -557,29 +593,38 @@ async function sendReply() {
 
     <footer class="gift-footer">
       <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
-      <NuxtLink to="/confidentialite">Confidentialité</NuxtLink>
     </footer>
     <p v-if="musicError" class="music-error-toast" role="status">{{ musicError }}</p>
-    <GiftSiteDock
-      v-if="opened || currentSection?.kind !== 'home'"
+  </main>
+    <GiftSiteNavigation
+      v-if="giftNavigationVisible"
       :code="site.code"
       :language="site.language"
       :sections="visibleSections"
       :active-slug="currentSection?.slug ?? ''"
+      :position="navigationPosition"
+      :theme-styles="siteStyles"
+    />
+    <GiftSiteDock
+      v-if="giftNavigationVisible"
+      :language="site.language"
       :has-music="Boolean(site.music)"
       :music-playing="musicPlaying"
       :music-volume="musicVolume"
       :effects-on="effectsOn"
+      :is-light="colorMode === 'light'"
+      :theme-styles="siteStyles"
       @toggle-music="toggleMusic"
       @set-music-volume="setMusicVolume"
       @toggle-effects="effectsOn = !effectsOn"
+      @toggle-color-mode="toggleColorMode"
     />
-  </main>
   <NewYearLayer
     v-if="site.newYear?.enabled && (opened || currentSection?.kind !== 'home')"
     :name="site.displayName"
     :language="site.language"
     :color="designSettings.primaryColor"
+    :theme-styles="siteStyles"
     :code="site.code"
     :settings="site.newYear"
     :timezone="site.timezone"
@@ -593,6 +638,10 @@ async function sendReply() {
 .gift-page::before{position:absolute;inset:0;background-image:linear-gradient(rgba(226,205,161,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(226,205,161,.025) 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(to bottom,black,transparent 78%);pointer-events:none;content:""}
 .gift-page>:not(.floating-icons){position:relative;z-index:1}
 .gift-page--no-decor::before{display:none}
+.gift-page.gift-page--navigation-top{padding-top:5.2rem}
+.gift-page.gift-page--navigation-bottom{padding-bottom:10rem}
+.gift-memories-page--navigation-top :deep(.motion-lab){padding-top:5.2rem}
+.gift-memories-page--navigation-bottom :deep(.motion-lab){padding-bottom:10rem}
 .gift-page--state,.gift-page--locked{align-items:center;justify-content:center}
 .gift-state-card,.lock-card{width:min(30rem,100%);padding:2rem;text-align:center}
 .gift-state-card>:deep(svg){width:1.4rem;color:var(--gold)}
@@ -644,14 +693,14 @@ async function sendReply() {
 .gift-intro-kicker{display:flex;align-items:center;gap:.7rem;margin:0 0 1.25rem;color:var(--theme-muted-text);font-size:.57rem;font-weight:650;letter-spacing:.16em;text-transform:uppercase}
 .gift-intro-kicker>span{display:grid;width:1.7rem;height:1.7rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 38%,transparent);border-radius:50%;color:var(--gift-primary);font-size:.52rem;letter-spacing:0}
 .chapter-heading .eyebrow{font-size:.57rem}
-.gift-intro-copy h1{max-width:10ch;margin:0 0 1rem;font-size:clamp(3.25rem,7vw,6rem);font-weight:var(--font-display-weight,500);line-height:.94;letter-spacing:-.055em;text-wrap:balance}
+.gift-intro-copy h1{max-width:10ch;margin:0 0 1rem;font-size:clamp(3.25rem,7vw,6rem);font-weight:500;line-height:.94;letter-spacing:-.055em;text-wrap:balance}
 .gift-intro-copy h1 em,.gift-home h1 em{color:var(--gold-bright);font-weight:500}
 .gift-intro-copy>p:not(.gift-intro-kicker):not(.gift-intro-recipient),.gift-home>p:not(.eyebrow){max-width:29rem;margin:0;color:var(--theme-muted-text);font-size:.87rem;line-height:1.85}
 .gift-intro-recipient{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:1.35rem 0 0;color:var(--theme-muted-text);font-size:.57rem;letter-spacing:.12em}
 .gift-intro-recipient strong{color:var(--gift-primary);font-weight:650}
 .gift-intro-copy .primary-button{margin-top:1.45rem}
 .gift-opened-message{position:relative;z-index:1;max-width:34rem}
-.gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:var(--font-display-weight,500);line-height:.96;letter-spacing:-.05em}
+.gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
 .gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
 .gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr) minmax(18rem,.9fr);min-height:calc(100svh - 13rem);gap:clamp(1.5rem,6vw,5rem);text-align:left}
 .gift-home:has(.gift-opened-message) .gift-opened-message{max-width:36rem}
@@ -688,12 +737,12 @@ async function sendReply() {
 .gift-chapter{width:min(1000px,100%);margin:0 auto;padding:4rem 0 2rem}
 .chapter-reveal{min-width:0}
 .chapter-heading{margin-bottom:1.35rem;text-align:center}
-.chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:var(--font-display-weight,500);line-height:1.05}
+.chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:500;line-height:1.05}
 .chapter-heading h1 em{display:block;margin-top:.35rem;color:var(--gold-bright);font-weight:500}
 .chapter-content{max-width:48rem;margin:0 auto;padding:clamp(1.4rem,4vw,2.6rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
 .chapter-algorithm{width:100%;padding:clamp(.9rem,3vw,1.4rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
 .rich-content{color:#c7c2ba;font-size:.97rem;line-height:1.9}
-.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:var(--font-display-weight,500)}
+.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:500}
 .rich-content :deep(a){color:var(--gold-bright);text-decoration:underline;text-underline-offset:.2em}
 .rich-content :deep(img){max-width:100%;height:auto;border-radius:.8rem}
 .chapter-signature{margin:1.25rem 0 0;color:#e5d1a5;font-size:1.2rem}
@@ -705,23 +754,17 @@ async function sendReply() {
 .game-picker__choice :deep(svg){width:.95rem;flex:none;color:#b9a274}
 .game-picker__choice:hover{transform:translateY(-2px);border-color:rgba(215,183,120,.4);background:rgba(215,183,120,.08);color:#fff1d2}
 .game-picker__choice--active{border-color:rgba(215,183,120,.48);background:rgba(215,183,120,.14);color:#f0d7a4}
-.game-picker__choice:focus-visible{outline:2px solid var(--gift-primary);outline-offset:2px}
+.game-picker__choice:focus-visible{outline:2px solid #e4c78f;outline-offset:2px}
 .game-panel{min-width:0;padding:1.1rem}
 .game-empty{margin:0;padding:1.2rem;color:#aaa9a4;font-size:.72rem;text-align:center}
 .reply-panel{display:grid;justify-items:center;gap:.65rem;text-align:center}
-.reply-success{display:grid;justify-items:center;gap:.65rem}
-.reply-success-icon{width:1.4rem;color:var(--gift-secondary)}
-.reply-panel h2{margin:.15rem 0;color:var(--theme-heading);font-size:1.5rem;font-weight:500}
-.reply-success p{max-width:32rem;margin:0;color:var(--theme-muted-text);font-size:.7rem;line-height:1.7}
+.reply-success-icon{width:1.4rem;color:var(--gold)}
+.reply-panel h2{margin:.15rem 0;color:#f0e2c8;font-size:1.5rem;font-weight:500}
+.reply-panel>p{margin:0 0 .55rem;color:#989ca6;font-size:.7rem;line-height:1.6}
 .reply-form{display:grid;width:min(32rem,100%);gap:.8rem;text-align:left}
 .reply-form h2{text-align:center}
 .reply-form>p{text-align:center}
-.reply-form__description,.reply-form__suggestion{margin:0;color:var(--theme-muted-text);font-size:.7rem;line-height:1.7}
-.reply-form__suggestion{margin-top:-.4rem}
-.reply-privacy{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem .85rem;border:1px solid color-mix(in srgb,var(--gift-primary) 24%,transparent);border-radius:.75rem;background:color-mix(in srgb,var(--gift-primary) 7%,var(--theme-panel));color:var(--theme-muted-text);font-size:.65rem;line-height:1.65}
-.reply-privacy :deep(svg){width:.95rem;flex:none;margin-top:.1rem;color:var(--gift-secondary)}
-.reply-privacy p{margin:0}
-.reply-count{justify-self:end;color:var(--theme-muted-text);font-size:.54rem}
+.reply-count{justify-self:end;color:#8b909c;font-size:.54rem}
 .reply-form textarea{min-height:8rem;resize:vertical}
 .empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:#969ba5;font-size:.68rem}
 .empty-chapter :deep(svg){width:.9rem;color:var(--gold)}

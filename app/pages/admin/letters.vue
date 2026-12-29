@@ -9,7 +9,7 @@ const errorMessage = ref('')
 const successMessage = ref('')
 
 useSeoMeta({
-  title: 'Dictionnaire des lettres — STUDNOVOGODA',
+  title: 'Dictionnaire des lettres — Studio de Vœux',
   description: 'Définissez les significations proposées par défaut dans les chapitres Lettres.'
 })
 
@@ -51,8 +51,8 @@ onMounted(loadMeanings)
 
 <template>
   <main class="letters-admin">
-    <AdminBreadcrumb />
     <header class="letters-admin__topbar">
+      <NuxtLink to="/admin" class="letters-admin__back"><UIcon name="i-lucide-arrow-left" />Tableau de bord</NuxtLink>
       <NuxtLink to="/admin/sites/new" class="primary-button"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
     </header>
 
@@ -73,6 +73,7 @@ onMounted(loadMeanings)
         <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
         <p v-if="successMessage" class="form-success" role="status"><UIcon name="i-lucide-circle-check" />{{ successMessage }}</p>
         <footer>
+          <NuxtLink to="/admin" class="quiet-button">Retour</NuxtLink>
           <button type="submit" class="primary-button" :disabled="saving"><UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" :class="{ 'is-spinning': saving }" />{{ saving ? 'Enregistrement…' : 'Enregistrer le dictionnaire' }}</button>
         </footer>
       </form>
@@ -81,7 +82,7 @@ onMounted(loadMeanings)
 </template>
 
 <style scoped>
-.letters-admin{min-height:100vh;background:var(--page,#040b18);color:var(--ink,#f5f9ff)}
+.letters-admin{min-height:100vh;background:var(--page,#040b18);color:var(--ink,#f4eee5)}
 .letters-admin__topbar{position:sticky;z-index:2;top:0;display:flex;min-height:4rem;align-items:center;justify-content:space-between;gap:.8rem;padding:.6rem clamp(1rem,4vw,3rem);border-bottom:1px solid var(--line,rgba(255,255,255,.1));background:color-mix(in srgb,var(--panel-solid) 92%,transparent);backdrop-filter:blur(16px)}
 .letters-admin__topbar :deep(svg){width:.9rem}
 .letters-admin__back{display:flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.7rem;text-decoration:none}

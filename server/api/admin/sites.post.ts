@@ -4,6 +4,7 @@ import { DEFAULT_TYPOGRAPHY, isTypographyPreset } from '#shared/typography'
 import { DEFAULT_INTRO_ANIMATION, isIntroAnimation } from '#shared/intro-animation'
 import { giftDesignSettingsSchema, normalizeGiftDesignSettings } from '#shared/gift-design'
 import { giftLetterMeaningsSchema, normalizeGiftLetterMeanings } from '#shared/letter-experience'
+import { canCreateGiftSite } from '#shared/site-creation'
 import { giftTravelStopsSchema, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { giftGameSettingsSchema, normalizeGiftGameSettings } from '#shared/game-experience'
 import { createError, defineEventHandler, readBody } from 'h3'
@@ -62,11 +63,8 @@ function createSiteCode() {
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role === 'admin' && !hasAdminScope(admin.adminScopes, 'sites')) {
+  if (!canCreateGiftSite(admin.role, hasAdminScope(admin.adminScopes, 'sites'))) {
     throw createError({ statusCode: 403, statusMessage: 'Le périmètre de gestion des sites est requis pour créer un site.' })
-  }
-  if (admin.role === 'creator' && !admin.canCreateSites) {
-    throw createError({ statusCode: 403, statusMessage: 'Ce compte est invité comme collaborateur et ne peut pas créer de sites.' })
   }
   const input = createSiteSchema.safeParse(await readBody(event))
   if (!input.success) {

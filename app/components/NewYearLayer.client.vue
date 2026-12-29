@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { midnightIn, normalizeNewYear, newYearGreetings } from '~~/shared/new-year'
-const props = defineProps<{ name: string, language: string, color?: string, code: string, settings?: unknown, timezone: string, photos: string[] }>()
+import { getNewYearExtrasCopy, type NewYearExtraId } from '~~/shared/new-year-extras'
+const props = defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[] }>()
 const cfg = normalizeNewYear(props.settings)
 const lang = computed(() => props.language.split('-')[0]!)
 const greet = computed(() => newYearGreetings[lang.value] ?? newYearGreetings.en!)
+const activitiesCopy = computed(() => getNewYearExtrasCopy(props.language))
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const weak = (navigator.hardwareConcurrency || 4) <= 4
 const target = midnightIn(cfg.date, props.timezone)
 const year = Number(cfg.date.slice(0, 4))
 const accent = cfg.accent || props.color || '#f2c96d'
+const publicThemeStyles = computed(() => ({ ...props.themeStyles, '--ny-accent': accent }))
 const zoom = ref('')
 const rows = computed(() => { const p = [...props.photos]; const out: string[][] = []; for (let n = 1; p.length && n <= 6; n++) out.push(p.splice(0, n)); return out })
 const sealed = ref(false)
@@ -160,6 +163,23 @@ function openCapsule() {
     capsuleMessage.value = 'Le stockage local est indisponible sur cet appareil.'
   }
 }
+function openNewYearActivity(id: NewYearExtraId) {
+  menu.value = false
+  switch (id) {
+    case 'globe': mode.value = 'globe'; return
+    case 'garland': lit.value = []; mode.value = 'garland'; return
+    case 'village': openVillage(); return
+    case 'tree': mode.value = 'tree'; return
+    case 'game': playGame(); return
+    case 'frost': frost(); return
+    case 'fireworks': celebrate(); return
+    case 'capsule': openCapsule(); return
+    case 'card': card(); return
+    case 'share': void share(); return
+    default:
+      console.error('Unexpected local New Year activity action.', id)
+  }
+}
 function saveCapsule() {
   try {
     localStorage.setItem(capsuleKey, capsule.value)
@@ -202,23 +222,37 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(timer); removeE
 <template>
   <Teleport to="body">
   <canvas ref="sky" class="ny-sky" aria-hidden="true" />
-  <button class="ny-pill" :aria-expanded="menu" :dir="lang === 'ar' ? 'rtl' : 'ltr'" @click="menu = !menu">🎆 {{ left ? (cfg.countdown ? countdown : year) : `${greet} ${year}` }}</button>
-  <p v-if="!left && cfg.secretMessage" class="ny-secret" dir="auto">💝 {{ cfg.secretMessage }}</p>
-  <p v-if="activityMessage" class="ny-toast" role="status">{{ activityMessage }}</p>
-  <p v-if="shareMessage" class="ny-toast ny-share-toast" role="status">{{ shareMessage }}</p>
-  <NewYearExtras :cfg="cfg" :photos="photos" :name="name" :year="year" :code="code" :language="language" :show="menu" @burst="burst" @chime="chime" @pick="menu = false">
-    <button v-if="cfg.globe" aria-label="🔮" @click="mode = 'globe'">🔮</button>
-    <button v-if="cfg.garland" aria-label="💡" @click="lit = []; mode = 'garland'">💡</button>
-    <button v-if="cfg.village" aria-label="🏘️" @click="openVillage">🏘️</button>
-    <button v-if="cfg.tree && photos.length" aria-label="🎄" @click="mode = 'tree'">🎄</button>
-    <button v-if="cfg.game" aria-label="🛷" @click="playGame">🛷</button>
-    <button v-if="cfg.frost" aria-label="❄️" @click="frost">❄️</button>
-    <button v-if="cfg.fireworks" aria-label="🎆" @click="celebrate">🎆</button>
-    <button v-if="cfg.capsule" aria-label="💌" @click="openCapsule">💌</button>
-    <button v-if="cfg.card" aria-label="🖼️" @click="card">🖼️</button>
-    <button v-if="cfg.share" aria-label="↗" @click="share">↗</button>
-  </NewYearExtras>
-  <div v-if="mode" class="ny-modal" role="dialog" aria-modal="true">
+  <button
+    class="ny-pill"
+    :style="publicThemeStyles"
+    :aria-label="`${greet} ${year} · ${activitiesCopy.title}`"
+    aria-controls="new-year-activities"
+    :aria-expanded="menu"
+    :dir="lang === 'ar' ? 'rtl' : 'ltr'"
+    @click="menu = !menu"
+  >
+    <UIcon name="i-lucide-sparkles" aria-hidden="true" />
+    {{ left ? (cfg.countdown ? countdown : year) : `${greet} ${year}` }}
+  </button>
+  <p v-if="!left && cfg.secretMessage" class="ny-secret" :style="publicThemeStyles" dir="auto">💝 {{ cfg.secretMessage }}</p>
+  <p v-if="activityMessage" class="ny-toast" :style="publicThemeStyles" role="status">{{ activityMessage }}</p>
+  <p v-if="shareMessage" class="ny-toast ny-share-toast" :style="publicThemeStyles" role="status">{{ shareMessage }}</p>
+  <NewYearExtras
+    :cfg="cfg"
+    :photos="photos"
+    :name="name"
+    :year="year"
+    :code="code"
+    :language="language"
+    :show="menu"
+    :color="accent"
+    :theme-styles="publicThemeStyles"
+    @burst="burst"
+    @chime="chime"
+    @pick="menu = false"
+    @action="openNewYearActivity"
+  />
+  <div v-if="mode" class="ny-modal" :style="publicThemeStyles" role="dialog" aria-modal="true">
     <button aria-label="✕" @click="close">✕</button>
     <NewYearGlobe v-if="mode === 'globe'" :name="name" :photos="photos" :color="accent" :flakes="weak ? cfg.globeSnow / 2 : cfg.globeSnow" />
     <div v-else-if="mode === 'tree'" class="ny-tree">
@@ -249,12 +283,14 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(timer); removeE
 
 <style scoped>
 .ny-sky { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
-.ny-pill { position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); left: .6rem; z-index: 70; padding: .6rem 1rem; border-radius: 2rem; background: #0b1e3f; color: #fff; border: 1px solid #f2c96d; max-width: 72vw; }
-.ny-secret { position: fixed; top: .6rem; inset-inline: .6rem; z-index: 69; padding: .6rem; border-radius: 1rem; background: #0b1e3fee; color: #fff; text-align: center; }
-.ny-toast { position: fixed; bottom: 4.6rem; left: .6rem; z-index: 72; max-width: min(92vw, 28rem); margin: 0; padding: .65rem .9rem; border: 1px solid #f2c96d; border-radius: .8rem; background: #0b1e3fee; color: #fff; }
+.ny-pill { position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); left: .6rem; z-index: 70; display:inline-flex;align-items:center;gap:.45rem;max-width:72vw;min-height:2.8rem;padding:.6rem 1rem;border:1px solid color-mix(in srgb,var(--ny-accent) 55%,transparent);border-radius:2rem;background:var(--theme-panel-solid,#101827);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.22);color:var(--theme-heading,#fff);font:inherit;font-size:.78rem;cursor:pointer; }
+.ny-pill :deep(svg){flex:none;color:var(--ny-accent)}
+.ny-pill:focus-visible{outline:2px solid var(--ny-accent);outline-offset:3px}
+.ny-secret { position: fixed; top: .6rem; inset-inline: .6rem; z-index: 69; padding: .6rem; border:1px solid color-mix(in srgb,var(--ny-accent) 32%,transparent);border-radius: 1rem; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); text-align: center; }
+.ny-toast { position: fixed; bottom: 4.6rem; left: .6rem; z-index: 72; max-width: min(92vw, 28rem); margin: 0; padding: .65rem .9rem; border:1px solid color-mix(in srgb,var(--ny-accent) 40%,transparent); border-radius: .8rem; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); }
 .ny-share-toast { bottom: 8rem; }
-.ny-modal { position: fixed; inset: 0; z-index: 73; display: grid; place-content: center; gap: .6rem; background: #06122acc; color: #fff; }
-.ny-modal > button:first-child { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); min-width: 2.75rem; min-height: 2.75rem; border: 1px solid #f2c96d; border-radius: 50%; background: #0b1e3f; color: #fff; }
+.ny-modal { position: fixed; inset: 0; z-index: 73; display: grid; place-content: center; gap: .6rem; background: color-mix(in srgb,var(--gift-background,#06122a) 78%,transparent); color:var(--theme-heading,#fff);backdrop-filter:blur(10px); }
+.ny-modal > button:first-child { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); min-width: 2.75rem; min-height: 2.75rem; border: 1px solid color-mix(in srgb,var(--ny-accent) 50%,transparent); border-radius: 50%; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); }
 .ny-stage { position: relative; width: min(92vw, 360px); }
 .ny-stage canvas { position: relative; width: 100%; touch-action: none; border-radius: 1rem; }
 .ny-stage p { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 2rem; }

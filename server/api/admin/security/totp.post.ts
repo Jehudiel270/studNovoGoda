@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
       if (current.totpSecret) throw createError({ statusCode: 409, statusMessage: 'La double authentification est déjà activée.' })
 
       const secret = base32(randomBytes(20))
-      const issuer = 'STUDNOVOGODA'
+      const issuer = 'Studio de Vœux'
       const label = `${issuer}:${current.email}`
       await transaction.update(adminUsers).set({
         totpPending: seal(secret),

@@ -1,23 +1,19 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
 import { htmlToPlainText } from '#shared/rich-text'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops } from '#shared/travel-experience'
-import { gallerySelectionsFromHtml, normalizeGiftGalleryItems } from '#shared/gallery-experience'
-import { hasMemoriesMedia } from '#shared/site-publication'
+import { normalizeGiftGalleryItems } from '#shared/gallery-experience'
+import { gallerySelectionsFromHtml } from '#shared/gallery-experience'
 import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 
-const actionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['publish', 'suspend', 'rotate-link']) }),
-  z.object({
-    action: z.literal('set-link'),
-    code: z.string().regex(/^[a-z0-9][a-z0-9-]{5,31}$/)
-  })
-])
+const actionSchema = z.object({
+  action: z.enum(['publish', 'suspend', 'rotate-link'])
+})
 
 function createSiteCode() {
   return randomBytes(6).toString('hex')
@@ -34,35 +30,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Action de site invalide.' })
   }
 
-  const permission = input.data.action === 'set-link' ? 'canEdit' : 'canPublish'
-  const { site } = await requireSitePermission(event, id.data, permission)
+  const { site } = await requireSitePermission(event, id.data, 'canPublish')
   const db = getDatabase()
-
-  if (input.data.action === 'set-link') {
-    const [codeConflict] = await db
-      .select({ id: sites.id })
-      .from(sites)
-      .where(and(eq(sites.code, input.data.code), ne(sites.id, site.id)))
-      .limit(1)
-    if (codeConflict) {
-      throw createError({ statusCode: 409, statusMessage: 'Ce code de lien est déjà utilisé. Choisissez un code différent.' })
-    }
-
-    try {
-      const [updated] = await db
-        .update(sites)
-        .set({ code: input.data.code, updatedAt: new Date() })
-        .where(eq(sites.id, site.id))
-        .returning({ id: sites.id, code: sites.code, status: sites.status, updatedAt: sites.updatedAt })
-      if (!updated) throw createError({ statusCode: 500, statusMessage: 'La modification du lien a échoué.' })
-      return updated
-    } catch (error) {
-      if ((error as { code?: string }).code === '23505') {
-        throw createError({ statusCode: 409, statusMessage: 'Ce code de lien est déjà utilisé. Choisissez un code différent.' })
-      }
-      throw error
-    }
-  }
 
   if (input.data.action === 'suspend') {
     const [updated] = await db
@@ -104,11 +73,6 @@ export default defineEventHandler(async (event) => {
     .from(siteSections)
     .where(and(eq(siteSections.siteId, site.id), eq(siteSections.enabled, true)))
 
-  const mediaKinds = await db
-    .select({ kind: siteMedia.kind })
-    .from(siteMedia)
-    .where(eq(siteMedia.siteId, site.id))
-
   if (!sections.some(section => section.slug === 'accueil')) {
     throw createError({ statusCode: 409, statusMessage: 'Ajoutez un chapitre Accueil avant la publication.' })
   }
@@ -135,7 +99,6 @@ export default defineEventHandler(async (event) => {
 
   const incompleteSection = sections.find((section) => {
     if (['home', 'games', 'reply', 'music', 'algorithms'].includes(section.kind)) return false
-    if (section.kind === 'memories') return !hasMemoriesMedia(mediaKinds.map(media => media.kind))
     if (section.kind === 'letters') {
       const meanings = resolveGiftLetterMeanings(site.recipientName, section.content.letterMeanings, {})
       return Object.values(meanings).some(meaning => !meaning.trim())
@@ -157,8 +120,6 @@ export default defineEventHandler(async (event) => {
         ? 'Ajoutez un titre à chaque étape du voyage.'
         : incompleteSection.kind === 'gallery'
           ? 'Ajoutez au moins une image à la galerie.'
-          : incompleteSection.kind === 'memories'
-            ? 'Ajoutez au moins une photo ou une vidéo à la médiathèque pour compléter Souvenirs.'
           : `Le chapitre « ${incompleteSection.slug} » doit être complété avant publication.`
     throw createError({
       statusCode: 409,

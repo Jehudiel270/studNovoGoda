@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { giftPublicCopy, giftRecipientGreeting, giftReplyCopy } from './gift-public-copy.ts'
+import { giftPublicCopy, giftPublicMetaDescription, giftRecipientGreeting } from './gift-public-copy.ts'
 import { algorithmStudioError, MOTION_EFFECT_IDS, normalizePublicExperienceLanguage, publicExperienceText, publicMotionEffectCopy } from './public-experience-copy.ts'
 import { MINI_GAMES, localizedMiniGameCopy } from '../app/data/mini-jeux.ts'
 import { ANALYSTE_GAMES, localizedAnalysteGameCopy } from '../app/data/analyste-jeux.ts'
@@ -12,21 +12,14 @@ test('public copy follows the site locale and falls back to French for unknown l
   assert.equal(giftPublicCopy('unknown').open, giftPublicCopy('fr').open)
 })
 
-test('gift-site reply guidance and feedback are localized and explain message privacy', () => {
+test('gift-site share descriptions are localized and include the recipient and brand', () => {
   const languages = ['fr', 'en', 'es', 'pt', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'zh', 'ja', 'ko', 'sw']
-  const keys = ['suggestion', 'privacy', 'sentTitle', 'sentDescription', 'error'] as const
-  const french = giftReplyCopy('fr')
-
   for (const language of languages) {
-    const copy = giftReplyCopy(language)
-    for (const key of keys) {
-      assert.ok(copy[key].trim(), `${language}/${key} should not be empty`)
-      if (language !== 'fr') assert.notEqual(copy[key], french[key], `${language}/${key} should not reuse French`)
-    }
+    const description = giftPublicMetaDescription(language, 'Alex')
+    assert.ok(description.includes('Alex'), language)
+    assert.ok(description.includes('STUDNOVOGODA'), language)
   }
-  assert.match(french.privacy, /privé/)
-  assert.match(giftReplyCopy('en').privacy, /not appear/)
-  assert.equal(giftReplyCopy('unknown').error, french.error)
+  assert.equal(giftPublicMetaDescription('unknown', 'Alex'), giftPublicMetaDescription('fr', 'Alex'))
 })
 
 test('registered game source strings have a non-empty native translation in every supported locale', () => {

@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { publicExperienceText, type PublicExperienceCopyKey } from '#shared/public-experience-copy'
+import { DEFAULT_LETTER_EXPERIENCE_STYLE, normalizeLetterExperienceStyle, type LetterExperienceStyle } from '#shared/letter-experience'
 
 const props = withDefaults(defineProps<{
   name: string
   meanings: Record<string, string>
   language?: string
-}>(), { language: 'fr' })
+  variant?: LetterExperienceStyle
+  effectsOn?: boolean
+}>(), {
+  language: 'fr',
+  variant: DEFAULT_LETTER_EXPERIENCE_STYLE,
+  effectsOn: true
+})
+const selectedVariant = computed(() => normalizeLetterExperienceStyle(props.variant))
 
 const words = computed(() => props.name.trim().split(/\s+/).filter(Boolean).map((word, wordIndex) => {
   const letters = Array.from(word).flatMap((character, index) => {
@@ -48,7 +56,15 @@ function orbitPosition(index: number, letterCount: number, selected: boolean) {
 </script>
 
 <template>
-  <section class="letters-experience" :aria-label="t('lettersOf', name)">
+  <section
+    class="letters-experience"
+    :class="{
+      'letters-experience--annif-rea': selectedVariant === 'annif-rea' && effectsOn,
+      'letters-experience--quiet': !effectsOn,
+      'letters-experience--claude-zip': selectedVariant === 'claude-zip'
+    }"
+    :aria-label="t('lettersOf', name)"
+  >
     <header class="letters-experience__intro surface">
       <span class="letters-experience__ornament"><UIcon name="i-lucide-sparkles" /></span>
       <div><p>{{ t('letterEyebrow') }}</p><h2 class="serif">{{ titleParts[0] }} <em>{{ titleParts[1] }}</em></h2></div>
@@ -58,23 +74,27 @@ function orbitPosition(index: number, letterCount: number, selected: boolean) {
         {{ word.label }}<span>{{ t('letterCount', word.letters.length) }}</span>
       </button>
     </nav>
-    <div v-if="activeWord" class="letters-experience__stage" :aria-label="t('lettersOf', activeWord.label)">
-      <i class="letters-experience__track letters-experience__track--outer" aria-hidden="true" />
-      <i class="letters-experience__track letters-experience__track--inner" aria-hidden="true" />
-      <button
-        v-for="(letter, index) in activeWord.letters"
-        :key="`${activeWord.label}-${letter.id}`"
-        type="button"
-        class="letters-experience__node"
-        :class="{ 'letters-experience__node--active': activeLetterId === letter.id }"
-        :style="orbitPosition(index, activeWord.letters.length, activeLetterId === letter.id)"
-        :aria-label="t('letter', letter.character)"
-        :aria-pressed="activeLetterId === letter.id"
-        @click="activeLetterId = letter.id"
-      >
-        {{ letter.character }}
-      </button>
-    </div>
+    <Transition name="letters-word" mode="out-in">
+      <div v-if="activeWord" :key="activeWord.label" class="letters-experience__stage" :aria-label="t('lettersOf', activeWord.label)">
+        <i class="letters-experience__track letters-experience__track--outer" aria-hidden="true" />
+        <i class="letters-experience__track letters-experience__track--inner" aria-hidden="true" />
+        <div class="letters-experience__orbit">
+          <button
+            v-for="(letter, index) in activeWord.letters"
+            :key="`${activeWord.label}-${letter.id}`"
+            type="button"
+            class="letters-experience__node"
+            :class="{ 'letters-experience__node--active': activeLetterId === letter.id }"
+            :style="orbitPosition(index, activeWord.letters.length, activeLetterId === letter.id)"
+            :aria-label="t('letter', letter.character)"
+            :aria-pressed="activeLetterId === letter.id"
+            @click="activeLetterId = letter.id"
+          >
+            <span class="letters-experience__face">{{ letter.character }}</span>
+          </button>
+        </div>
+      </div>
+    </Transition>
     <article v-if="activeLetter" class="letters-experience__panel surface" aria-live="polite">
       <span>{{ activeLetter.character }}</span>
       <div><p>{{ t('forLetter', activeLetter.character) }}</p><h3 class="serif">{{ props.meanings[activeLetter.key] || t('chooseMeaning') }}</h3></div>
@@ -114,4 +134,26 @@ function orbitPosition(index: number, letterCount: number, selected: boolean) {
 .letters-experience__panel>:deep(svg){width:1.15rem;color:var(--gift-secondary)}
 @media(max-width:520px){.letters-experience__stage{width:100%}.letters-experience__node{width:2.8rem;height:2.8rem;font-size:1.15rem}.letters-experience__panel{grid-template-columns:auto 1fr;gap:.7rem;padding:.75rem}.letters-experience__panel>span{width:3rem;height:3rem;font-size:1.75rem}.letters-experience__panel>:deep(svg){display:none}}
 @media(prefers-reduced-motion:reduce){.letters-experience__node,.letters-experience__switcher button{transition:none}}
+.letters-experience__orbit{position:absolute;inset:0;border-radius:50%}
+.letters-experience__track--outer::before,.letters-experience__track--outer::after{position:absolute;width:.48rem;height:.48rem;border-radius:50%;background:var(--gift-secondary);box-shadow:0 0 16px color-mix(in srgb,var(--gift-secondary) 56%,transparent);content:""}
+.letters-experience__track--outer::before{top:14%;left:8%}
+.letters-experience__track--outer::after{right:4%;bottom:23%;width:.32rem;height:.32rem}
+.letters-experience__node{width:3.8rem;height:3.8rem;background:var(--theme-panel-solid,color-mix(in srgb,var(--gift-background) 90%,white 5%));color:var(--gift-primary)}
+.letters-experience__face{display:grid;width:100%;height:100%;place-items:center;border-radius:inherit;color:var(--gift-primary);font-family:var(--font-display,serif);font-size:2rem;font-weight:700}
+.letters-experience--annif-rea .letters-experience__orbit{animation:letters-orbit 42s linear infinite}
+.letters-experience--annif-rea .letters-experience__face{animation:letters-counter-orbit 42s linear infinite}
+.letters-experience--claude-zip .letters-experience__orbit,.letters-experience--claude-zip .letters-experience__face{animation:none}
+.letters-experience--quiet .letters-experience__orbit,.letters-experience--quiet .letters-experience__face{animation:none}
+.letters-experience--quiet .letters-experience__node,.letters-experience--quiet .letters-experience__switcher button,.letters-experience--quiet .letters-word-enter-active,.letters-experience--quiet .letters-word-leave-active{transition:none}
+.letters-experience__intro h2,.letters-experience__panel div h3{color:var(--theme-heading,#f5eee4)}
+.letters-experience__switcher button{color:var(--theme-heading,#f5eee4)}
+.letters-experience__switcher button span,.letters-experience__panel div p{color:var(--theme-muted-text,#9f9da4)}
+.letters-experience__panel{background:radial-gradient(circle at 88% 12%,color-mix(in srgb,var(--gift-secondary) 14%,transparent),transparent 34%),linear-gradient(120deg,color-mix(in srgb,var(--gift-background) 82%,white 4%),color-mix(in srgb,var(--gift-primary) 7%,var(--gift-background)))}
+.letters-word-enter-active,.letters-word-leave-active{transition:opacity .18s ease,transform .18s ease}
+.letters-word-enter-from{opacity:0;transform:translateY(.5rem) scale(.98)}
+.letters-word-leave-to{opacity:0;transform:translateY(-.3rem)}
+@keyframes letters-orbit{to{transform:rotate(1turn)}}
+@keyframes letters-counter-orbit{to{transform:rotate(-1turn)}}
+@media(max-width:520px){.letters-experience__node{width:3.25rem;height:3.25rem}.letters-experience__face{font-size:1.7rem}}
+@media(prefers-reduced-motion:reduce){.letters-experience--annif-rea .letters-experience__orbit,.letters-experience--annif-rea .letters-experience__face{animation:none}.letters-word-enter-active,.letters-word-leave-active{transition:none}}
 </style>

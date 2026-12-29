@@ -56,7 +56,7 @@ async function signIn() {
   <main class="login-page">
     <section class="login-card surface">
       <NuxtLink to="/" class="login-brand">
-        <img src="/studnovogoda-logo.png" alt="STUDNOVOGODA" width="288" height="192">
+        <img src="/studnovogoda-logo.png" alt="STUDNOVOGODA">
       </NuxtLink>
 
       <div class="login-heading">

@@ -28,7 +28,8 @@ const props = withDefaults(defineProps<{
   galleryLink?: string
   recipientName: string
   language?: string
-}>(), { language: 'fr' })
+  effectsOn?: boolean
+}>(), { language: 'fr', effectsOn: true })
 const t = (key: PublicExperienceCopyKey, ...values: (string | number)[]) => publicExperienceText(props.language, key, ...values)
 
 interface MotionEffect {
@@ -176,6 +177,10 @@ function stopSequence() {
   sequencePlaying.value = false
 }
 
+watch(() => props.effectsOn, (enabled) => {
+  if (!enabled) stopSequence()
+})
+
 function playSequenceStep(index: number) {
   const effect = effects[index]
   if (!effect) {
@@ -190,6 +195,7 @@ function playSequenceStep(index: number) {
 }
 
 function toggleSequence() {
+  if (!props.effectsOn) return
   if (sequencePlaying.value) {
     stopSequence()
     return
@@ -239,7 +245,7 @@ useHead(() => ({
 <template>
   <main
     class="theme-page motion-lab"
-    :class="{ 'is-sequence-playing': sequencePlaying }"
+    :class="{ 'is-sequence-playing': sequencePlaying, 'is-effects-reduced': !props.effectsOn }"
   >
     <header class="motion-topbar">
       <NuxtLink
@@ -373,6 +379,7 @@ useHead(() => ({
             <button
               type="button"
               class="sequence-button"
+              :disabled="!props.effectsOn"
               :aria-pressed="sequencePlaying"
               :aria-label="sequencePlaying ? t('stopAnimations') : t('playAnimations', effects.length)"
               @click="toggleSequence"
@@ -538,7 +545,7 @@ useHead(() => ({
 .memory-intro { position: relative; z-index: 1; }
 .memory-kicker, .memory-note__eyebrow { color: var(--memory-rose); font-size: 0.69rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
 .memory-kicker span { margin-right: 0.35rem; color: var(--memory-lemon); font-size: 1rem; }
-.memory-intro h1 { margin-top: 1.3rem; font-family: var(--font-display); font-size: clamp(3.5rem, 6vw, 6rem); font-weight: var(--font-display-weight, 500); line-height: 0.88; }
+.memory-intro h1 { margin-top: 1.3rem; font-family: var(--font-display); font-size: clamp(3.5rem, 6vw, 6rem); font-weight: 500; line-height: 0.88; }
 .memory-intro h1 em { color: var(--memory-rose); font-weight: 500; }
 .memory-intro__copy { max-width: 22rem; margin-top: 1.6rem; color: var(--memory-muted); font-size: 0.95rem; line-height: 1.8; }
 .memory-intro__scribble { display: inline-block; margin-top: 1.6rem; color: var(--memory-rose); font-family: var(--font-script); font-size: 1.45rem; transform: rotate(-5deg); }
@@ -677,7 +684,7 @@ useHead(() => ({
 .capsule-heading { display: flex; max-width: 68rem; align-items: flex-end; justify-content: space-between; gap: 2rem; margin: 0 auto; padding: 3.8rem 0 2.7rem; }
 .capsule-kicker, .capsule-step { display: flex; align-items: center; gap: 0.65rem; color: var(--capsule-orange); font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .capsule-kicker > span { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--capsule-orange); }
-.capsule-heading h1 { margin-top: 1.1rem; font-family: var(--font-display); font-size: 4.4rem; font-weight: var(--font-display-weight, 500); line-height: 0.9; }
+.capsule-heading h1 { margin-top: 1.1rem; font-family: var(--font-display); font-size: 4.4rem; font-weight: 500; line-height: 0.9; }
 .capsule-heading h1 em { color: var(--capsule-orange); font-weight: 500; }
 .capsule-intro { max-width: 29rem; margin-top: 1.15rem; color: var(--capsule-muted); font-size: 0.95rem; line-height: 1.7; }
 .capsule-heading__seal { display: grid; width: 7.5rem; aspect-ratio: 1; flex: 0 0 auto; align-content: center; justify-items: center; gap: 0.45rem; margin: 0 2rem 0.2rem 0; border: 1px solid var(--capsule-orange); border-radius: 50%; color: var(--capsule-orange); font-family: var(--font-mono); font-size: 0.58rem; line-height: 1.4; text-align: center; text-transform: uppercase; transform: rotate(9deg); }
@@ -802,7 +809,7 @@ useHead(() => ({
 
 .motion-heading { display: flex; max-width: 78rem; align-items: flex-end; justify-content: space-between; gap: 3rem; margin: 0 auto; padding: 3rem 0 2.2rem; }
 .motion-kicker { color: var(--theme-accent-text); font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; }
-.motion-heading h1 { margin-top: 0.85rem; font-family: var(--font-display); font-size: 4rem; font-weight: var(--font-display-weight, 500); line-height: 0.92; }
+.motion-heading h1 { margin-top: 0.85rem; font-family: var(--font-display); font-size: 4rem; font-weight: 500; line-height: 0.92; }
 .motion-heading h1 em { color: var(--theme-heading); font-weight: 500; }
 .motion-intro { max-width: 25rem; padding-bottom: 0.35rem; color: var(--lab-muted); font-size: 0.9rem; line-height: 1.75; }
 
@@ -1002,4 +1009,5 @@ useHead(() => ({
   .motion-lab *, .motion-lab *::before, .motion-lab *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
   .motion-lab.is-sequence-playing .motion-frame, .motion-lab.is-sequence-playing .multi-scene, .motion-lab.is-sequence-playing .multi-frame { animation-duration: 0.01ms !important; }
 }
+.motion-lab.is-effects-reduced *, .motion-lab.is-effects-reduced *::before, .motion-lab.is-effects-reduced *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 </style>

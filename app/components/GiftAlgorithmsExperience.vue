@@ -9,7 +9,7 @@ import { publicExperienceText, type PublicExperienceCopyKey } from '#shared/publ
 type Category = 'all' | 'coeur' | 'analyste'
 type RenderFilter = 'all' | AlgoRenderType
 
-const props = withDefaults(defineProps<{ language?: string }>(), { language: 'fr' })
+const props = withDefaults(defineProps<{ language?: string, effectsOn?: boolean }>(), { language: 'fr', effectsOn: true })
 const route = useRoute()
 const router = useRouter()
 const search = ref('')
@@ -273,6 +273,7 @@ function formatResultValue(value: unknown) {
           :show-description="false"
           :label="t('parametersPreview')"
           :language="props.language"
+          :effects-on="props.effectsOn"
           @result="handleAlgorithmResult"
         />
         <dl v-if="resultSummary.length" class="gift-algorithms__result-summary" :aria-label="t('calculatedResults')">
