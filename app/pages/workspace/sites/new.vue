@@ -20,7 +20,7 @@ import {
   type GiftNavigationPosition
 } from '#shared/gift-navigation'
 import { isSecureGiftImageUrl, normalizeGiftTravelStops } from '#shared/travel-experience'
-import { MAX_SITE_MEDIA_BYTES, validateSiteMediaUpload } from '#shared/site-media-upload'
+import { MAX_SITE_MEDIA_BYTES, validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
 import { z } from 'zod'
 
 definePageMeta({ middleware: 'admin-auth' })
@@ -545,8 +545,8 @@ function selectMusic(event: Event) {
 
   musicUploadError.value = ''
   musicUploadMessage.value = ''
-  const extension = file.name.split('.').pop()?.toLowerCase()
-  if (!file.type.startsWith('audio/') || !['aac', 'm4a', 'mp3', 'ogg', 'wav'].includes(extension ?? '')) {
+  const validationError = validateSiteAudioUpload({ fileName: file.name, contentType: file.type, bytes: file.size })
+  if (validationError === 'type') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
@@ -554,7 +554,7 @@ function selectMusic(event: Event) {
     input.value = ''
     return
   }
-  if (file.size > 20 * 1024 * 1024) {
+  if (validationError === 'size') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
@@ -586,7 +586,7 @@ function appendGalleryFiles(files: File[]) {
       continue
     }
     if (validationError === 'size') {
-      galleryUploadError.value = 'Chaque image doit peser 12 Mo maximum.'
+      galleryUploadError.value = 'Chaque image doit peser 5 Mo maximum.'
       continue
     }
     validFiles.push(file)
@@ -662,7 +662,7 @@ function selectVideos(event: Event) {
       continue
     }
     if (validationError === 'size') {
-      videoUploadError.value = `Chaque vidéo doit peser ${MAX_SITE_MEDIA_BYTES.video / 1024 / 1024} Mio maximum.`
+      videoUploadError.value = `Chaque vidéo doit peser ${MAX_SITE_MEDIA_BYTES.video / 1024 / 1024} Mo maximum.`
       continue
     }
     validFiles.push(file)
@@ -806,7 +806,12 @@ function uploadToCloudinary(url: string, payload: FormData, onProgress?: (progre
     request.addEventListener('error', () => reject(new Error('Cloudinary upload failed due to a network error.')))
     request.addEventListener('load', () => {
       if (request.status < 200 || request.status >= 300) {
-        reject(new Error(`Cloudinary upload returned HTTP ${request.status}.`))
+        try {
+          const response = JSON.parse(request.responseText) as { error?: { message?: string }, message?: string }
+          reject(new Error(response.error?.message ?? response.message ?? `Cloudinary upload returned HTTP ${request.status}.`))
+        } catch {
+          reject(new Error(`Cloudinary upload returned HTTP ${request.status}.`))
+        }
         return
       }
       try {
@@ -871,7 +876,7 @@ async function uploadMusic(): Promise<boolean> {
     return true
   } catch (error) {
     console.error('Impossible d’ajouter la musique au site.', error)
-    musicUploadError.value = 'Le téléversement ou la vérification a échoué. Vérifiez la configuration Cloudinary et réessayez.'
+    musicUploadError.value = 'Le téléversement ou la vérification a échoué.'
     return false
   } finally {
     musicUploading.value = false
@@ -1065,7 +1070,7 @@ async function copyRecipientPassword() {
                 <label class="gallery-file-drop" for="gallery-images">
                   <UIcon name="i-lucide-image-plus" />
                   <strong>Choisir des photos</strong>
-                  <small>JPEG, PNG ou WebP · 12 Mo par image</small>
+                  <small>JPEG, PNG ou WebP · 5 Mo par image</small>
                   <input id="gallery-images" ref="galleryInput" class="gallery-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple :disabled="Boolean(createdDraft) || galleryUploading" @change="selectGalleryImages">
                 </label>
                 <div v-if="selectedGalleryFiles.length" class="gallery-upload-grid">
@@ -1109,7 +1114,7 @@ async function copyRecipientPassword() {
                 <label class="gallery-file-drop" for="souvenir-videos">
                   <UIcon name="i-lucide-video" />
                   <strong>Choisir des vidéos</strong>
-                  <small>MP4, WebM ou MOV · 100 Mio par vidéo · 10 minutes maximum</small>
+                  <small>MP4, WebM ou MOV · 100 Mo par vidéo · 5 minutes maximum</small>
                   <input id="souvenir-videos" class="gallery-file-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" multiple :disabled="Boolean(createdDraft) || videosUploading" @change="selectVideos">
                 </label>
                 <div v-if="selectedVideoFiles.length" class="gallery-upload-grid">

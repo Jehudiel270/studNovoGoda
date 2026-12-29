@@ -15,7 +15,6 @@ import { richTextLength } from '#shared/rich-text'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
-import CinematicIntro from './CinematicIntro.vue'
 
 type GiftSection = {
   slug: string
@@ -71,6 +70,11 @@ type GiftSite = {
 type GiftSiteResponse = { locked: boolean, language?: string, site?: GiftSite }
 
 const route = useRoute()
+const AsyncCinematicIntro = defineAsyncComponent(() => import('./CinematicIntro.vue'))
+const AsyncNewYearExtras = defineAsyncComponent(() => import('./NewYearExtras.client.vue'))
+const AsyncGiftAlgorithmsExperience = defineAsyncComponent(() => import('./GiftAlgorithmsExperience.vue'))
+const AsyncGiftGamesExperience = defineAsyncComponent(() => import('./GiftGamesExperience.vue'))
+const AsyncPublicIllustrationViewer = defineAsyncComponent(() => import('./PublicIllustrationViewer.client.vue'))
 const requestUrl = useRequestURL()
 const code = computed(() => String(route.params.code ?? ''))
 const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
@@ -516,6 +520,15 @@ function newYearChime(frequency: number) {
         :language="site.language"
         :effects-on="effectsOn"
       />
+      <ScrollReveal class="gift-footer-reveal">
+        <footer class="gift-footer gift-footer--memories">
+          <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
+          <NuxtLink to="/workspace/register" class="gift-footer__cta">
+            <UIcon name="i-lucide-user-round-plus" />
+            {{ publicCopy.createOwnSite }}
+          </NuxtLink>
+        </footer>
+      </ScrollReveal>
     </div>
   <main
     v-else
@@ -532,14 +545,15 @@ function newYearChime(frequency: number) {
     :style="siteStyles"
   >
     <FloatingIcons :enabled="designSettings.decorations && effectsOn" :intensity="designSettings.intensity" :color="designSettings.primaryColor" />
-    <CinematicIntro v-if="currentSection?.kind === 'home' && introAnimation === 'crt-reveal'" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
+    <AsyncCinematicIntro v-if="currentSection?.kind === 'home' && introAnimation === 'crt-reveal'" :key="code" :settings="publicCinematicIntroSettings" :storage-scope="code" :language="site.language" />
     <audio v-if="site.music" ref="musicElement" class="gift-audio" :src="site.music.url" preload="none" loop />
     <header class="gift-header">
       <NuxtLink :to="`/v/${site.code}`" class="gift-brand"><span aria-hidden="true">✦</span><span>STUDIO DE VŒUX</span></NuxtLink>
       <span class="gift-edition"><span aria-hidden="true" />{{ publicCopy.personalSite }} · {{ site.displayName }}</span>
     </header>
 
-    <section v-if="currentSection?.kind === 'home'" class="gift-home" :class="introAnimationActive ? `gift-home--${introAnimation}` : ''">
+    <ScrollReveal v-if="currentSection?.kind === 'home'" class="gift-home-reveal">
+    <section class="gift-home" :class="introAnimationActive ? `gift-home--${introAnimation}` : ''">
       <div v-if="introAnimationActive && introAnimation === 'aurora-wave'" class="gift-aurora-wave" aria-hidden="true" />
       <div v-if="introAnimationActive && introAnimation === 'snowfall'" class="gift-snowfall" aria-hidden="true">
         <i v-for="flake in Math.min(64, introSceneSettings.snowCount ?? 28)" :key="flake" :style="{ '--snow-index': flake, '--snow-left': `${(flake * 37) % 100}%`, '--snow-delay': `${(flake * 73) % 900}ms` }" />
@@ -581,7 +595,7 @@ function newYearChime(frequency: number) {
           <p>{{ publicCopy.openedText }}</p>
           <NuxtLink v-if="visibleSections.some(section => section.slug !== 'accueil')" :to="sectionUrl(visibleSections.find(section => section.slug !== 'accueil')!)" class="primary-button"><UIcon name="i-lucide-book-open" />{{ publicCopy.browse }}</NuxtLink>
         </div>
-        <PublicIllustrationViewer
+        <AsyncPublicIllustrationViewer
           class="gift-home-illustration"
           :initial-model="selectedIllustration.model"
           :language="siteLanguage"
@@ -589,6 +603,7 @@ function newYearChime(frequency: number) {
         />
       </template>
     </section>
+    </ScrollReveal>
 
     <section v-else-if="currentSection" class="gift-chapter">
       <ScrollReveal class="chapter-reveal">
@@ -612,11 +627,11 @@ function newYearChime(frequency: number) {
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'games'" class="chapter-reveal" :delay="90">
-        <GiftGamesExperience :enabled-game-ids="gameSettings.enabledGames" :game-settings="gameSettings" :language="site.language" />
+        <AsyncGiftGamesExperience :enabled-game-ids="gameSettings.enabledGames" :game-settings="gameSettings" :language="site.language" />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'algorithms'" class="chapter-reveal" :delay="90">
-        <GiftAlgorithmsExperience :language="site.language" :effects-on="effectsOn" />
+        <AsyncGiftAlgorithmsExperience :language="site.language" :effects-on="effectsOn" />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'reply'" class="chapter-reveal" :delay="90">
@@ -653,7 +668,7 @@ function newYearChime(frequency: number) {
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'new-year'" class="chapter-reveal" :delay="90">
-        <NewYearExtras
+        <AsyncNewYearExtras
           :cfg="newYearSettings"
           :photos="newYearPhotos"
           :name="site.displayName"
@@ -687,6 +702,7 @@ function newYearChime(frequency: number) {
       </ScrollReveal>
     </section>
 
+    <ScrollReveal class="gift-footer-reveal">
     <footer class="gift-footer">
       <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
       <NuxtLink to="/workspace/register" class="gift-footer__cta">
@@ -694,6 +710,7 @@ function newYearChime(frequency: number) {
         {{ publicCopy.createOwnSite }}
       </NuxtLink>
     </footer>
+    </ScrollReveal>
     <p v-if="musicError" class="music-error-toast" role="status">{{ musicError }}</p>
   </main>
     <GiftSiteNavigation
@@ -768,6 +785,7 @@ function newYearChime(frequency: number) {
 .gift-edition{display:flex;align-items:center;gap:.55rem;color:var(--theme-muted-text);font-size:.55rem;letter-spacing:.1em;text-transform:uppercase}
 .gift-edition>span{width:.38rem;height:.38rem;flex:none;border-radius:50%;background:var(--gift-secondary);box-shadow:0 0 .7rem color-mix(in srgb,var(--gift-secondary) 62%,transparent)}
 .gift-home{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(18rem,.8fr);align-items:center;width:min(1160px,100%);min-height:calc(100svh - 9rem);gap:clamp(2rem,7vw,6.5rem);margin:0 auto}
+.gift-home-reveal{width:100%}
 .gift-home::after{position:absolute;z-index:-1;top:50%;right:-4%;width:min(58%,38rem);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gift-primary) 12%,transparent),color-mix(in srgb,var(--gift-secondary) 8%,transparent) 38%,transparent 70%);filter:blur(12px);transform:translateY(-50%);pointer-events:none;content:""}
 .gift-home--cinematic-seal{animation:cinematic-reveal var(--intro-duration) cubic-bezier(.18,.75,.22,1) both}
 .gift-home--fireworks{animation:fireworks-reveal var(--intro-duration) cubic-bezier(.2,.8,.2,1) both}
@@ -871,6 +889,8 @@ function newYearChime(frequency: number) {
 .empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--theme-muted-text);font-size:.68rem}
 .empty-chapter :deep(svg){width:.9rem;color:var(--gold)}
 .gift-footer{display:grid;justify-items:center;gap:.8rem;width:min(1240px,100%);margin:auto auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:var(--theme-muted-text);font-size:.49rem;letter-spacing:.12em;text-align:center}
+.gift-footer-reveal{width:100%;margin-top:auto}
+.gift-footer--memories{margin-top:2rem}
 .gift-footer__cta{display:inline-flex;min-height:2.7rem;align-items:center;justify-content:center;gap:.45rem;padding:.65rem 1rem;border:1px solid color-mix(in srgb,var(--gift-primary) 45%,transparent);border-radius:99px;background:var(--gift-primary);color:var(--theme-button-text,#fff);font-size:.68rem;font-weight:750;letter-spacing:0;text-decoration:none}
 .gift-footer__cta:hover{filter:brightness(1.08);transform:translateY(-2px)}
 .gift-footer__cta :deep(svg){width:.95rem}

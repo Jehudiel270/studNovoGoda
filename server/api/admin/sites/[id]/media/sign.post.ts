@@ -27,8 +27,8 @@ export default defineEventHandler(async (event) => {
       statusCode: 415,
       statusMessage: validationError === 'size'
         ? input.data.kind === 'image'
-          ? 'Choisissez une image JPEG, PNG ou WebP de 12 Mo maximum.'
-          : 'Choisissez une vidéo MP4, WebM ou MOV de 100 Mio maximum.'
+          ? 'Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.'
+          : 'Choisissez une vidéo MP4, WebM ou MOV de 100 Mo maximum.'
         : 'L’extension et le type du média sont invalides.'
     })
   }

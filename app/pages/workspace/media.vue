@@ -103,7 +103,7 @@ onMounted(() => {
           <div class="media-info">
             <strong>{{ asset.altText || `${asset.kind.toUpperCase()} · ${asset.format.toUpperCase()}` }}</strong>
             <small>{{ asset.siteName }} · {{ asset.recipientName }}</small>
-            <small>{{ (asset.bytes / 1024 / 1024).toFixed(1) }} Mio{{ asset.width && asset.height ? ` · ${asset.width} × ${asset.height}` : '' }}</small>
+            <small>{{ (asset.bytes / 1024 / 1024).toFixed(1) }} Mo{{ asset.width && asset.height ? ` · ${asset.width} × ${asset.height}` : '' }}</small>
           </div>
           <button type="button" class="delete-button" :disabled="deletingId === asset.id" :aria-label="`Supprimer le média du site ${asset.siteName}`" @click="deleteAsset(asset)"><UIcon :name="deletingId === asset.id ? 'i-lucide-loader-circle' : 'i-lucide-trash-2'" />{{ deletingId === asset.id ? 'Suppression…' : 'Supprimer' }}</button>
         </article>

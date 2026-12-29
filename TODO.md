@@ -122,7 +122,12 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [x] **Afficher les erreurs de site près de leur carte** — les erreurs de publication, suspension ou duplication restent dans la carte concernée au lieu d’être affichées dans une zone globale éloignée.
 - [x] **Compléter l’invitation des administrateurs** — prénom, e-mail, mot de passe temporaire haché côté serveur et vérifié à l’acceptation; lien et mot de passe à communiquer séparément; scopes minimaux et changement des accès en attente. Aucun secret en clair dans le jeton, la base ou les journaux.
 - [x] **Appliquer les scopes d’administration côté serveur** — audit des 38 routes d’administration; gardes des comptes, sites, médias, lettres, réponses et Nouvel An, routage de dashboard et délégation de scopes bornée; accès par site contrôlé. Tests unitaires des refus de scope ajoutés.
-- [x] **Fixer une limite explicite pour les vidéos** — même limite centrale de 100 Mio utilisée par l’interface, la signature, la complétion Cloudinary, les tests de frontière et la documentation; durée maximale de 10 minutes documentée.
+- [x] **Fixer une limite explicite pour les vidéos** — même limite centrale de 100 Mo utilisée par l’interface, la signature, la complétion Cloudinary, les tests de frontière et la documentation; durée maximale de 5 minutes documentée.
+
+- [ ] **Réduire les limites média** — images 5 Mo maximum, vidéos 100 Mo maximum et durée vidéo 5 minutes maximum, affichées en français « Mo » et « minutes ».
+- [ ] **Autoriser les alias MIME réels** — accepter les variantes JPEG/PNG/WebP/MOV/MP4/WebM que les navigateurs utilisent, tout en refusant les extensions/MIME contradictoires.
+- [ ] **Afficher un retour d’échec sûr** — conserver les messages métier utiles dans la création et l’édition, sans exposer les détails internes API/Cloudinary au destinataire.
+- [ ] **Retirer les refus de dimensions arbitraires** — ne pas rejeter une image valide de 5 Mo uniquement à cause d’une largeur/hauteur ou d’un nombre de pixels arbitraire; garder seulement les dimensions positives et les limites réellement demandées.
 - [x] **Appliquer les migrations de cette reprise** — `0013_invitation_identity.sql` et `0014_privacy_requests.sql` exécutées par le migrateur du projet; les deux migrations sont enregistrées dans la base configurée.
 - [x] **Publier une page de confidentialité et traiter les demandes de suppression** — page publique avec responsable, coordonnées, recours APDP, collecte limitée en débit et file réservée au super-administrateur; chaque demande est vérifiée et traitée manuellement, sans suppression automatique à la soumission.
 - [x] **Appliquer la rétention confirmée des sites** — migration `0015_site_retention.sql` appliquée; sites existants reçoivent 30 jours à partir de la migration, les nouveaux 30 jours à partir de leur création; prolongation de 30 jours par le propriétaire ou un administrateur autorisé, rappels du dashboard dès J-7 et accès public bloqué à l’échéance.
@@ -187,18 +192,47 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [ ] **Activer tous les jeux au choix du chapitre Jeux** — le chapitre Jeux doit démarrer avec les 45 jeux actifs, sans exiger une sélection manuelle; conserver la possibilité de désactiver des jeux ensuite.
 - [ ] **Afficher la prévisualisation des jeux dans le dashboard** — la création et l’édition doivent ouvrir le vrai `GameSettingsEditor` avec aperçu interactif, choix d’activité et réglages spécifiques.
 - [ ] **Ajouter la suppression de site dans chaque dashboard** — action confirmée, suppression DB/Cloudinary, permissions owner/super-admin/scope sites, erreurs visibles près de la carte.
-- [ ] **Ajouter le CTA créateur à la fin de chaque site cadeau** — inviter à créer un compte et son propre site à partir du footer de chaque site publié, avec copy localisée.
+- [ ] **Vérifier le CTA d’inscription sur tous les sites cadeaux** — le footer de chaque site publié doit inviter à créer un compte et son propre site, y compris la page Souvenirs séparée.
 - [ ] **Supprimer toute couleur or des interfaces** — remplacer les variables `--gold`, boutons, accents, focus, formulaires, inscriptions, création, édition et dashboard par bleu/blanc ou variables de thème.
 - [ ] **Harmoniser le bouton d’entrée des sites cadeaux** — utiliser les couleurs du thème choisi, texte contrasté, focus et hover cohérents en mode clair/sombre.
 - [ ] **Conserver le thème choisi en clair/sombre** — les accents, la couleur de fond et les surfaces du thème sélectionné restent les mêmes; seul le contraste texte/surface est adapté.
 
 ### Retour du 29 décembre 2026 — captures réelles, partage et accueil
 
-- [ ] **Créer des sites réels et faire les captures** — connecter un compte créateur de test, créer des sites avec thèmes différents, capturer accueil verrouillé, ouverture, thème clair/sombre, menu, dock, Réponse, Algorithmes, Jeux et footer CTA sur téléphone/ordinateur.
+- [ ] **Créer des sites réels et faire les captures** — connecter un compte créateur de test, créer des sites avec thèmes différents, capturer accueil verrouillé, ouverture, thème clair/sombre, menu, dock, Réponse, Algorithmes, Jeux et footer avec CTA d’inscription sur téléphone/ordinateur.
 - [ ] **Revoir les thèmes clairs des sites cadeaux** — les captures montrent encore des fonds noirs, des surfaces noires, des textes illisibles et des composants qui ne suivent pas le thème; remplacer les couleurs fixes par des variables composant/thème.
 - [ ] **Supprimer toute couleur or restante** — détecter les valeurs or/jaune/beige dans les formulaires, boutons, accents, focus, dashboard, connexion, inscription, création, édition, footer et sites; remplacer par bleu/blanc/variables de thème.
 - [ ] **Corriger le bouton d’entrée des sites cadeaux** — l’ouverture utilise un gradient crème/or bleu; utiliser uniquement les couleurs du thème choisi, texte contrasté, hover/focus/disabled cohérents en clair/sombre.
 - [ ] **Corriger le partage social** — forcer une URL Open Graph/Twitter absolue du logo avec cache-buster, dimensions 1200×630 ou 1536×1024, type PNG et URL canonique; vérifier le crawler et le cache Vercel.
 - [ ] **Améliorer les retours de clic et chargement** — le bouton Se connecter/Créer/CTA doit afficher une attente visible, un état disabled, un spinner et un feedback réussi/erreur; pas de retour faible ou silencieux.
 - [ ] **Animer le dashboard au scroll** — ajouter des révélations discrètes aux sections, cartes et listes, avec respect de prefers-reduced-motion, sans ralentir le dashboard.
-- [ ] **Revalider l’invitation créateur** — vérifier que la fin de chaque site cadeau invite à créer un compte et son propre site, que `/workspace/register` fonctionne, que l’inscription ouverte est visible et que les nouveaux comptes peuvent créer des sites.
+- [ ] **Revalider l’inscription créateur** — vérifier que `/workspace/register` fonctionne, que l’inscription ouverte est visible, que les nouveaux comptes peuvent créer des sites et que chaque footer cadeau propose le CTA d’inscription.
+
+### Retour du 29 décembre 2026 — upload média
+
+- [ ] **Réduire les limites média** — images 5 Mo maximum, vidéos 100 Mo maximum et durée vidéo 5 minutes maximum, affichées en français « Mo » et « minutes ».
+- [ ] **Autoriser les alias MIME réels** — accepter les variantes JPEG/PNG/WebP/MOV/MP4/WebM que les navigateurs utilisent, tout en refusant les extensions/MIME contradictoires.
+- [ ] **Afficher un retour d’échec sûr** — conserver les messages métier utiles dans la création et l’édition, sans exposer les détails internes API/Cloudinary au destinataire.
+- [ ] **Retirer les refus de dimensions arbitraires** — ne pas rejeter une image valide de 5 Mo uniquement à cause d’une largeur/hauteur ou d’un nombre de pixels arbitraire; garder seulement les dimensions positives et les limites réellement demandées.
+
+### Retour du 29 décembre 2026 — audio, bulle Claude, scroll et suppression
+
+- [ ] **Supprimer définitivement une piste audio depuis la médiathèque** — retirer d’abord la piste du site, puis supprimer le `site_media` correspondant et le fichier Cloudinary; conserver un message sûr si Cloudinary refuse.
+- [ ] **Remplacer une piste audio sans laisser l’ancien média** — après activation de la nouvelle piste, supprimer l’ancien `site_media` de PostgreSQL même si Cloudinary refuse la suppression; conserver un état de nettoyage Cloudinary pour réessayer.
+- [ ] **Vérifier le CTA d’inscription sur tous les sites cadeaux** — chaque footer public doit proposer « Créer votre propre site » et mener à `/workspace/register`, y compris Souvenirs.
+- [ ] **Fermer automatiquement les bulles Claude** — les messages d’activité/partage du bouton Nouvel An doivent disparaître après 4–5 secondes et avoir un bouton de fermeture manuel.
+- [ ] **Ajouter des apparitions au scroll** — révéler accueil, footer, chapitres et cartes avec `ScrollReveal`, respecter `prefers-reduced-motion` et garder les animations légères.
+- [ ] **Optimiser les sites cadeaux** — charger paresseusement CRT, Nouvel An, jeux, algorithmes et visualiseur 3D; conserver les interactions et la réduction des mouvements.
+- [ ] **Vérifier la suppression de site** — bouton visible dans chaque dashboard, propriétaire/super-admin/scope sites autorisés, suppression Cloudinary/PostgreSQL/cascade, message sûr et rechargement de liste.
+- [ ] **Pousser tous les changements restants** — commit final, push `main`, vérifier `origin/main`, exclure `logo/` et `zip de claude/`.
+
+### Retour du 29 décembre 2026 — corrections prioritaires actuelles
+
+- [ ] **Vérifier l’upload/remplacement/suppression de son** — téléverser un son valide, vérifier l’activation, remplacer par un nouveau son, supprimer l’ancien `site_media` de PostgreSQL, supprimer l’ancien fichier Cloudinary si possible, garder un état de nettoyage si Cloudinary refuse, puis supprimer définitivement une piste depuis la médiathèque après retrait du site.
+- [ ] **Vérifier le CTA créateur partout** — le footer de chaque route cadeau publiée doit contenir le CTA « Créer votre propre site », mener à `/workspace/register` et rester visible sur la page Souvenirs séparée.
+- [ ] **Corriger la bulle du bouton Nouvel An en bas à gauche** — toute action qui affiche une bulle d’activité/partage doit la faire disparaître automatiquement après 4–5 secondes et permettre une fermeture manuelle; aucune bulle ne doit rester bloquée.
+- [ ] **Ajouter les apparitions au scroll sur tous les sites cadeaux** — accueil, chapitres, cartes, footer et page Souvenirs doivent apparaître au scroll avec `ScrollReveal`, respect de `prefers-reduced-motion` et animations légères.
+- [ ] **Optimiser tous les sites cadeaux** — charger paresseusement CRT, Nouvel An, jeux, algorithmes, visualiseur 3D et composants lourds; conserver les interactions, les thèmes, la réduction des mouvements et les images/sons.
+- [ ] **Vérifier la suppression de site par chaque créateur** — le bouton doit être visible dans le dashboard, le propriétaire doit pouvoir supprimer son site, super-admin/scope sites autorisés doivent rester fonctionnels, Cloudinary/PostgreSQL/cascade doivent être supprimés, la liste doit se recharger.
+- [ ] **Ne jamais afficher les détails internes API/Cloudinary** — trouver la cause réelle, corriger le comportement, garder seulement un message métier sûr dans l’interface et conserver les détails exacts uniquement dans les logs serveur.
+- [ ] **Pousser tous les changements restants** — commit final, push `main`, vérifier `origin/main`, exclure `logo/` et `zip de claude/`.

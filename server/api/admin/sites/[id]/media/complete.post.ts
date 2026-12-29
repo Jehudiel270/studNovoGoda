@@ -5,7 +5,7 @@ import { siteMedia, sites } from '../../../../../database/schema'
 import { requireSitePermission } from '../../../../../utils/admin'
 import { getCloudinary, isCloudinaryResourceInFolder } from '../../../../../utils/cloudinary'
 import { getDatabase } from '../../../../../utils/database'
-import { MAX_SITE_MEDIA_BYTES } from '../../../../../../shared/site-media-upload'
+import { MAX_SITE_MEDIA_BYTES, MAX_SITE_VIDEO_SECONDS } from '../../../../../../shared/site-media-upload'
 
 const MAX_IMAGE_BYTES = MAX_SITE_MEDIA_BYTES.image
 const MAX_VIDEO_BYTES = MAX_SITE_MEDIA_BYTES.video
@@ -66,26 +66,26 @@ export default defineEventHandler(async (event) => {
     || resource.resource_type !== resourceType
     || !formats.has(resource.format.toLowerCase())
     || resource.bytes > maxBytes
-    || (resourceType === 'image' && (
-      !resource.width
-      || !resource.height
-      || resource.width > 8192
-      || resource.height > 8192
-      || resource.width * resource.height > 40_000_000
-    ))
+    || (resourceType === 'image' && (!resource.width || !resource.height))
     || (resourceType === 'video' && (
       !resource.width
       || !resource.height
       || !resource.duration
-      || resource.width > 8192
-      || resource.height > 8192
-      || resource.width * resource.height > 40_000_000
-      || resource.duration > 600
+      || resource.duration > MAX_SITE_VIDEO_SECONDS
     ))
     || secureUrl.protocol !== 'https:'
     || secureUrl.hostname !== 'res.cloudinary.com'
   ) {
-    throw createError({ statusCode: 415, statusMessage: 'Le média dépasse les limites de stockage autorisées.' })
+    const limitMessage = resourceType === 'image'
+      ? resource.bytes > MAX_IMAGE_BYTES
+        ? 'L’image dépasse 5 Mo.'
+        : 'Le format ou les dimensions de l’image sont invalides.'
+      : resource.bytes > MAX_VIDEO_BYTES
+        ? 'La vidéo dépasse 100 Mo.'
+        : resource.duration !== undefined && resource.duration > MAX_SITE_VIDEO_SECONDS
+          ? 'La vidéo dépasse 5 minutes.'
+          : 'Le format ou les dimensions de la vidéo sont invalides.'
+    throw createError({ statusCode: 415, statusMessage: limitMessage })
   }
 
   const db = getDatabase()

@@ -17,7 +17,8 @@ import {
   type GiftNavigationPosition
 } from '#shared/gift-navigation'
 import { normalizeGiftTravelStops, type GiftTravelStop, type PublicGiftTravelStop } from '#shared/travel-experience'
-import { validateSiteMediaUpload } from '#shared/site-media-upload'
+import { validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
+import { apiStatusMessage } from '~/utils/api-status-message'
 import { publicSiteUrl } from '~/utils/site-url'
 import {
   GALLERY_ANIMATION_CHOICES,
@@ -341,8 +342,8 @@ function chooseAudio(event: Event) {
   const file = input.files?.[0]
   if (!file) return
 
-  const extension = file.name.split('.').pop()?.toLowerCase()
-  if (!file.type.startsWith('audio/') || !['aac', 'm4a', 'mp3', 'ogg', 'wav'].includes(extension ?? '')) {
+  const validationError = validateSiteAudioUpload({ fileName: file.name, contentType: file.type, bytes: file.size })
+  if (validationError === 'type') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
@@ -350,7 +351,7 @@ function chooseAudio(event: Event) {
     input.value = ''
     return
   }
-  if (file.size > 20 * 1024 * 1024) {
+  if (validationError === 'size') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
@@ -376,7 +377,12 @@ function uploadToCloudinary(url: string, payload: FormData, onProgress = (progre
     request.addEventListener('error', () => reject(new Error('Cloudinary upload failed due to a network error.')))
     request.addEventListener('load', () => {
       if (request.status < 200 || request.status >= 300) {
-        reject(new Error(`Cloudinary upload returned HTTP ${request.status}.`))
+        try {
+          const response = JSON.parse(request.responseText) as { error?: { message?: string }, message?: string }
+          reject(new Error(response.error?.message ?? response.message ?? `Cloudinary upload returned HTTP ${request.status}.`))
+        } catch {
+          reject(new Error(`Cloudinary upload returned HTTP ${request.status}.`))
+        }
         return
       }
       try {
@@ -439,7 +445,7 @@ async function uploadAudio() {
     selectedAudioFile.value = null
     await Promise.all([loadMedia(), loadMusic()])
     musicMessage.value = completion.cleanupPending
-      ? 'La nouvelle piste est active. L’ancienne piste reste dans la médiathèque car son nettoyage Cloudinary doit être réessayé.'
+      ? 'La nouvelle piste est active. L’ancien fichier Cloudinary doit être nettoyé.'
       : 'La piste a été vérifiée et activée.'
   } catch (error) {
     console.error('Impossible de remplacer la piste audio.', error)
@@ -508,7 +514,7 @@ async function unlinkMusic() {
     musicMessage.value = 'La piste a été retirée du site; le fichier reste dans la médiathèque.'
   } catch (error) {
     console.error('Impossible de retirer la piste audio du site.', error)
-    musicError.value = 'La piste n’a pas pu être retirée.'
+    musicError.value = apiStatusMessage(error) || 'La piste n’a pas pu être retirée.'
   } finally {
     musicUnlinking.value = false
   }
@@ -543,7 +549,7 @@ function chooseImage(event: Event) {
   if (validationError === 'size') {
     selectedImage.value = null
     imageAltText.value = ''
-    mediaError.value = 'L’image ne peut pas dépasser 12 Mo.'
+    mediaError.value = 'L’image ne peut pas dépasser 5 Mo.'
     input.value = ''
     return
   }
@@ -634,7 +640,7 @@ async function uploadImage() {
     mediaMessage.value = 'L’image a été ajoutée à la médiathèque.'
   } catch (error) {
     console.error('Impossible de téléverser cette image.', error)
-    mediaError.value = 'L’image n’a pas pu être téléversée et vérifiée. Vérifiez Cloudinary puis réessayez.'
+    mediaError.value = 'L’image n’a pas pu être téléversée et vérifiée. Réessayez.'
   } finally {
     mediaUploading.value = false
   }
@@ -692,7 +698,7 @@ async function uploadVideo() {
     mediaMessage.value = 'La vidéo a été ajoutée à la médiathèque.'
   } catch (error) {
     console.error('Impossible de téléverser cette vidéo.', error)
-    mediaError.value = 'La vidéo n’a pas pu être téléversée et vérifiée. Vérifiez le format, la durée et Cloudinary puis réessayez.'
+    mediaError.value = 'La vidéo n’a pas pu être téléversée et vérifiée. Vérifiez le format, la durée et réessayez.'
   } finally {
     mediaUploading.value = false
   }
@@ -1354,7 +1360,7 @@ async function loadLetterDefaults() {
           <div class="media-upload">
             <label class="field-label">Image (JPEG, PNG ou WebP)
               <input ref="imageFileInput" class="field-control" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" :disabled="mediaUploading" @change="chooseImage">
-              <small class="field-help">12 Mo maximum. Le texte alternatif est facultatif et peut être ajouté plus tard.</small>
+              <small class="field-help">5 Mo maximum. Le texte alternatif est facultatif et peut être ajouté plus tard.</small>
             </label>
             <label class="field-label">Texte alternatif
               <input v-model="imageAltText" class="field-control" maxlength="300" placeholder="Facultatif — décrivez brièvement l’image">
@@ -1362,7 +1368,7 @@ async function loadLetterDefaults() {
             <button type="button" class="primary-button" :disabled="!selectedImage || mediaUploading" @click="uploadImage"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ mediaUploading ? `Téléversement ${mediaUploadProgress}%…` : 'Ajouter à la médiathèque' }}</button>
             <label class="field-label">Vidéo (MP4, WebM ou MOV)
               <input ref="videoFileInput" class="field-control" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" :disabled="mediaUploading" @change="chooseVideo">
-              <small class="field-help">100 Mo et 10 minutes maximum. La description est facultative.</small>
+              <small class="field-help">100 Mo et 5 minutes maximum. La description est facultative.</small>
             </label>
             <label class="field-label">Description de la vidéo
               <input v-model="videoAltText" class="field-control" maxlength="300" placeholder="Facultatif — décrivez brièvement la vidéo">

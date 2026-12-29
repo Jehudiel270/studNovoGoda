@@ -135,15 +135,14 @@ export default defineEventHandler(async (event) => {
   if (existingMusic) {
     try {
       const deletion = await client.uploader.destroy(existingMusic.publicId, { resource_type: existingMusic.resourceType })
-      if (deletion.result === 'ok' || deletion.result === 'not found') {
-        await db.delete(siteMedia).where(eq(siteMedia.id, existingMusic.mediaId))
-      } else {
+      if (deletion.result !== 'ok' && deletion.result !== 'not found') {
         cleanupPending = true
       }
     } catch (error) {
       console.error('La nouvelle piste est active, mais l’ancienne piste n’a pas pu être supprimée.', error)
       cleanupPending = true
     }
+    await db.delete(siteMedia).where(eq(siteMedia.id, existingMusic.mediaId))
   }
 
   return { saved: true, cleanupPending, ...result }

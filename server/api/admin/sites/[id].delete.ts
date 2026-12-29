@@ -23,11 +23,11 @@ export default defineEventHandler(async (event) => {
     .select({ id: siteMedia.id, publicId: siteMedia.publicId, resourceType: siteMedia.resourceType })
     .from(siteMedia)
     .where(eq(siteMedia.siteId, site.id))
-  const { client } = getCloudinary()
+  const client = media.length ? getCloudinary().client : null
   for (const asset of media) {
     let result: { result?: string }
     try {
-      result = await client.uploader.destroy(asset.publicId, { resource_type: asset.resourceType })
+      result = await client!.uploader.destroy(asset.publicId, { resource_type: asset.resourceType })
     } catch (error) {
       console.error('Impossible de supprimer un média Cloudinary du site.', error)
       throw createError({ statusCode: 502, statusMessage: 'Cloudinary n’a pas pu supprimer les médias du site.' })

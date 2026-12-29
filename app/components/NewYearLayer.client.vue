@@ -30,8 +30,28 @@ const score = ref(0)
 const activityMessage = ref('')
 const capsuleMessage = ref('')
 const shareMessage = ref('')
+let activityMessageTimer: ReturnType<typeof setTimeout> | undefined
+let shareMessageTimer: ReturnType<typeof setTimeout> | undefined
 const capsuleKey = `capsule:${props.code}`
 const capsule = ref('')
+function setActivityMessage(message: string) {
+  if (activityMessageTimer) clearTimeout(activityMessageTimer)
+  activityMessage.value = message
+  if (message) activityMessageTimer = setTimeout(() => { activityMessage.value = '' }, 4500)
+}
+function clearActivityMessage() {
+  if (activityMessageTimer) clearTimeout(activityMessageTimer)
+  activityMessage.value = ''
+}
+function setShareMessage(message: string) {
+  if (shareMessageTimer) clearTimeout(shareMessageTimer)
+  shareMessage.value = message
+  if (message) shareMessageTimer = setTimeout(() => { shareMessage.value = '' }, 4500)
+}
+function clearShareMessage() {
+  if (shareMessageTimer) clearTimeout(shareMessageTimer)
+  shareMessage.value = ''
+}
 const cut = (granularity: 'word' | 'grapheme') => [...new Intl.Segmenter(props.language, { granularity }).segment(props.name)].map(s => s.segment).filter(s => s.trim())
 const lanterns = ['ar', 'hi', 'zh', 'ja', 'ko'].includes(lang.value)
 const bulbs = cut(lanterns ? 'word' : 'grapheme')
@@ -40,7 +60,7 @@ function light(i: number) {
   if (lit.value.includes(i)) return
   lit.value.push(i); chime(500 + i * 60)
   if (lit.value.length === bulbs.length) {
-    activityMessage.value = 'La guirlande est allumée !'
+    setActivityMessage('La guirlande est allumée !')
     celebrate()
   }
 }
@@ -59,7 +79,7 @@ function tapHouse(i: number) {
   flip(i)
   chime(440 + i * 50)
   if (houses.value.every(Boolean)) {
-    activityMessage.value = 'Le village est illuminé !'
+    setActivityMessage('Le village est illuminé !')
     celebrate()
   }
 }
@@ -101,7 +121,7 @@ function playGame() { score.value = 0; activityMessage.value = ''; mode.value = 
 function finish(result: number[]) {
   times = result
   score.value = result.length
-  activityMessage.value = `Tournée terminée : ${score.value} cadeau${score.value === 1 ? '' : 'x'} distribué${score.value === 1 ? '' : 's'}.`
+  setActivityMessage(`Tournée terminée : ${score.value} cadeau${score.value === 1 ? '' : 'x'} distribué${score.value === 1 ? '' : 's'}.`)
   mode.value = ''
   celebrate()
 }
@@ -126,7 +146,7 @@ function card() {
   x.font = 'bold 90px sans-serif'; x.fillText(greet.value, 540, 800, 960)
   x.font = 'bold 130px sans-serif'; x.fillStyle = colors[0]!; x.fillText(props.name, 540, 1000, 960); x.fillText(String(year), 540, 1180)
   Object.assign(document.createElement('a'), { href: c.toDataURL(), download: `${year}.png` }).click()
-  activityMessage.value = 'La carte a été téléchargée.'
+  setActivityMessage('La carte a été téléchargée.')
 }
 async function share() {
   const url = new URL(location.href)
@@ -135,20 +155,20 @@ async function share() {
   if (navigator.share) {
     try {
       await navigator.share({ title: `${greet.value} ${props.name}`, url: url.href })
-      shareMessage.value = 'Lien partagé.'
+      setShareMessage('Lien partagé.')
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        shareMessage.value = 'Le partage a échoué. Réessayez ou copiez le lien.'
+        setShareMessage('Le partage a échoué. Réessayez ou copiez le lien.')
       }
     }
     return
   }
   try {
     await navigator.clipboard.writeText(url.href)
-    shareMessage.value = 'Lien copié dans le presse-papiers.'
+    setShareMessage('Lien copié dans le presse-papiers.')
   } catch (error) {
     console.error('Impossible de partager ou copier le lien du cadeau.', error)
-    shareMessage.value = 'Partage indisponible sur cet appareil.'
+    setShareMessage('Partage indisponible sur cet appareil.')
   }
 }
 function close() { mode.value = '' }
@@ -187,7 +207,7 @@ function openNewYearActivity(id: NewYearExtraId) {
 function saveCapsule() {
   try {
     localStorage.setItem(capsuleKey, capsule.value)
-    activityMessage.value = 'Votre capsule est enregistrée sur cet appareil.'
+    setActivityMessage('Votre capsule est enregistrée sur cet appareil.')
     close()
   } catch (error) {
     console.error('Impossible d’enregistrer la capsule sur cet appareil.', error)
@@ -220,7 +240,13 @@ onMounted(async () => {
     if (before && !left.value) { if (cfg.fireworks) celebrate(); setTimeout(() => location.reload(), 9000) }
   }, 1000)
 })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(timer); removeEventListener('pointermove', move) })
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  clearInterval(timer)
+  removeEventListener('pointermove', move)
+  if (activityMessageTimer) clearTimeout(activityMessageTimer)
+  if (shareMessageTimer) clearTimeout(shareMessageTimer)
+})
 </script>
 
 <template>
@@ -239,8 +265,8 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(timer); removeE
     {{ left ? (cfg.countdown ? countdown : year) : `${greet} ${year}` }}
   </button>
   <p v-if="!left && cfg.secretMessage" class="ny-secret" :style="publicThemeStyles" dir="auto">💝 {{ cfg.secretMessage }}</p>
-  <p v-if="activityMessage" class="ny-toast" :style="publicThemeStyles" role="status">{{ activityMessage }}</p>
-  <p v-if="shareMessage" class="ny-toast ny-share-toast" :style="publicThemeStyles" role="status">{{ shareMessage }}</p>
+  <div v-if="activityMessage" class="ny-toast" :style="publicThemeStyles" role="status"><span>{{ activityMessage }}</span><button type="button" aria-label="Fermer" @click="clearActivityMessage">×</button></div>
+  <div v-if="shareMessage" class="ny-toast ny-share-toast" :style="publicThemeStyles" role="status"><span>{{ shareMessage }}</span><button type="button" aria-label="Fermer" @click="clearShareMessage">×</button></div>
   <NewYearExtras
     :cfg="cfg"
     :photos="photos"
@@ -291,7 +317,8 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(timer); removeE
 .ny-pill :deep(svg){flex:none;color:var(--ny-accent)}
 .ny-pill:focus-visible{outline:2px solid var(--ny-accent);outline-offset:3px}
 .ny-secret { position: fixed; top: .6rem; inset-inline: .6rem; z-index: 69; padding: .6rem; border:1px solid color-mix(in srgb,var(--ny-accent) 32%,transparent);border-radius: 1rem; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); text-align: center; }
-.ny-toast { position: fixed; bottom: 4.6rem; left: .6rem; z-index: 72; max-width: min(92vw, 28rem); margin: 0; padding: .65rem .9rem; border:1px solid color-mix(in srgb,var(--ny-accent) 40%,transparent); border-radius: .8rem; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); }
+.ny-toast { position: fixed; bottom: 4.6rem; left: .6rem; z-index: 72; display:flex;align-items:center;gap:.65rem;max-width: min(92vw, 28rem); margin: 0; padding: .65rem .9rem; border:1px solid color-mix(in srgb,var(--ny-accent) 40%,transparent); border-radius: .8rem; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); }
+.ny-toast button{display:grid;width:1.7rem;height:1.7rem;flex:none;place-items:center;border:0;border-radius:50%;background:color-mix(in srgb,var(--ny-accent) 12%,transparent);color:var(--theme-heading,#fff);font:inherit;cursor:pointer}
 .ny-share-toast { bottom: 8rem; }
 .ny-modal { position: fixed; inset: 0; z-index: 73; display: grid; place-content: center; gap: .6rem; background: color-mix(in srgb,var(--gift-background,#06122a) 78%,transparent); color:var(--theme-heading,#fff);backdrop-filter:blur(10px); }
 .ny-modal > button:first-child { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); min-width: 2.75rem; min-height: 2.75rem; border: 1px solid color-mix(in srgb,var(--ny-accent) 50%,transparent); border-radius: 50%; background:var(--theme-panel-solid,#101827); color:var(--theme-heading,#fff); }

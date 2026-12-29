@@ -9,7 +9,7 @@ const allowedExtensions = new Set(['aac', 'm4a', 'mp3', 'ogg', 'wav'])
 
 const uploadSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
-  contentType: z.string().regex(/^audio\/[a-z0-9.+-]+$/i),
+  contentType: z.string().optional(),
   bytes: z.number().int().positive().max(MAX_AUDIO_BYTES)
 })
 
