@@ -36,7 +36,7 @@ async function register() {
     })
     password.value = ''
     confirmation.value = ''
-    await navigateTo('/admin/login?created=1', { replace: true })
+    await navigateTo('/workspace/login?created=1', { replace: true })
   } catch (error) {
     console.error('Impossible de créer le compte créateur.', error)
     errorMessage.value = messageFromError(error) || 'Le compte n’a pas pu être créé. Réessayez.'
@@ -61,7 +61,7 @@ async function register() {
         <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
         <button class="primary-button" type="submit" :disabled="submitting"><UIcon :name="submitting ? 'i-lucide-loader-circle' : 'i-lucide-user-round-plus'" :class="{ 'is-spinning': submitting }" />{{ submitting ? 'Création du compte…' : 'Créer mon compte' }}</button>
       </form>
-      <NuxtLink to="/admin/login" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour à la connexion</NuxtLink>
+      <NuxtLink to="/workspace/login" class="back-link"><UIcon name="i-lucide-arrow-left" />Retour à la connexion</NuxtLink>
     </section>
   </main>
 </template>

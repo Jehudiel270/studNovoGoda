@@ -39,6 +39,7 @@ const siteActionError = ref('')
 const siteActionErrorId = ref('')
 const siteActionId = ref('')
 const duplicateSiteId = ref('')
+const deleteSiteId = ref('')
 const retentionActionId = ref('')
 const retentionNotice = ref('')
 const linkEditingId = ref('')
@@ -200,7 +201,7 @@ async function signOut() {
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
     await session.clear()
-    await navigateTo('/admin/login')
+    await navigateTo('/workspace/login')
   } catch (error) {
     console.error('Impossible de fermer la session administrateur.', error)
     logoutError.value = 'La déconnexion a échoué. Réessayez.'
@@ -237,13 +238,30 @@ async function duplicateSite(site: DashboardSite) {
   siteActionErrorId.value = ''
   try {
     const copy = await $fetch<{ id: string }>(`/api/admin/sites/${site.id}/duplicate`, { method: 'POST' })
-    await navigateTo(`/admin/sites/${copy.id}/edit`)
+    await navigateTo(`/workspace/sites/${copy.id}/edit`)
   } catch (error) {
     console.error('Impossible de dupliquer le site.', error)
     siteActionError.value = 'La copie du site n’a pas pu être créée. Réessayez.'
     siteActionErrorId.value = site.id
   } finally {
     duplicateSiteId.value = ''
+  }
+}
+
+async function deleteSite(site: DashboardSite) {
+  if (!window.confirm(`Supprimer définitivement le site « ${site.displayName} » ? Cette action supprimera ses chapitres, médias, réponses et liens.`)) return
+  deleteSiteId.value = site.id
+  siteActionError.value = ''
+  siteActionErrorId.value = ''
+  try {
+    await $fetch(`/api/admin/sites/${site.id}`, { method: 'DELETE' })
+    await loadSites()
+  } catch (error) {
+    console.error('Impossible de supprimer le site.', error)
+    siteActionError.value = apiStatusMessage(error) || 'Le site n’a pas pu être supprimé. Réessayez.'
+    siteActionErrorId.value = site.id
+  } finally {
+    deleteSiteId.value = ''
   }
 }
 
@@ -255,22 +273,22 @@ onMounted(() => {
 <template>
   <main class="admin-shell">
     <aside class="sidebar">
-      <NuxtLink to="/admin" class="brand-lockup" aria-label="STUDNOVOGODA, tableau de bord">
+      <NuxtLink to="/workspace" class="brand-lockup" aria-label="STUDNOVOGODA, tableau de bord">
         <span class="brand-mark"><UIcon name="i-lucide-sparkles" /></span>
         <span><strong>STUDNOVOGODA</strong><small>ESPACE DE CRÉATION</small></span>
       </NuxtLink>
 
       <p class="nav-caption">ESPACE DE TRAVAIL</p>
       <nav class="side-nav" aria-label="Navigation principale">
-        <NuxtLink to="/admin" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
-        <NuxtLink v-if="canManageSites" to="/admin#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
-        <NuxtLink v-if="hasAdminScope('replies')" to="/admin/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('letters')" to="/admin/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('media')" to="/admin/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('new-year')" to="/admin/new-year" class="nav-item"><UIcon name="i-lucide-sparkles" />Expérience nouvel an</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('security')" to="/admin/security" class="nav-item"><UIcon name="i-lucide-shield-check" />Sécurité du compte</NuxtLink>
-        <NuxtLink v-if="hasAdminScope('accounts')" to="/admin/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Comptes & permissions</NuxtLink>
-        <NuxtLink v-if="isSuperAdmin" to="/admin/privacy-requests" class="nav-item"><UIcon name="i-lucide-shield" />Confidentialité</NuxtLink>
+        <NuxtLink to="/workspace" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
+        <NuxtLink v-if="canManageSites" to="/workspace#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
+        <NuxtLink v-if="hasAdminScope('replies')" to="/workspace/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('letters')" to="/workspace/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('media')" to="/workspace/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('new-year')" to="/workspace/new-year" class="nav-item"><UIcon name="i-lucide-sparkles" />Expérience nouvel an</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('security')" to="/workspace/security" class="nav-item"><UIcon name="i-lucide-shield-check" />Sécurité du compte</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('accounts')" to="/workspace/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Comptes & permissions</NuxtLink>
+        <NuxtLink v-if="isSuperAdmin" to="/workspace/privacy-requests" class="nav-item"><UIcon name="i-lucide-shield" />Confidentialité</NuxtLink>
       </nav>
 
       <div class="sidebar-bottom">
@@ -320,7 +338,7 @@ onMounted(() => {
             <p class="welcome-subtitle">Retrouvez vos sites, leurs liens, leurs états et leurs visites.</p>
           </div>
           <img class="welcome-art" src="/illustrations/2d/envelope.png" alt="" width="256" height="256" aria-hidden="true">
-          <NuxtLink v-if="canManageSites" class="primary-button" to="/admin/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
+          <NuxtLink v-if="canManageSites" class="primary-button" to="/workspace/sites/new"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
         </section>
 
         <ScrollReveal class="dashboard-reveal">
@@ -400,11 +418,12 @@ onMounted(() => {
                     <a v-if="site.status !== 'draft'" :href="siteUrl(site)" target="_blank" rel="noopener noreferrer" class="row-menu" :aria-label="`Voir le site de ${site.displayName}`" title="Voir le site"><UIcon name="i-lucide-external-link" /></a>
                     <button type="button" class="row-menu" :aria-label="`Copier le lien du site de ${site.displayName}`" title="Copier le lien" @click="copySiteLink(site)"><UIcon name="i-lucide-copy" /></button>
                     <button type="button" class="row-menu" :aria-label="`Modifier le lien du site de ${site.displayName}`" title="Modifier le lien" @click="beginLinkEdit(site)"><UIcon name="i-lucide-link-2" /></button>
-                    <NuxtLink :to="`/admin/sites/${site.id}/edit`" class="row-menu" :aria-label="`Modifier le site de ${site.displayName}`" :title="`Modifier ${site.displayName}`"><UIcon name="i-lucide-pencil-line" /></NuxtLink>
+                    <NuxtLink :to="`/workspace/sites/${site.id}/edit`" class="row-menu" :aria-label="`Modifier le site de ${site.displayName}`" :title="`Modifier ${site.displayName}`"><UIcon name="i-lucide-pencil-line" /></NuxtLink>
                     <button type="button" class="row-menu" :disabled="duplicateSiteId === site.id" :aria-label="`Dupliquer le site de ${site.displayName}`" title="Dupliquer" @click="duplicateSite(site)"><UIcon :name="duplicateSiteId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-copy-plus'" :class="{ 'is-spinning': duplicateSiteId === site.id }" /></button>
                     <button v-if="site.status === 'draft' || site.status === 'suspended'" type="button" class="row-menu row-menu--primary" :disabled="siteActionId === site.id" :aria-label="site.status === 'draft' ? `Publier le site de ${site.displayName}` : `Réactiver le site de ${site.displayName}`" :title="site.status === 'draft' ? 'Publier' : 'Réactiver'" @click="performSiteAction(site, 'publish')"><UIcon :name="siteActionId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': siteActionId === site.id }" /></button>
                     <button v-if="site.status === 'published'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Suspendre le site de ${site.displayName}`" title="Suspendre" @click="performSiteAction(site, 'suspend')"><UIcon name="i-lucide-circle-pause" /></button>
                     <button v-if="site.status !== 'draft'" type="button" class="row-menu" :disabled="siteActionId === site.id" :aria-label="`Renouveler le lien de ${site.displayName}`" title="Renouveler le lien" @click="performSiteAction(site, 'rotate-link')"><UIcon name="i-lucide-link-2-off" /></button>
+                    <button type="button" class="row-menu row-menu--danger" :disabled="deleteSiteId === site.id" :aria-label="`Supprimer définitivement le site de ${site.displayName}`" title="Supprimer définitivement" @click="deleteSite(site)"><UIcon :name="deleteSiteId === site.id ? 'i-lucide-loader-circle' : 'i-lucide-trash-2'" :class="{ 'is-spinning': deleteSiteId === site.id }" /></button>
                   </div>
                   <form v-if="linkEditingId === site.id" class="link-editor" @submit.prevent="saveSiteLink(site)">
                     <label>Code personnalisé du lien
@@ -469,7 +488,7 @@ onMounted(() => {
 .retention-meta{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}.retention-meta>small{color:var(--muted);font-size:.53rem}.retention-meta--warning>small{color:#73a8ff}.retention-meta--expired>small{color:#e5a5b3}.retention-meta button{padding:.1rem .32rem;border:1px solid rgba(0,102,255,.22);border-radius:.3rem;background:rgba(0,102,255,.07);color:#73a8ff;font-size:.51rem;cursor:pointer}.retention-meta button:hover:not(:disabled){background:rgba(0,102,255,.16)}.retention-meta button:disabled{cursor:wait;opacity:.6}
 .status-chip{display:inline-flex;align-items:center;gap:.35rem;width:max-content;padding:.3rem .48rem;border:1px solid transparent;border-radius:999px;font-size:.58rem}.status-chip i{width:.32rem;height:.32rem;border-radius:50%;background:currentColor}.status-chip--published{border-color:rgba(141,167,143,.16);background:rgba(141,167,143,.08);color:#a8c1a8}.status-chip--draft{border-color:rgba(0,102,255,.15);background:rgba(0,102,255,.07);color:#73a8ff}
 .status-chip--suspended{border-color:rgba(216,138,156,.2);background:rgba(216,138,156,.08);color:#e5a5b3}
-.open-count{display:flex;align-items:center;gap:.3rem;color:var(--muted);font-size:.62rem}.open-count :deep(svg){width:.8rem}.row-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:.12rem;flex-wrap:wrap}.row-menu{display:grid;flex:none;width:1.95rem;height:1.95rem;place-items:center;border:1px solid transparent;border-radius:.55rem;background:transparent;color:var(--muted);cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}.row-menu:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(0,102,255,.2);background:rgba(0,102,255,.1);color:#c7dcff;box-shadow:0 5px 14px rgba(0,0,0,.18)}.row-menu:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}.row-menu:disabled{cursor:wait;opacity:.55}.row-menu :deep(svg){width:.9rem}.row-menu--primary{color:var(--gold-bright)}.row-menu--primary:hover{background:rgba(0,102,255,.16);color:#fff}.cards-footer{display:flex;align-items:center;justify-content:space-between;padding:.75rem .1rem .15rem;color:var(--muted);font-size:.59rem}.empty-search{padding:1.5rem 0;color:var(--muted);font-size:.72rem;text-align:center}
+.open-count{display:flex;align-items:center;gap:.3rem;color:var(--muted);font-size:.62rem}.open-count :deep(svg){width:.8rem}.row-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:.12rem;flex-wrap:wrap}.row-menu{display:grid;flex:none;width:1.95rem;height:1.95rem;place-items:center;border:1px solid transparent;border-radius:.55rem;background:transparent;color:var(--muted);cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}.row-menu:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(0,102,255,.2);background:rgba(0,102,255,.1);color:#c7dcff;box-shadow:0 5px 14px rgba(0,0,0,.18)}.row-menu:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}.row-menu:disabled{cursor:wait;opacity:.55}.row-menu :deep(svg){width:.9rem}.row-menu--primary{color:var(--gold-bright)}.row-menu--primary:hover{background:rgba(0,102,255,.16);color:#fff}.row-menu--danger{color:var(--danger)}.row-menu--danger:hover:not(:disabled){border-color:color-mix(in srgb,var(--danger) 45%,transparent);background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--danger)}.cards-footer{display:flex;align-items:center;justify-content:space-between;padding:.75rem .1rem .15rem;color:var(--muted);font-size:.59rem}.empty-search{padding:1.5rem 0;color:var(--muted);font-size:.72rem;text-align:center}
 .empty-state{display:flex;min-height:12rem;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1.5rem;text-align:center}.empty-state> :deep(svg){width:1.7rem;height:1.7rem;color:var(--gold)}.empty-state h3,.empty-state p{margin:0}.empty-state h3{font-family:var(--font-display);font-size:1.1rem;font-weight:500}.empty-state p{max-width:20rem;color:var(--muted);font-size:.69rem}.empty-state .primary-button{margin-top:.25rem}.logout-error,.site-action-error{margin:.6rem 0 0;color:var(--danger);font-size:.58rem}.person-card>.site-action-error{grid-column:1/-1;margin:.15rem 0 .65rem;padding:.55rem .65rem;border:1px solid color-mix(in srgb,var(--danger) 28%,transparent);border-radius:.55rem;background:color-mix(in srgb,var(--danger) 8%,transparent)}.person-card>.link-editor{grid-column:1/-1;display:grid;grid-template-columns:minmax(12rem,1fr) auto auto;align-items:end;gap:.55rem;margin:.15rem 0 .65rem;padding:.65rem;border:1px solid var(--line);border-radius:.65rem;background:var(--page-soft)}.link-editor label{display:grid;gap:.35rem;color:var(--ink);font-size:.58rem}.link-editor .field-control{min-height:2.25rem}.link-editor .quiet-button{min-height:2.25rem}.person-card>.site-link-notice{grid-column:1/-1;margin:.15rem 0 .65rem;color:#5ed1b7;font-size:.58rem}.site-retention-notice{margin:.6rem 0 0;color:#a8c1a8;font-size:.6rem}
 .refresh-button{min-height:2rem;padding:.4rem .65rem;font-size:.63rem}.refresh-button :deep(svg){width:.85rem}.is-spinning{animation:spin 1s linear infinite}.empty-preview-mark{display:grid;min-height:11rem;place-items:center;margin:.9rem 0;color:rgba(0,102,255,.45)}.empty-preview-mark :deep(svg){width:2.1rem;height:2.1rem}.empty-activity{padding:.8rem 0;color:var(--muted);font-size:.63rem}
 @keyframes spin{to{transform:rotate(360deg)}}

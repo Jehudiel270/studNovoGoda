@@ -9,12 +9,12 @@ export default defineNuxtConfig({
         { name: 'description', content: 'Créez et partagez des expériences de vœux personnalisées avec STUDNOVOGODA.' },
         { property: 'og:site_name', content: 'STUDNOVOGODA' },
         { property: 'og:type', content: 'website' },
-        { property: 'og:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png' },
+        { property: 'og:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png?v=20261229' },
         { property: 'og:image:width', content: '1536' },
         { property: 'og:image:height', content: '1024' },
         { property: 'og:image:alt', content: 'Logo bleu de STUDNOVOGODA' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png' },
+        { name: 'twitter:image', content: 'https://studnovogoda.vercel.app/studnovogoda-logo.png?v=20261229' },
         { name: 'twitter:image:alt', content: 'Logo bleu de STUDNOVOGODA' }
       ],
       link: [

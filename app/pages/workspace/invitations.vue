@@ -231,7 +231,7 @@ async function createInvitation() {
             canManageMedia: canManageMedia.value
           }
     })
-    inviteUrl.value = `${window.location.origin}/admin/invite/${invitation.token}`
+    inviteUrl.value = `${window.location.origin}/workspace/invite/${invitation.token}`
     expiresAt.value = invitation.expiresAt
     inviteeName.value = ''
     inviteeEmail.value = ''

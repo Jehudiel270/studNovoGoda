@@ -52,8 +52,8 @@ onMounted(loadMeanings)
 <template>
   <main class="letters-admin">
     <header class="letters-admin__topbar">
-      <NuxtLink to="/admin" class="letters-admin__back"><UIcon name="i-lucide-arrow-left" />Tableau de bord</NuxtLink>
-      <NuxtLink to="/admin/sites/new" class="primary-button"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
+      <NuxtLink to="/workspace" class="letters-admin__back"><UIcon name="i-lucide-arrow-left" />Tableau de bord</NuxtLink>
+      <NuxtLink to="/workspace/sites/new" class="primary-button"><UIcon name="i-lucide-plus" />Créer un site</NuxtLink>
     </header>
 
     <section class="letters-admin__shell">
@@ -73,7 +73,7 @@ onMounted(loadMeanings)
         <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
         <p v-if="successMessage" class="form-success" role="status"><UIcon name="i-lucide-circle-check" />{{ successMessage }}</p>
         <footer>
-          <NuxtLink to="/admin" class="quiet-button">Retour</NuxtLink>
+          <NuxtLink to="/workspace" class="quiet-button">Retour</NuxtLink>
           <button type="submit" class="primary-button" :disabled="saving"><UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" :class="{ 'is-spinning': saving }" />{{ saving ? 'Enregistrement…' : 'Enregistrer le dictionnaire' }}</button>
         </footer>
       </form>

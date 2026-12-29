@@ -169,8 +169,6 @@ const activitySettingSchemas: GiftGameActivitySettingSchemas = {
   'tri-couleurs': z.enum(['4', '5', '6']).catch('4').default('4')
 }
 
-const legacyDefaultEnabledGames: GiftGameId[] = ['constellation-studio', 'memory-cadeaux', 'taquin-illustre', 'mots-meles']
-
 export const DEFAULT_GIFT_GAME_SETTINGS: GiftGameSettings = {
   enabledGames: [...GIFT_GAME_IDS],
   activitySettings: { ...defaultActivitySettings },
@@ -199,7 +197,7 @@ export function normalizeGiftGameSettings(value: unknown): GiftGameSettings {
   if (value === undefined || value === null) {
     return {
       ...DEFAULT_GIFT_GAME_SETTINGS,
-      enabledGames: [...legacyDefaultEnabledGames],
+      enabledGames: [...GIFT_GAME_IDS],
       activitySettings: { ...defaultActivitySettings }
     }
   }
@@ -208,7 +206,7 @@ export function normalizeGiftGameSettings(value: unknown): GiftGameSettings {
   if (!parsed.success) {
     return {
       ...DEFAULT_GIFT_GAME_SETTINGS,
-      enabledGames: [...legacyDefaultEnabledGames],
+      enabledGames: [...GIFT_GAME_IDS],
       activitySettings: { ...defaultActivitySettings }
     }
   }

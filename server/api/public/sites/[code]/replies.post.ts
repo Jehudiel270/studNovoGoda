@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError, defineEventHandler, getRequestIP, getRouterParam, readBody } from 'h3'
 import { z } from 'zod'
+import { richTextLength, sanitizeHtml } from '#shared/rich-text'
 import { siteReplies, sites } from '../../../../database/schema'
 import { getDatabase } from '../../../../utils/database'
 import { hasSiteAccess } from '../../../../utils/site-access'
@@ -9,7 +10,7 @@ import { isSiteRetentionExpired } from '../../../../../shared/site-retention'
 
 const replySchema = z.object({
   senderName: z.string().trim().min(1).max(120),
-  message: z.string().trim().min(1).max(1200)
+  message: z.string().trim().min(1).max(20000)
 })
 
 const MAX_SUBMISSIONS = 5
@@ -24,6 +25,11 @@ export default defineEventHandler(async (event) => {
   const input = replySchema.safeParse(await readBody(event))
   if (!input.success) {
     throw createError({ statusCode: 400, statusMessage: 'Vérifiez votre nom et votre message.' })
+  }
+  const message = sanitizeHtml(input.data.message)
+  const messageLength = richTextLength(message)
+  if (!messageLength || messageLength > 1200) {
+    throw createError({ statusCode: 400, statusMessage: 'Votre message doit contenir entre 1 et 1200 caractères.' })
   }
 
   const [site] = await getDatabase()
@@ -47,7 +53,7 @@ export default defineEventHandler(async (event) => {
   await getDatabase().insert(siteReplies).values({
     siteId: site.id,
     senderName: input.data.senderName,
-    message: input.data.message
+    message
   })
 
   return { received: true }

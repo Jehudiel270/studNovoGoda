@@ -183,6 +183,7 @@ const editableChapterChoices = [
   { slug: 'voeux', kind: 'wishes', title: 'Vœux' },
   { slug: 'jeux', kind: 'games', title: 'Jeux' },
   { slug: 'algorithmes', kind: 'algorithms', title: 'Algorithmes' },
+  { slug: 'nouvel-an', kind: 'new-year', title: 'Nouvel An' },
   { slug: 'surprise', kind: 'surprise', title: 'Surprise' },
   { slug: 'reponse', kind: 'reply', title: 'Réponse' }
 ] as const
@@ -285,7 +286,7 @@ async function loadSite() {
     }
     site.value = loaded
     imageTargetSection.value = loaded.sections.find(section => section.kind === 'gallery')?.slug
-      ?? loaded.sections.find(section => !['home', 'games', 'reply', 'music'].includes(section.kind))?.slug
+      ?? loaded.sections.find(section => !['home', 'games', 'reply', 'music', 'new-year'].includes(section.kind))?.slug
       ?? ''
     await Promise.all([loadMedia(), loadMusic()])
   } catch (error) {
@@ -1121,7 +1122,7 @@ async function loadLetterDefaults() {
           </div>
           <p v-if="sections.length >= 20" class="field-help">La limite de 20 chapitres est atteinte.</p>
           <article v-for="(section, index) in sections" :key="section.id" class="section-editor">
-          <details class="section-editor__details" :open="index === 0">
+          <details class="section-editor__details" :open="index === 0 || section.kind === 'games'">
             <summary class="section-summary">
               <span><small>CHAPITRE {{ String(index + 1).padStart(2, '0') }}</small><strong>{{ section.title || section.slug }}</strong></span>
               <span class="section-summary__status">{{ section.enabled ? 'Dans le menu' : 'Masqué' }}<UIcon name="i-lucide-chevron-down" /></span>
@@ -1242,7 +1243,7 @@ async function loadLetterDefaults() {
                   '--gift-background': designSettings.backgroundColor
                 }"
               />
-              <NuxtLink to="/admin/letters">Gérer les valeurs communes A–Z</NuxtLink>
+              <NuxtLink to="/workspace/letters">Gérer les valeurs communes A–Z</NuxtLink>
             </section>
             <section v-if="section.kind === 'voyage'" class="section-travel-editor">
               <header><div><h3>Itinéraire du voyage</h3><p>Organisez autant d’étapes que voulu, avec un récit riche et une image facultative.</p></div><span>{{ travelStops(section).length }} étape{{ travelStops(section).length === 1 ? '' : 's' }}</span></header>
@@ -1437,7 +1438,7 @@ async function loadLetterDefaults() {
         <p v-if="saveError" class="form-error" role="alert">{{ saveError }}</p>
         <p v-if="saved" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />Modifications enregistrées.</p>
         <footer class="edit-actions">
-          <NuxtLink to="/admin#sites" class="quiet-button">Annuler</NuxtLink>
+          <NuxtLink to="/workspace#sites" class="quiet-button">Annuler</NuxtLink>
           <button type="submit" class="primary-button" :disabled="saving"><UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" :class="{ spin: saving }" />{{ saving ? 'Enregistrement…' : 'Enregistrer les modifications' }}</button>
         </footer>
       </form>

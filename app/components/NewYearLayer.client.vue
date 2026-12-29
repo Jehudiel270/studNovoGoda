@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { midnightIn, normalizeNewYear, newYearGreetings } from '~~/shared/new-year'
 import { getNewYearExtrasCopy, type NewYearExtraId } from '~~/shared/new-year-extras'
-const props = defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[] }>()
+const props = defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[], externalAction?: NewYearExtraId | '' }>()
 const cfg = normalizeNewYear(props.settings)
 const lang = computed(() => props.language.split('-')[0]!)
 const greet = computed(() => newYearGreetings[lang.value] ?? newYearGreetings.en!)
@@ -179,6 +179,10 @@ function openNewYearActivity(id: NewYearExtraId) {
     default:
       console.error('Unexpected local New Year activity action.', id)
   }
+
+  watch(() => props.externalAction, (id) => {
+    if (id) openNewYearActivity(id)
+  })
 }
 function saveCapsule() {
   try {

@@ -29,7 +29,7 @@ async function signIn() {
     password.value = ''
     code.value = ''
     await refreshSession()
-    await navigateTo('/admin')
+    await navigateTo('/workspace')
   } catch (error) {
     const response = error && typeof error === 'object'
       ? error as { status?: number, statusCode?: number }
@@ -85,7 +85,7 @@ async function signIn() {
           {{ pending ? 'Connexion…' : 'Se connecter' }}
         </button>
       </form>
-      <NuxtLink to="/admin/register" class="register-link"><UIcon name="i-lucide-user-round-plus" />Créer un compte gratuitement</NuxtLink>
+      <NuxtLink to="/workspace/register" class="register-link"><UIcon name="i-lucide-user-round-plus" />Créer un compte gratuitement</NuxtLink>
       <p class="login-note"><UIcon name="i-lucide-shield-check" />Connexion sécurisée à votre espace de création.</p>
     </section>
   </main>

@@ -55,12 +55,12 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.rea-game-shell{border-color:color-mix(in srgb,var(--gift-primary,#d57ea0) 22%,transparent);background:color-mix(in srgb,var(--gift-background,#15131b) 86%,transparent);color:#fff8f1}
+.rea-game-shell{border-color:color-mix(in srgb,var(--gift-primary,#d57ea0) 22%,transparent);background:color-mix(in srgb,var(--gift-background,#15131b) 86%,transparent);color:var(--theme-heading,#fff8f1)}
 .rea-game-shell__header{border-color:color-mix(in srgb,var(--gift-primary,#d57ea0) 18%,transparent)}
 .rea-game-shell__eyebrow,.rea-game-shell__title{color:var(--gift-primary,#d57ea0)}
-.rea-game-shell__subtitle{color:color-mix(in srgb,#fff 78%,var(--gift-secondary,#a78bda))}
+.rea-game-shell__subtitle{color:var(--theme-muted-text,#b8b2c0)}
 .rea-game-shell__score{border-color:color-mix(in srgb,var(--gift-primary,#d57ea0) 28%,transparent);background:color-mix(in srgb,var(--gift-primary,#d57ea0) 10%,transparent);color:var(--gift-primary,#d57ea0)}
-.rea-game-shell__button{border-color:color-mix(in srgb,var(--gift-secondary,#a78bda) 24%,transparent);background:color-mix(in srgb,var(--gift-background,#15131b) 82%,var(--gift-secondary,#a78bda));color:color-mix(in srgb,#fff 86%,var(--gift-secondary,#a78bda))}
+.rea-game-shell__button{border-color:color-mix(in srgb,var(--gift-secondary,#a78bda) 24%,transparent);background:color-mix(in srgb,var(--gift-background,#15131b) 82%,var(--gift-secondary,#a78bda));color:var(--theme-heading,#fff8f1)}
 .rea-game-shell__button:hover{background:color-mix(in srgb,var(--gift-background,#15131b) 70%,var(--gift-secondary,#a78bda))}
 .rea-game-shell__button--accent{border-color:color-mix(in srgb,var(--gift-primary,#d57ea0) 35%,transparent);background:color-mix(in srgb,var(--gift-primary,#d57ea0) 17%,transparent);color:var(--gift-primary,#d57ea0)}
 .rea-game-shell__button--accent:hover{background:color-mix(in srgb,var(--gift-primary,#d57ea0) 26%,transparent)}

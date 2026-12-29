@@ -98,7 +98,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const incompleteSection = sections.find((section) => {
-    if (['home', 'games', 'reply', 'music', 'algorithms'].includes(section.kind)) return false
+    if (['home', 'games', 'reply', 'music', 'algorithms', 'new-year'].includes(section.kind)) return false
     if (section.kind === 'letters') {
       const meanings = resolveGiftLetterMeanings(site.recipientName, section.content.letterMeanings, {})
       return Object.values(meanings).some(meaning => !meaning.trim())

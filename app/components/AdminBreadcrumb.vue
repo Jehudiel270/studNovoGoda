@@ -2,25 +2,25 @@
 type BreadcrumbItem = { label: string, to?: string }
 
 const route = useRoute()
-const dashboard: BreadcrumbItem = { label: 'Tableau de bord', to: '/admin' }
+const dashboard: BreadcrumbItem = { label: 'Tableau de bord', to: '/workspace' }
 const pageLabels: Record<string, string> = {
-  '/admin/replies': 'Réponses',
-  '/admin/letters': 'Dictionnaire A–Z',
-  '/admin/media': 'Médiathèque',
-  '/admin/new-year': 'Nouvel An',
-  '/admin/security': 'Sécurité du compte',
-  '/admin/invitations': 'Invitations',
-  '/admin/privacy-requests': 'Confidentialité'
+  '/workspace/replies': 'Réponses',
+  '/workspace/letters': 'Dictionnaire A–Z',
+  '/workspace/media': 'Médiathèque',
+  '/workspace/new-year': 'Nouvel An',
+  '/workspace/security': 'Sécurité du compte',
+  '/workspace/invitations': 'Invitations',
+  '/workspace/privacy-requests': 'Confidentialité'
 }
 
 const items = computed<BreadcrumbItem[]>(() => {
   const path = route.path.replace(/\/+$/, '') || '/'
 
-  if (path === '/admin') return [{ label: dashboard.label }]
-  if (path === '/admin/sites') return [dashboard, { label: 'Sites' }]
-  if (path === '/admin/sites/new') return [dashboard, { label: 'Sites', to: '/admin/sites' }, { label: 'Créer un site' }]
-  if (/^\/admin\/sites\/[^/]+\/edit$/.test(path)) {
-    return [dashboard, { label: 'Sites', to: '/admin/sites' }, { label: 'Modifier le site' }]
+  if (path === '/workspace') return [{ label: dashboard.label }]
+  if (path === '/workspace/sites') return [dashboard, { label: 'Sites' }]
+  if (path === '/workspace/sites/new') return [dashboard, { label: 'Sites', to: '/workspace/sites' }, { label: 'Créer un site' }]
+  if (/^\/workspace\/sites\/[^/]+\/edit$/.test(path)) {
+    return [dashboard, { label: 'Sites', to: '/workspace/sites' }, { label: 'Modifier le site' }]
   }
 
   return [dashboard, { label: pageLabels[path] ?? 'Espace de travail' }]

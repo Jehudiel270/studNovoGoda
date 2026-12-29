@@ -19,6 +19,8 @@ const props = defineProps<{
 
 const navElement = ref<HTMLElement | null>(null)
 const labels = computed(() => giftDockLabels(props.language))
+const scrolling = ref(false)
+let scrollTimer: ReturnType<typeof setTimeout> | undefined
 
 function sectionUrl(section: GiftNavigationSection) {
   return section.slug === 'accueil'
@@ -54,8 +56,19 @@ async function scrollActiveLinkIntoView() {
   })
 }
 
+function markScrolling() {
+  scrolling.value = true
+  if (scrollTimer) clearTimeout(scrollTimer)
+  scrollTimer = setTimeout(() => {
+    scrolling.value = false
+  }, 900)
+}
+
 watch(() => props.activeSlug, scrollActiveLinkIntoView)
 onMounted(scrollActiveLinkIntoView)
+onBeforeUnmount(() => {
+  if (scrollTimer) clearTimeout(scrollTimer)
+})
 </script>
 
 <template>
@@ -63,9 +76,10 @@ onMounted(scrollActiveLinkIntoView)
     <nav
       ref="navElement"
       class="gift-site-navigation"
-      :class="`gift-site-navigation--${position}`"
+      :class="[`gift-site-navigation--${position}`, { 'gift-site-navigation--scrolling': scrolling }]"
       :style="themeStyles"
       :aria-label="labels.navigation"
+      @scroll.passive="markScrolling"
     >
       <NuxtLink
         v-for="section in sections"
@@ -89,12 +103,14 @@ onMounted(scrollActiveLinkIntoView)
 </template>
 
 <style scoped>
-.gift-site-navigation{position:fixed;z-index:90;left:50%;display:flex;max-width:calc(100vw - 8rem);gap:.25rem;overflow-x:auto;padding:.4rem;border:1px solid var(--border-color,color-mix(in srgb,var(--gift-primary,#0066ff) 28%,transparent));border-radius:9999px;background:color-mix(in srgb,var(--theme-panel-solid,#081225) 94%,transparent);box-shadow:0 .5rem 2rem rgba(0,0,0,.22);transform:translateX(-50%);backdrop-filter:blur(16px);scrollbar-color:var(--gift-primary,#0066ff) transparent;scrollbar-width:thin;overscroll-behavior-x:contain}
+.gift-site-navigation{position:fixed;z-index:90;left:50%;display:flex;max-width:calc(100vw - 8rem);gap:.25rem;overflow-x:auto;padding:.4rem;border:1px solid var(--border-color,color-mix(in srgb,var(--gift-primary,#0066ff) 28%,transparent));border-radius:9999px;background:color-mix(in srgb,var(--theme-panel-solid,#081225) 90%,transparent);box-shadow:0 .5rem 2rem rgba(0,0,0,.22);transform:translateX(-50%);backdrop-filter:blur(16px);scrollbar-color:transparent transparent;scrollbar-width:thin;overscroll-behavior-x:contain}
 .gift-site-navigation--bottom{bottom:max(.75rem,env(safe-area-inset-bottom))}
 .gift-site-navigation--top{top:max(.75rem,env(safe-area-inset-top));max-width:min(78rem,calc(100vw - 1rem));border-radius:1rem}
+.gift-site-navigation--scrolling{scrollbar-color:var(--gift-primary,#0066ff) transparent}
 .gift-site-navigation::-webkit-scrollbar{height:5px}
 .gift-site-navigation::-webkit-scrollbar-track{background:transparent}
-.gift-site-navigation::-webkit-scrollbar-thumb{border-radius:9999px;background:var(--gift-primary,#0066ff)}
+.gift-site-navigation::-webkit-scrollbar-thumb{border-radius:9999px;background:transparent}
+.gift-site-navigation--scrolling::-webkit-scrollbar-thumb{background:var(--gift-primary,#0066ff)}
 .gift-site-navigation__link{position:relative;display:grid;width:2.75rem;height:2.75rem;flex:0 0 2.75rem;place-items:center;border-radius:50%;color:var(--muted-color,var(--theme-muted-text,#aeb8c8));text-decoration:none;transition:background-color .2s ease,color .2s ease,transform .2s ease}
 .gift-site-navigation__link:hover,.gift-site-navigation__link:focus-visible,.gift-site-navigation__link--active{background:color-mix(in srgb,var(--gift-primary,#0066ff) 12%,transparent);color:var(--gift-primary,#0066ff)}
 .gift-site-navigation__link:focus-visible{outline:2px solid var(--gift-primary,#0066ff);outline-offset:2px}

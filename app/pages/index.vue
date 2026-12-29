@@ -5,7 +5,7 @@ const { locale } = useI18n()
 const route = useRoute()
 const requestUrl = useRequestURL()
 const copy = computed(() => getLandingCopy(locale.value))
-const logoUrl = computed(() => new URL('/studnovogoda-logo.png', requestUrl.origin).href)
+const logoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
 const pageUrl = computed(() => new URL(route.path, requestUrl.origin).href)
 const pageTitle = computed(() => `STUDNOVOGODA — ${copy.value.title}`)
 
@@ -39,8 +39,8 @@ useHead(() => ({
         <span>STUDNOVOGODA</span>
       </NuxtLink>
       <nav class="public-home__header-actions" :aria-label="copy.signIn">
-        <NuxtLink to="/admin/login" class="public-home__header-login">{{ copy.signIn }}</NuxtLink>
-        <NuxtLink to="/admin/register" class="public-home__header-register">{{ copy.createAccount }}</NuxtLink>
+        <NuxtLink to="/workspace/login" class="public-home__header-login">{{ copy.signIn }}</NuxtLink>
+        <NuxtLink to="/workspace/register" class="public-home__header-register">{{ copy.createAccount }}</NuxtLink>
       </nav>
     </header>
 
@@ -54,11 +54,11 @@ useHead(() => ({
           {{ copy.openRegistration }}
         </p>
         <div class="public-home__actions">
-          <NuxtLink to="/admin/login" class="public-home__login-cta">
+          <NuxtLink to="/workspace/login" class="public-home__login-cta">
             <UIcon name="i-lucide-log-in" aria-hidden="true" />
             {{ copy.signIn }}
           </NuxtLink>
-          <NuxtLink to="/admin/register" class="public-home__register-cta">
+          <NuxtLink to="/workspace/register" class="public-home__register-cta">
             <UIcon name="i-lucide-user-round-plus" aria-hidden="true" />
             {{ copy.createAccount }}
           </NuxtLink>

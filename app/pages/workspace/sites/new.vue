@@ -44,6 +44,7 @@ const sectionOptions = [
   { slug: 'voeux', kind: 'wishes', title: 'Vœux', description: 'Des souhaits pour l’année à venir.', icon: 'i-lucide-sparkles' },
   { slug: 'jeux', kind: 'games', title: 'Jeux', description: 'Des activités à découvrir ensemble.', icon: 'i-lucide-gamepad-2' },
   { slug: 'algorithmes', kind: 'algorithms', title: 'Algorithmes', description: 'La collection interactive de Réa, directement sur le site.', icon: 'i-lucide-chart-no-axes-combined' },
+  { slug: 'nouvel-an', kind: 'new-year', title: 'Nouvel An', description: 'Une page dédiée aux activités, souvenirs et créations du Nouvel An.', icon: 'i-lucide-sparkles' },
   { slug: 'surprise', kind: 'surprise', title: 'Surprise', description: 'Un dernier chapitre à révéler.', icon: 'i-lucide-gift' },
   { slug: 'reponse', kind: 'reply', title: 'Réponse', description: 'Lui laisser un espace pour répondre.', icon: 'i-lucide-message-circle-heart' }
 ] as const
@@ -446,7 +447,7 @@ function buildSections(includeMedia: boolean) {
                 }
               : slug === 'jeux'
                 ? { gameSettings: gameSettings.value }
-                : slug === 'algorithmes' || slug === 'souvenirs'
+                : slug === 'algorithmes' || slug === 'souvenirs' || slug === 'nouvel-an'
                   ? {}
                   : { html: sectionContent[slug] ?? '' }
 
@@ -946,8 +947,8 @@ async function copyRecipientPassword() {
             <p v-if="passwordCopyError" class="form-error" role="alert">{{ passwordCopyError }}</p>
           </div>
           <div class="created-actions">
-            <NuxtLink :to="`/admin/sites/${createdSite.id}/edit`" class="primary-button"><UIcon name="i-lucide-pencil-line" />Modifier les chapitres</NuxtLink>
-            <NuxtLink to="/admin#sites" class="quiet-button"><UIcon name="i-lucide-panels-top-left" />Voir mes sites</NuxtLink>
+            <NuxtLink :to="`/workspace/sites/${createdSite.id}/edit`" class="primary-button"><UIcon name="i-lucide-pencil-line" />Modifier les chapitres</NuxtLink>
+            <NuxtLink to="/workspace#sites" class="quiet-button"><UIcon name="i-lucide-panels-top-left" />Voir mes sites</NuxtLink>
           </div>
         </div>
 
@@ -1130,7 +1131,7 @@ async function copyRecipientPassword() {
               </section>
             </details>
 
-            <details v-if="form.sectionSlugs.includes('jeux')" class="chapter-details">
+            <details v-if="form.sectionSlugs.includes('jeux')" class="chapter-details" open>
               <summary>Réglages des activités de jeux</summary>
               <GameSettingsEditor v-model="gameSettings" :theme-colors="designSettings" />
             </details>
@@ -1197,7 +1198,7 @@ async function copyRecipientPassword() {
               <summary>Composez les lettres · {{ recipientLetters.length }} affichée{{ recipientLetters.length > 1 ? 's' : '' }}</summary>
             <section class="letter-meanings-editor">
               <LetterExperienceStylePicker v-model="letterExperienceStyle" :disabled="Boolean(createdDraft)" />
-              <header><div><h3>Composez les lettres</h3><p>Les valeurs du dictionnaire préremplissent chaque lettre ; remplacez-les uniquement pour ce site.</p></div><NuxtLink to="/admin/letters">Gérer mes valeurs par défaut</NuxtLink></header>
+              <header><div><h3>Composez les lettres</h3><p>Les valeurs du dictionnaire préremplissent chaque lettre ; remplacez-les uniquement pour ce site.</p></div><NuxtLink to="/workspace/letters">Gérer mes valeurs par défaut</NuxtLink></header>
               <p v-if="letterDefaultsError" class="field-help" role="status">{{ letterDefaultsError }}</p>
               <div v-if="recipientLetters.length" class="letter-meanings-grid">
                 <article v-for="letter in recipientLetters" :key="letter" class="letter-meaning-card">
@@ -1482,7 +1483,7 @@ async function copyRecipientPassword() {
 .chapter-content-tabs{display:flex;max-width:100%;gap:.45rem;overflow-x:auto;padding:.1rem .1rem .5rem;scrollbar-width:thin}
 .chapter-content-tab{display:grid;min-width:8.5rem;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.18rem .4rem;padding:.52rem .6rem;border:1px solid var(--line);border-radius:.65rem;background:var(--field-background);color:var(--muted);text-align:left;cursor:pointer;transition:border-color .18s ease,background .18s ease}
 .chapter-content-tab:hover{border-color:rgba(0,102,255,.4)}
-.chapter-content-tab--active{border-color:rgba(0,102,255,.62);background:rgba(0,102,255,.08);color:#c7dcff}
+.chapter-content-tab--active{border-color:rgba(0,102,255,.62);background:rgba(0,102,255,.08);color:var(--ink)}
 .chapter-content-tab>:deep(svg){width:.8rem;grid-row:span 2;color:var(--gold)}
 .chapter-content-tab>span{overflow:hidden;font-size:.58rem;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
 .chapter-content-tab>small{color:var(--muted);font-size:.49rem}
@@ -1617,7 +1618,7 @@ async function copyRecipientPassword() {
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:980px){.stepper-step{gap:.35rem}.stepper-step small{display:none}.theme-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:720px){.wizard-layout{padding-top:1.7rem}.wizard-heading{margin-top:.3rem}.stepper{gap:.2rem;margin:1.4rem 0 1rem}.stepper-step{justify-content:center}.stepper-step>span{display:none}.stepper-progress{right:8%;left:8%}.animation-grid{grid-template-columns:1fr}.created-state{align-items:flex-start;flex-wrap:wrap}.created-state .primary-button{width:100%;margin:0}}
-@media(max-width:500px){.wizard-topbar{height:3.45rem}.wizard-heading h1{font-size:2.15rem}.wizard-heading>p:last-child{font-size:.7rem}.step-panel{padding:.95rem}.form-grid,.section-picker{grid-template-columns:1fr}.theme-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}.theme-choice{padding:.35rem}.theme-swatch{height:2.7rem}.theme-choice strong{font-size:.48rem}.typography-grid{grid-template-columns:1fr}.typography-choice{min-height:4.3rem}.review-card dl{grid-template-columns:1fr 1fr}.wizard-actions{align-items:stretch}.wizard-actions .quiet-button,.wizard-actions .primary-button{min-height:2.7rem;padding:.6rem .75rem;font-size:.72rem}.save-state{max-width:8rem;line-height:1.4}}
+@media(max-width:500px){.wizard-topbar{height:3.45rem}.wizard-heading h1{font-size:2.15rem}.wizard-heading>p:last-child{font-size:.7rem}.step-panel{padding:.95rem}.form-grid,.section-picker{grid-template-columns:1fr}.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.theme-choice{padding:.45rem}.theme-swatch{height:3.15rem}.theme-choice strong{font-size:.55rem}.typography-grid{grid-template-columns:1fr}.typography-choice{min-height:4.3rem}.review-card dl{grid-template-columns:1fr}.wizard-actions{align-items:stretch}.wizard-actions .quiet-button,.wizard-actions .primary-button{min-height:2.7rem;padding:.6rem .75rem;font-size:.72rem}.save-state{max-width:8rem;line-height:1.4}.created-password{min-width:0;width:100%}.created-actions{width:100%;margin-left:0}.created-actions>*{width:100%;justify-content:center}.wizard-summary{gap:.35rem}.wizard-summary span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.wizard-page :deep(*),.wizard-page :deep(*::before),.wizard-page :deep(*::after){scroll-behavior:auto;animation-duration:.01ms;transition-duration:.01ms}.chapter-content-tab{transition:none}}
 .letter-meanings-editor{display:grid;gap:.75rem;margin-top:1.1rem;padding:1rem;border:1px solid rgba(0,102,255,.18);border-radius:.78rem;background:var(--field-background)}
 .letter-meanings-editor>header{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}

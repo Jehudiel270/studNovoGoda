@@ -2,10 +2,10 @@
 const route = useRoute()
 const localePath = useLocalePath()
 const showAdminNavigation = computed(() =>
-  route.path.startsWith('/admin')
-  && route.path !== '/admin/login'
-  && route.path !== '/admin/register'
-  && !route.path.startsWith('/admin/invite/')
+  route.path.startsWith('/workspace')
+  && route.path !== '/workspace/login'
+  && route.path !== '/workspace/register'
+  && !route.path.startsWith('/workspace/invite/')
 )
 const showPublicHomeThemeToggle = computed(() => {
   const currentPath = route.path.length > 1 ? route.path.replace(/\/+$/, '') : route.path

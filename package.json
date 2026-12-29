@@ -78,6 +78,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@iconify-json/twemoji": "^1.2.5",
     "@nuxt/eslint": "^1.17.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/howler": "^2.2.12",

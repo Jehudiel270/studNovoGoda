@@ -141,7 +141,7 @@ export const siteReplies = pgTable('gift_site_replies', {
   id: uuid('id').defaultRandom().primaryKey(),
   siteId: uuid('site_id').notNull().references(() => sites.id, { onDelete: 'cascade' }),
   senderName: varchar('sender_name', { length: 120 }).notNull(),
-  message: varchar('message', { length: 1200 }).notNull(),
+  message: text('message').notNull(),
   status: replyStatus('status').notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   moderatedAt: timestamp('moderated_at', { withTimezone: true })

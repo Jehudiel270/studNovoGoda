@@ -26,18 +26,33 @@ type PoolIcon = {
 }
 
 const ICON_POOL: PoolIcon[] = [
+  { type: 'icon', name: 'i-game-icons-katana' },
+  { type: 'icon', name: 'i-game-icons-ninja-mask' },
+  { type: 'icon', name: 'i-game-icons-shuriken' },
+  { type: 'icon', name: 'i-game-icons-noodles' },
+  { type: 'icon', name: 'i-game-icons-shinto-shrine' },
+  { type: 'icon', name: 'i-game-icons-yin-yang' },
+  { type: 'icon', name: 'i-game-icons-dragon-head' },
+  { type: 'icon', name: 'i-game-icons-cherry' },
+  { type: 'icon', name: 'i-game-icons-open-book' },
+  { type: 'icon', name: 'i-game-icons-samurai-helmet' },
+  { type: 'icon', name: 'i-game-icons-japan' },
+  { type: 'icon', name: 'i-game-icons-lotus' },
+  { type: 'icon', name: 'i-game-icons-scroll-unfurled' },
+  { type: 'icon', name: 'i-mdi-star-four-points-outline' },
   { type: 'icon', name: 'i-lucide-sparkles' },
-  { type: 'icon', name: 'i-lucide-sparkle' },
-  { type: 'icon', name: 'i-lucide-snowflake' },
-  { type: 'icon', name: 'i-lucide-party-popper' },
-  { type: 'icon', name: 'i-lucide-gift' },
-  { type: 'icon', name: 'i-lucide-star' },
-  { type: 'icon', name: 'i-lucide-moon-star' },
-  { type: 'icon', name: 'i-lucide-heart' },
-  { type: 'icon', name: 'i-lucide-bell' },
-  { type: 'icon', name: 'i-lucide-sun' },
-  { type: 'icon', name: 'i-lucide-flower-2' },
-  { type: 'icon', name: 'i-lucide-clover' }
+  { type: 'icon', name: 'i-mdi-cat' },
+  { type: 'icon', name: 'i-twemoji-crescent-moon' },
+  { type: 'icon', name: 'i-twemoji-cherry-blossom' },
+  { type: 'icon', name: 'i-lucide-gamepad-2' },
+  { type: 'icon', name: 'i-lucide-trophy' },
+  { type: 'icon', name: 'i-lucide-joystick' },
+  { type: 'img', src: '/img/floating/katana.svg' },
+  { type: 'img', src: '/img/floating/shuriken.svg' },
+  { type: 'img', src: '/img/floating/mask.svg' },
+  { type: 'img', src: '/img/floating/sakura.svg' },
+  { type: 'img', src: '/img/floating/moon-star.svg' },
+  { type: 'img', src: '/img/floating/speed-lines.svg' }
 ] as const
 
 const MOTION_KINDS = ['float', 'spin', 'pulse', 'drift', 'orbit'] as const

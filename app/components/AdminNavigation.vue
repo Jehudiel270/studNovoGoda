@@ -13,8 +13,8 @@ const roleLabel = computed(() => isSuperAdmin.value
 const adminScopes = computed(() => Array.isArray(session.user.value?.adminScopes) ? session.user.value.adminScopes as string[] : [])
 const hasScope = (scope: string) => isSuperAdmin.value || adminScopes.value.includes(scope)
 const canManageSites = computed(() => canCreateGiftSite(session.user.value?.role, hasScope('sites')))
-const isActive = (path: string) => path === '/admin'
-  ? route.path === '/admin'
+const isActive = (path: string) => path === '/workspace'
+  ? route.path === '/workspace'
   : route.path === path || route.path.startsWith(`${path}/`)
 
 async function signOut() {
@@ -22,7 +22,7 @@ async function signOut() {
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
     await session.clear()
-    await navigateTo('/admin/login')
+    await navigateTo('/workspace/login')
   } catch (error) {
     console.error('Impossible de fermer la session administrateur.', error)
     logoutError.value = 'La déconnexion a échoué. Réessayez.'
@@ -51,7 +51,7 @@ onUnmounted(() => {
 <template>
   <aside class="admin-navigation" :class="{ 'is-open': mobileOpen }" :aria-label="isAdminAccount ? 'Navigation de l’administration' : 'Navigation de l’espace de création'">
     <div class="admin-navigation__header">
-      <NuxtLink to="/admin" class="admin-navigation__brand" aria-label="STUDNOVOGODA, tableau de bord">
+      <NuxtLink to="/workspace" class="admin-navigation__brand" aria-label="STUDNOVOGODA, tableau de bord">
         <img src="/studnovogoda-logo.png" alt="" width="160" height="107">
         <span class="admin-navigation__brand-copy">
           <strong>STUDNOVOGODA</strong>
@@ -74,31 +74,31 @@ onUnmounted(() => {
     </div>
 
     <nav id="admin-navigation-menu" class="admin-navigation__nav">
-      <NuxtLink to="/admin" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin') }">
+      <NuxtLink to="/workspace" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace') }">
         <UIcon name="i-lucide-layout-dashboard" /><span>Vue d’ensemble</span>
       </NuxtLink>
-      <NuxtLink v-if="canManageSites" to="/admin#sites" class="admin-navigation__item" :class="{ 'is-active': route.path === '/admin' && route.hash === '#sites' }">
+      <NuxtLink v-if="canManageSites" to="/workspace#sites" class="admin-navigation__item" :class="{ 'is-active': route.path === '/workspace' && route.hash === '#sites' }">
         <UIcon name="i-lucide-panels-top-left" /><span>Mes sites</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('replies')" to="/admin/replies" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/replies') }">
+      <NuxtLink v-if="hasScope('replies')" to="/workspace/replies" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/replies') }">
         <UIcon name="i-lucide-message-circle-heart" /><span>Réponses</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('letters')" to="/admin/letters" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/letters') }">
+      <NuxtLink v-if="hasScope('letters')" to="/workspace/letters" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/letters') }">
         <UIcon name="i-lucide-type" /><span>Dictionnaire A–Z</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('media')" to="/admin/media" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/media') }">
+      <NuxtLink v-if="hasScope('media')" to="/workspace/media" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/media') }">
         <UIcon name="i-lucide-images" /><span>Médiathèque</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('new-year')" to="/admin/new-year" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/new-year') }">
+      <NuxtLink v-if="hasScope('new-year')" to="/workspace/new-year" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/new-year') }">
         <UIcon name="i-lucide-sparkles" /><span>Nouvel An</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('security')" to="/admin/security" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/security') }">
+      <NuxtLink v-if="hasScope('security')" to="/workspace/security" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/security') }">
         <UIcon name="i-lucide-shield-check" /><span>Sécurité</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('accounts') || hasScope('sites') || session.user.value?.role === 'creator'" to="/admin/invitations" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/invitations') }">
+      <NuxtLink v-if="hasScope('accounts') || hasScope('sites') || session.user.value?.role === 'creator'" to="/workspace/invitations" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/invitations') }">
         <UIcon name="i-lucide-user-round-plus" /><span>{{ hasScope('accounts') ? 'Comptes & permissions' : 'Collaborations' }}</span>
       </NuxtLink>
-      <NuxtLink v-if="isSuperAdmin" to="/admin/privacy-requests" class="admin-navigation__item" :class="{ 'is-active': isActive('/admin/privacy-requests') }">
+      <NuxtLink v-if="isSuperAdmin" to="/workspace/privacy-requests" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/privacy-requests') }">
         <UIcon name="i-lucide-shield" /><span>Confidentialité</span>
       </NuxtLink>
       <p v-if="logoutError" class="admin-navigation__logout-error" role="alert">{{ logoutError }}</p>

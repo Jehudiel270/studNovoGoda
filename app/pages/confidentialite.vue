@@ -48,7 +48,7 @@ async function submitRequest() {
   <main class="privacy-page">
     <header class="privacy-header">
       <NuxtLink to="/" class="brand"><UIcon name="i-lucide-sparkles" />STUDNOVOGODA</NuxtLink>
-      <NuxtLink to="/admin/login" class="login-link">Se connecter</NuxtLink>
+      <NuxtLink to="/workspace/login" class="login-link">Se connecter</NuxtLink>
     </header>
     <article class="privacy-content">
       <p class="eyebrow">INFORMATIONS & CONTRÔLE</p>

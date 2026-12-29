@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sanitizeHtml } from '#shared/rich-text'
 definePageMeta({ middleware: 'admin-auth' })
 
 type ReplyItem = {
@@ -19,6 +20,7 @@ const loadError = ref('')
 const actionError = ref('')
 const activeAction = ref('')
 const filter = ref<'all' | ReplyItem['status']>('pending')
+const replyHtml = (message: string) => sanitizeHtml(message)
 
 const visibleReplies = computed(() => filter.value === 'all'
   ? replies.value
@@ -135,7 +137,9 @@ onMounted(loadReplies)
             </div>
             <span class="reply-status" :class="`reply-status--${reply.status}`">{{ statusLabel(reply.status) }}</span>
           </header>
-          <p class="reply-message">{{ reply.message }}</p>
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <div class="reply-message" v-html="replyHtml(reply.message)" />
+          <!-- eslint-enable vue/no-v-html -->
           <footer>
             <NuxtLink :to="`/v/${reply.siteCode}`" class="quiet-button" target="_blank"><UIcon name="i-lucide-external-link" />Voir le site</NuxtLink>
             <div>

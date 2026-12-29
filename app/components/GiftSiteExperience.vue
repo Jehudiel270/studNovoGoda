@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useColorMode } from '@vueuse/core'
 import type { TypographyPreset } from '#shared/typography'
 import { DEFAULT_TYPOGRAPHY, isTypographyPreset, typographyStyles } from '#shared/typography'
 import { normalizeGiftGameSettings } from '#shared/game-experience'
@@ -8,8 +7,11 @@ import { DEFAULT_INTRO_ANIMATION, introAnimationCssVariables, isIntroAnimation }
 import { normalizeGiftDesignSettings } from '#shared/gift-design'
 import { buildCinematicBootScript, sanitizeCinematicIntroSettings } from '#shared/cinematic-intro'
 import { normalizeLetterExperienceStyle, resolveGiftLetterMeanings } from '#shared/letter-experience'
+import { normalizeNewYear } from '#shared/new-year'
+import type { NewYearExtraId } from '#shared/new-year-extras'
 import { DEFAULT_GIFT_NAVIGATION_POSITION, normalizeGiftNavigationPosition } from '#shared/gift-navigation'
 import { giftPublicCopy, giftPublicMetaDescription, giftRecipientGreeting } from '#shared/gift-public-copy'
+import { richTextLength } from '#shared/rich-text'
 import { getPublicIllustrationCopy } from '#shared/public-illustration-copy'
 import { getPublicIllustrationForSection, getPublicIllustrationForTheme, PUBLIC_ILLUSTRATIONS } from '#shared/public-illustrations'
 import type { PublicGiftTravelStop } from '#shared/travel-experience'
@@ -25,6 +27,16 @@ type GiftSection = {
     letterMeanings?: Record<string, string>
     travelStops?: PublicGiftTravelStop[]
   }
+}
+
+function contrastTextColor(color: string) {
+  const match = /^#([\da-f]{6})$/i.exec(color)
+  if (!match) return '#fff'
+  const value = match[1]!
+  const channels = [0, 2, 4].map(index => Number.parseInt(value.slice(index, index + 2), 16) / 255)
+  const linear = channels.map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+  const luminance = .2126 * linear[0]! + .7152 * linear[1]! + .0722 * linear[2]!
+  return luminance > .46 ? '#14131a' : '#fff'
 }
 
 type PublicMemoryAsset = {
@@ -61,13 +73,19 @@ type GiftSiteResponse = { locked: boolean, language?: string, site?: GiftSite }
 const route = useRoute()
 const requestUrl = useRequestURL()
 const code = computed(() => String(route.params.code ?? ''))
-const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png', requestUrl.origin).href)
+const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
 const metaSiteUrl = computed(() => publicSiteUrl(code.value, requestUrl.origin))
-const colorMode = useColorMode({
-  attribute: 'data-color-mode',
-  initialValue: 'dark',
-  modes: { dark: 'dark', light: 'light' },
-  storageKey: 'studio-color-mode'
+const colorMode = ref<'dark' | 'light'>('dark')
+watch(colorMode, (value) => {
+  if (!import.meta.client) return
+  const mode = value === 'light' ? 'light' : 'dark'
+  document.documentElement.setAttribute('data-color-mode', mode)
+  localStorage.setItem('studio-color-mode', mode)
+}, { immediate: true })
+onMounted(() => {
+  const stored = localStorage.getItem('studio-color-mode')
+  if (stored === 'light' || stored === 'dark') colorMode.value = stored
+  document.documentElement.setAttribute('data-color-mode', colorMode.value === 'light' ? 'light' : 'dark')
 })
 const activeSlug = computed(() => typeof route.params.section === 'string' ? route.params.section : 'accueil')
 const sitePassword = ref('')
@@ -112,6 +130,9 @@ watch(musicVolume, value => {
 })
 const siteLanguage = computed(() => site.value?.language ?? response.value?.language ?? 'fr')
 const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.kind === 'image').map(asset => asset.url) ?? [])
+const newYearSettings = computed(() => normalizeNewYear(site.value?.newYear))
+const newYearYear = computed(() => Number(newYearSettings.value.date.slice(0, 4)))
+const newYearExternalAction = ref<NewYearExtraId | ''>('')
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
 const metaTitle = computed(() => site.value
   ? `${site.value.displayName} — STUDNOVOGODA`
@@ -197,8 +218,12 @@ const siteStyles = computed(() => ({
   '--accent-color': designSettings.value.secondaryColor,
   '--primary-color-rgb': colorRgbChannels(designSettings.value.primaryColor),
   '--accent-color-rgb': colorRgbChannels(designSettings.value.secondaryColor),
-  '--theme-panel': `color-mix(in srgb, ${designSettings.value.backgroundColor} 88%, ${designSettings.value.primaryColor})`,
-  '--theme-panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 93%, ${designSettings.value.primaryColor})`,
+  '--theme-panel': colorMode.value === 'light'
+    ? `color-mix(in srgb, var(--gift-background) 82%, #fff)`
+    : `color-mix(in srgb, ${designSettings.value.backgroundColor} 88%, ${designSettings.value.primaryColor})`,
+  '--theme-panel-solid': colorMode.value === 'light'
+    ? `color-mix(in srgb, var(--gift-background) 88%, #fff)`
+    : `color-mix(in srgb, ${designSettings.value.backgroundColor} 93%, ${designSettings.value.primaryColor})`,
   '--theme-heading': colorMode.value === 'light' ? '#28232b' : '#fff8f1',
   '--theme-muted-text': colorMode.value === 'light'
     ? 'color-mix(in srgb, #28232b 72%, var(--gift-background))'
@@ -207,8 +232,11 @@ const siteStyles = computed(() => ({
   '--muted-color': colorMode.value === 'light'
     ? 'color-mix(in srgb, #28232b 66%, var(--gift-background))'
     : 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
-  '--theme-soft-primary': `color-mix(in srgb, ${designSettings.value.backgroundColor} 82%, ${designSettings.value.primaryColor})`,
+  '--theme-soft-primary': colorMode.value === 'light'
+    ? `color-mix(in srgb, var(--gift-background) 78%, var(--gift-primary))`
+    : `color-mix(in srgb, ${designSettings.value.backgroundColor} 82%, ${designSettings.value.primaryColor})`,
   '--theme-accent-text': 'var(--gift-secondary)',
+  '--theme-button-text': contrastTextColor(designSettings.value.primaryColor),
   '--border-color': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
   '--bg-color': 'var(--gift-background)',
   '--bg-color-soft': 'var(--theme-panel)',
@@ -221,7 +249,9 @@ const siteStyles = computed(() => ({
     ? 'color-mix(in srgb, #28232b 66%, var(--gift-background))'
     : 'color-mix(in srgb, #ffffff 68%, var(--gift-background))',
   '--line': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
-  '--panel-solid': `color-mix(in srgb, ${designSettings.value.backgroundColor} 92%, ${designSettings.value.primaryColor})`,
+  '--panel-solid': colorMode.value === 'light'
+    ? `color-mix(in srgb, var(--gift-background) 88%, #fff)`
+    : `color-mix(in srgb, ${designSettings.value.backgroundColor} 92%, ${designSettings.value.primaryColor})`,
   '--danger': '#ef8290',
   '--gold': designSettings.value.primaryColor,
   '--gold-bright': designSettings.value.primaryColor,
@@ -295,6 +325,10 @@ useSeoMeta({
   ogDescription: metaDescription,
   ogUrl: metaSiteUrl,
   ogImage: metaLogoUrl,
+  ogImageSecureUrl: metaLogoUrl,
+  ogImageWidth: '1536',
+  ogImageHeight: '1024',
+  ogImageType: 'image/png',
   ogImageAlt: 'Logo STUDNOVOGODA',
   twitterCard: 'summary_large_image',
   twitterTitle: metaTitle,
@@ -388,6 +422,11 @@ function toggleColorMode() {
 
 async function sendReply() {
   replyError.value = ''
+  if (richTextLength(replyMessage.value) === 0) {
+    replyError.value = 'Écrivez votre message avant de l’envoyer.'
+    return
+  }
+
   replySending.value = true
   try {
     await $fetch(`/api/public/sites/${encodeURIComponent(code.value)}/replies`, {
@@ -403,6 +442,35 @@ async function sendReply() {
   } finally {
     replySending.value = false
   }
+}
+
+function openNewYearExtraAction(id: NewYearExtraId) {
+  newYearExternalAction.value = ''
+  nextTick(() => { newYearExternalAction.value = id })
+}
+
+async function newYearBurst(x: number, y: number) {
+  const { default: confetti } = await import('canvas-confetti')
+  confetti({
+    particleCount: 45,
+    spread: 75,
+    origin: { x: Math.min(1, Math.max(0, x / window.innerWidth)), y: Math.min(1, Math.max(0, y / window.innerHeight)) },
+    colors: [designSettings.value.primaryColor, designSettings.value.secondaryColor, '#fff8e8']
+  })
+}
+
+function newYearChime(frequency: number) {
+  if (!window.AudioContext) return
+  const audio = new AudioContext()
+  const oscillator = audio.createOscillator()
+  const gain = audio.createGain()
+  oscillator.frequency.value = frequency
+  gain.gain.setValueAtTime(0.07, audio.currentTime)
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.45)
+  oscillator.connect(gain).connect(audio.destination)
+  oscillator.start()
+  oscillator.stop(audio.currentTime + 0.45)
+  oscillator.onended = () => audio.close()
 }
 </script>
 
@@ -548,7 +616,7 @@ async function sendReply() {
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'algorithms'" class="chapter-reveal" :delay="90">
-        <GiftAlgorithmsExperience class="chapter-algorithm surface" :language="site.language" :effects-on="effectsOn" />
+        <GiftAlgorithmsExperience :language="site.language" :effects-on="effectsOn" />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="currentSection.kind === 'reply'" class="chapter-reveal" :delay="90">
@@ -564,14 +632,42 @@ async function sendReply() {
           <label class="field-label">{{ publicCopy.firstName }}
             <input v-model="replyName" class="field-control" autocomplete="given-name" maxlength="120" required>
           </label>
-          <label class="field-label">{{ publicCopy.message }}
-            <textarea v-model="replyMessage" class="field-control" rows="5" maxlength="1200" required />
-            <small class="reply-count">{{ replyMessage.length }} / 1200</small>
-          </label>
+          <label class="field-label">{{ publicCopy.message }}</label>
+          <ClientOnly>
+            <RichTextEditor
+              v-model="replyMessage"
+              :placeholder="publicCopy.message"
+              :aria-label="publicCopy.message"
+              :max-characters="1200"
+              :min-height="190"
+              :required="true"
+              compact
+            />
+            <template #fallback><textarea v-model="replyMessage" class="field-control" rows="5" maxlength="1200" required /></template>
+          </ClientOnly>
+          <small class="reply-count">{{ richTextLength(replyMessage) }} / 1200</small>
           <p v-if="replyError" class="form-error" role="alert">{{ replyError }}</p>
           <button class="primary-button" type="submit" :disabled="replySending"><UIcon :name="replySending ? 'i-lucide-loader-circle' : 'i-lucide-send'" :class="{ 'is-spinning': replySending }" />{{ replySending ? publicCopy.loading : publicCopy.send }}</button>
         </form>
       </section>
+      </ScrollReveal>
+
+      <ScrollReveal v-else-if="currentSection.kind === 'new-year'" class="chapter-reveal" :delay="90">
+        <NewYearExtras
+          :cfg="newYearSettings"
+          :photos="newYearPhotos"
+          :name="site.displayName"
+          :year="newYearYear"
+          :code="site.code"
+          :language="site.language"
+          :show="true"
+          :color="designSettings.primaryColor"
+          :theme-styles="siteStyles"
+          @burst="newYearBurst"
+          @chime="newYearChime"
+          @pick="navigateTo(`/v/${site.code}`)"
+          @action="openNewYearExtraAction"
+        />
       </ScrollReveal>
 
       <ScrollReveal v-else-if="sectionHtml" class="chapter-reveal" :delay="90">
@@ -593,6 +689,10 @@ async function sendReply() {
 
     <footer class="gift-footer">
       <span>{{ publicCopy.footer }} {{ site.displayName.toLocaleUpperCase(site.language) }}</span>
+      <NuxtLink to="/workspace/register" class="gift-footer__cta">
+        <UIcon name="i-lucide-user-round-plus" />
+        {{ publicCopy.createOwnSite }}
+      </NuxtLink>
     </footer>
     <p v-if="musicError" class="music-error-toast" role="status">{{ musicError }}</p>
   </main>
@@ -629,13 +729,14 @@ async function sendReply() {
     :settings="site.newYear"
     :timezone="site.timezone"
     :photos="newYearPhotos"
+    :external-action="newYearExternalAction"
   />
   </template>
 </template>
 
 <style scoped>
 .gift-page{position:relative;display:flex;min-height:100vh;flex-direction:column;overflow:hidden;padding:1.25rem clamp(1rem,5vw,4.5rem) 7.5rem;background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,var(--gift-primary) 14%,transparent),transparent 32rem),radial-gradient(ellipse at 17% 73%,color-mix(in srgb,var(--gift-secondary) 9%,transparent),transparent 26rem),var(--gift-background);font-family:var(--font-body)}
-.gift-page::before{position:absolute;inset:0;background-image:linear-gradient(rgba(226,205,161,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(226,205,161,.025) 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(to bottom,black,transparent 78%);pointer-events:none;content:""}
+.gift-page::before{position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--gift-primary) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--gift-primary) 8%,transparent) 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(to bottom,black,transparent 78%);pointer-events:none;content:""}
 .gift-page>:not(.floating-icons){position:relative;z-index:1}
 .gift-page--no-decor::before{display:none}
 .gift-page.gift-page--navigation-top{padding-top:5.2rem}
@@ -646,20 +747,20 @@ async function sendReply() {
 .gift-state-card,.lock-card{width:min(30rem,100%);padding:2rem;text-align:center}
 .gift-state-card>:deep(svg){width:1.4rem;color:var(--gold)}
 .gift-state-card h1{font-size:1.5rem}
-.gift-state-card p,.lock-card>p:not(.eyebrow){color:#999eaa;font-size:.76rem;line-height:1.65}
+.gift-state-card p,.lock-card>p:not(.eyebrow){color:var(--theme-muted-text);font-size:.76rem;line-height:1.65}
 .lock-card{display:grid;justify-items:center;gap:.65rem}
-.gift-brand{display:flex;align-items:center;gap:.5rem;color:#b9b1a3;font-size:.58rem;font-weight:700;letter-spacing:.16em}
+.gift-brand{display:flex;align-items:center;gap:.5rem;color:var(--theme-muted-text);font-size:.58rem;font-weight:700;letter-spacing:.16em}
 .gift-brand span{color:var(--gold);font-size:.9rem}
 .lock-card>.gift-brand{margin-bottom:.8rem}
-.lock-icon{display:grid;width:3rem;height:3rem;place-items:center;border:1px solid rgba(215,183,120,.26);border-radius:1rem;background:rgba(215,183,120,.08);color:var(--gold-bright)}
+.lock-icon{display:grid;width:3rem;height:3rem;place-items:center;border:1px solid color-mix(in srgb,var(--gift-primary) 32%,transparent);border-radius:1rem;background:color-mix(in srgb,var(--gift-primary) 10%,transparent);color:var(--gift-primary)}
 .lock-icon :deep(svg){width:1.2rem}
 .lock-card .eyebrow{margin:.25rem 0 0;font-size:.55rem}
 .lock-card h1{margin:.1rem 0;font-size:clamp(1.8rem,5vw,2.5rem);font-weight:500;line-height:1.1}
 .lock-card h1 em{color:var(--gold-bright);font-weight:500}
 .unlock-form{display:grid;width:100%;gap:.8rem;margin-top:.7rem;text-align:left}
 .unlock-form .primary-button{width:100%}
-.form-error{margin:0;color:#f1a0a7;font-size:.63rem;line-height:1.5}
-.private-note{display:flex;align-items:center;gap:.35rem;margin-top:.35rem;color:#858b98;font-size:.55rem}
+.form-error{margin:0;color:var(--danger);font-size:.63rem;line-height:1.5}
+.private-note{display:flex;align-items:center;gap:.35rem;margin-top:.35rem;color:var(--theme-muted-text);font-size:.55rem}
 .private-note :deep(svg){width:.8rem;color:var(--gold)}
 .gift-header{display:flex;align-items:center;justify-content:space-between;width:min(1240px,100%);min-height:2.5rem;margin:0 auto}
 .gift-brand{text-decoration:none}
@@ -701,7 +802,7 @@ async function sendReply() {
 .gift-intro-copy .primary-button{margin-top:1.45rem}
 .gift-opened-message{position:relative;z-index:1;max-width:34rem}
 .gift-opened-message h1{margin:1rem 0 .85rem;font-size:clamp(3rem,7vw,5.4rem);font-weight:500;line-height:.96;letter-spacing:-.05em}
-.gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:#a2a3ad;font-size:.84rem;line-height:1.8}
+.gift-opened-message>p:not(.eyebrow){max-width:28rem;margin:.2rem 0 1.25rem;color:var(--theme-muted-text);font-size:.84rem;line-height:1.8}
 .gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr) minmax(18rem,.9fr);min-height:calc(100svh - 13rem);gap:clamp(1.5rem,6vw,5rem);text-align:left}
 .gift-home:has(.gift-opened-message) .gift-opened-message{max-width:36rem}
 .gift-home:has(.gift-opened-message) .gift-home-illustration{justify-self:center}
@@ -739,39 +840,43 @@ async function sendReply() {
 .chapter-heading{margin-bottom:1.35rem;text-align:center}
 .chapter-heading h1{margin:.65rem 0;font-size:clamp(2.4rem,5.5vw,4rem);font-weight:500;line-height:1.05}
 .chapter-heading h1 em{display:block;margin-top:.35rem;color:var(--gold-bright);font-weight:500}
-.chapter-content{max-width:48rem;margin:0 auto;padding:clamp(1.4rem,4vw,2.6rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
-.chapter-algorithm{width:100%;padding:clamp(.9rem,3vw,1.4rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--gift-background) 86%,#292734),color-mix(in srgb,var(--gift-background) 95%,#161922))}
-.rich-content{color:#c7c2ba;font-size:.97rem;line-height:1.9}
-.rich-content :deep(h2),.rich-content :deep(h3){color:#f0e2c8;font-family:var(--font-display);font-weight:500}
-.rich-content :deep(a){color:var(--gold-bright);text-decoration:underline;text-underline-offset:.2em}
+.chapter-content{max-width:48rem;margin:0 auto;padding:clamp(1.4rem,4vw,2.6rem);border-color:color-mix(in srgb,var(--gift-primary) 24%,transparent);background:linear-gradient(145deg,var(--theme-panel),var(--theme-panel-solid))}
+.rich-content{color:var(--theme-muted-text);font-size:.97rem;line-height:1.9}
+.rich-content :deep(h2),.rich-content :deep(h3){color:var(--theme-heading);font-family:var(--font-display);font-weight:500}
+.rich-content :deep(a){color:var(--gift-primary);text-decoration:underline;text-underline-offset:.2em}
 .rich-content :deep(img){max-width:100%;height:auto;border-radius:.8rem}
-.chapter-signature{margin:1.25rem 0 0;color:#e5d1a5;font-size:1.2rem}
+.chapter-signature{margin:1.25rem 0 0;color:var(--theme-heading);font-size:1.2rem}
 .chapter-games{display:grid;gap:.8rem}
-.game-search{display:grid;gap:.35rem;color:#d4d0c8;font-size:.62rem}.game-search .field-control{min-height:2.45rem;font-size:.62rem}
-.game-filters{display:flex;flex-wrap:wrap;gap:.35rem}.game-filters button{min-height:2rem;padding:.35rem .65rem;border:1px solid rgba(226,205,161,.14);border-radius:99px;background:transparent;color:#aaa9a4;font:inherit;font-size:.55rem;cursor:pointer}.game-filters button.is-active{border-color:rgba(215,183,120,.45);background:rgba(215,183,120,.12);color:#f0d7a4}
+.game-search{display:grid;gap:.35rem;color:var(--theme-muted-text);font-size:.62rem}.game-search .field-control{min-height:2.45rem;font-size:.62rem}
+.game-filters{display:flex;flex-wrap:wrap;gap:.35rem}.game-filters button{min-height:2rem;padding:.35rem .65rem;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--theme-muted-text);font:inherit;font-size:.55rem;cursor:pointer}.game-filters button.is-active{border-color:color-mix(in srgb,var(--gift-primary) 45%,transparent);background:color-mix(in srgb,var(--gift-primary) 12%,transparent);color:var(--gift-primary)}
 .game-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
-.game-picker__choice{display:flex;min-width:0;min-height:3rem;align-items:center;justify-content:center;gap:.45rem;padding:.55rem .65rem;border:1px solid rgba(226,205,161,.14);border-radius:.7rem;background:rgba(13,16,24,.65);color:#b6b4b1;font:inherit;font-size:.67rem;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
-.game-picker__choice :deep(svg){width:.95rem;flex:none;color:#b9a274}
-.game-picker__choice:hover{transform:translateY(-2px);border-color:rgba(215,183,120,.4);background:rgba(215,183,120,.08);color:#fff1d2}
-.game-picker__choice--active{border-color:rgba(215,183,120,.48);background:rgba(215,183,120,.14);color:#f0d7a4}
-.game-picker__choice:focus-visible{outline:2px solid #e4c78f;outline-offset:2px}
+.game-picker__choice{display:flex;min-width:0;min-height:3rem;align-items:center;justify-content:center;gap:.45rem;padding:.55rem .65rem;border:1px solid var(--line);border-radius:.7rem;background:color-mix(in srgb,var(--theme-panel-solid) 90%,transparent);color:var(--theme-muted-text);font:inherit;font-size:.67rem;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease}
+.game-picker__choice :deep(svg){width:.95rem;flex:none;color:var(--gift-primary)}
+.game-picker__choice:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--gift-primary) 45%,transparent);background:color-mix(in srgb,var(--gift-primary) 10%,transparent);color:var(--theme-heading)}
+.game-picker__choice--active{border-color:color-mix(in srgb,var(--gift-primary) 55%,transparent);background:color-mix(in srgb,var(--gift-primary) 14%,transparent);color:var(--gift-primary)}
+.game-picker__choice:focus-visible{outline:2px solid var(--gift-primary);outline-offset:2px}
 .game-panel{min-width:0;padding:1.1rem}
-.game-empty{margin:0;padding:1.2rem;color:#aaa9a4;font-size:.72rem;text-align:center}
+.game-empty{margin:0;padding:1.2rem;color:var(--theme-muted-text);font-size:.72rem;text-align:center}
 .reply-panel{display:grid;justify-items:center;gap:.65rem;text-align:center}
 .reply-success-icon{width:1.4rem;color:var(--gold)}
-.reply-panel h2{margin:.15rem 0;color:#f0e2c8;font-size:1.5rem;font-weight:500}
-.reply-panel>p{margin:0 0 .55rem;color:#989ca6;font-size:.7rem;line-height:1.6}
+.reply-panel h2{margin:.15rem 0;color:var(--theme-heading);font-size:1.5rem;font-weight:500}
+.reply-panel>p{margin:0 0 .55rem;color:var(--theme-muted-text);font-size:.7rem;line-height:1.6}
 .reply-form{display:grid;width:min(32rem,100%);gap:.8rem;text-align:left}
 .reply-form h2{text-align:center}
 .reply-form>p{text-align:center}
-.reply-count{justify-self:end;color:#8b909c;font-size:.54rem}
+.reply-count{justify-self:end;color:var(--theme-muted-text);font-size:.54rem}
 .reply-form textarea{min-height:8rem;resize:vertical}
-.empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:#969ba5;font-size:.68rem}
+.gift-page :deep(.primary-button){background:var(--gift-primary);color:var(--theme-button-text,#fff);border-color:color-mix(in srgb,var(--gift-primary) 55%,transparent);box-shadow:0 .65rem 1.6rem color-mix(in srgb,var(--gift-primary) 24%,transparent)}
+.gift-page :deep(.primary-button:hover){filter:brightness(1.08);box-shadow:0 .8rem 2rem color-mix(in srgb,var(--gift-primary) 34%,transparent)}
+.empty-chapter{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--theme-muted-text);font-size:.68rem}
 .empty-chapter :deep(svg){width:.9rem;color:var(--gold)}
-.gift-footer{display:flex;align-items:center;justify-content:center;width:min(1240px,100%);margin:auto auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:#777d89;font-size:.49rem;letter-spacing:.12em;text-align:center}
+.gift-footer{display:grid;justify-items:center;gap:.8rem;width:min(1240px,100%);margin:auto auto 0;padding-top:1.1rem;border-top:1px solid var(--line);color:var(--theme-muted-text);font-size:.49rem;letter-spacing:.12em;text-align:center}
+.gift-footer__cta{display:inline-flex;min-height:2.7rem;align-items:center;justify-content:center;gap:.45rem;padding:.65rem 1rem;border:1px solid color-mix(in srgb,var(--gift-primary) 45%,transparent);border-radius:99px;background:var(--gift-primary);color:var(--theme-button-text,#fff);font-size:.68rem;font-weight:750;letter-spacing:0;text-decoration:none}
+.gift-footer__cta:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.gift-footer__cta :deep(svg){width:.95rem}
 .gift-audio{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gift-footer button :deep(svg){width:.8rem;color:var(--gold)}
-.music-error-toast{position:fixed;right:1rem;bottom:calc(5.2rem + env(safe-area-inset-bottom));z-index:55;padding:.7rem 1rem;border:1px solid rgba(239,130,144,.3);border-radius:.7rem;background:#241d28;color:#f1a0a7;font-size:.65rem}
+.music-error-toast{position:fixed;right:1rem;bottom:calc(5.2rem + env(safe-area-inset-bottom));z-index:55;padding:.7rem 1rem;border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:.7rem;background:var(--theme-panel-solid);color:var(--danger);font-size:.65rem}
 .gift-page--snow{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,#8fc9dc 20%,transparent),transparent 32rem),var(--gift-background)}
 .gift-page--aurora{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,#8ee2bc 20%,transparent),transparent 32rem),var(--gift-background)}
 .gift-page--minimal{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,var(--gift-primary) 12%,transparent),transparent 32rem),var(--gift-background)}
@@ -826,4 +931,5 @@ async function sendReply() {
 @media(max-width:700px){.gift-page{padding:1rem .95rem 7rem}.gift-header{gap:.5rem}.gift-brand,.gift-edition{font-size:.46rem}.gift-edition{max-width:48%;text-align:right;line-height:1.45}.gift-home{grid-template-columns:minmax(0,1fr);min-height:calc(100svh - 8rem);gap:1.3rem;padding:2.3rem 0 1rem;text-align:center}.gift-home::after{top:36%;right:-25%;width:125%}.gift-intro-copy{order:1;margin:auto;padding:.35rem 0}.gift-intro-kicker,.gift-intro-recipient{justify-content:center}.gift-intro-copy h1{max-width:12ch;margin-right:auto;margin-left:auto;font-size:clamp(2.8rem,12vw,4rem)}.gift-intro-copy>p:not(.gift-intro-kicker):not(.gift-intro-recipient){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-intro-copy .primary-button{margin-top:1.1rem}.gift-seal{order:2;width:min(100%,25rem);min-height:clamp(17rem,78vw,22rem);aspect-ratio:1.08;margin:0 auto;padding:1rem}.gift-seal-art{width:min(68%,13rem)}.gift-chapter{padding:2.5rem 0 1rem}.chapter-heading h1{font-size:2.5rem}.game-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.game-picker__choice{justify-content:flex-start}.gift-footer{font-size:.42rem}.music-error-toast{right:.6rem;left:.6rem;text-align:center}}
 @media(max-width:700px){.gift-home:has(.gift-opened-message){grid-template-columns:minmax(0,1fr);min-height:auto;gap:1rem;text-align:center}.gift-opened-message h1{font-size:3.25rem}.gift-opened-message>p:not(.eyebrow){margin-right:auto;margin-left:auto;font-size:.76rem}.gift-home:has(.gift-opened-message) .gift-home-illustration{margin:.25rem auto 0}}
 @media(prefers-reduced-motion:reduce){.gift-page :deep(*),.gift-page :deep(*::before),.gift-page :deep(*::after){scroll-behavior:auto;animation-duration:.01ms;transition-duration:.01ms}}
+html[data-color-mode="light"] .gift-page{background:radial-gradient(ellipse at 70% 24%,color-mix(in srgb,var(--gift-primary) 16%,transparent),transparent 32rem),radial-gradient(ellipse at 17% 73%,color-mix(in srgb,var(--gift-secondary) 12%,transparent),transparent 26rem),var(--gift-background)}
 </style>

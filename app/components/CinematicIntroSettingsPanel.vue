@@ -151,7 +151,7 @@ onBeforeUnmount(() => { stopSample(); window.clearTimeout(checkTimer); });
 <template>
   <section class="cinematic-intro-settings" aria-labelledby="cin-set-title">
     <h2 id="cin-set-title">Introduction cinématique du site public</h2>
-    <p class="muted">Lettres une à une, glitch numérique synchronisé avec le son, puis extinction CRT. Durée totale actuelle : <strong>≈ {{ totalSeconds }} s</strong>. Jamais affichée dans <code>/admin</code>.</p>
+    <p class="muted">Lettres une à une, glitch numérique synchronisé avec le son, puis extinction CRT. Durée totale actuelle : <strong>≈ {{ totalSeconds }} s</strong>. Jamais affichée dans <code>/workspace</code>.</p>
 
     <!-- Activation et fréquence -->
     <fieldset class="cin-set-group">

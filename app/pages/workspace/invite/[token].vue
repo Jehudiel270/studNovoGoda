@@ -79,7 +79,7 @@ async function acceptInvitation() {
     password.value = ''
     confirmation.value = ''
     temporaryPassword.value = ''
-    await navigateTo('/admin/invite/complete', { replace: true })
+    await navigateTo('/workspace/invite/complete', { replace: true })
   } catch (error) {
     console.error('Impossible d’accepter cette invitation.', error)
     errorMessage.value = 'L’invitation a peut-être été révoquée ou utilisée, ou cette adresse possède déjà un compte.'
@@ -102,7 +102,7 @@ function formatDate(value: string) {
         <p class="eyebrow">INVITATION ACCEPTÉE</p>
         <h1 class="serif">Bienvenue <em>dans le studio.</em></h1>
         <p>Votre compte administrateur est prêt. Connectez-vous pour accéder uniquement aux périmètres qui vous ont été attribués.</p>
-        <NuxtLink to="/admin/login" class="primary-button">Aller à la connexion<UIcon name="i-lucide-arrow-right" /></NuxtLink>
+        <NuxtLink to="/workspace/login" class="primary-button">Aller à la connexion<UIcon name="i-lucide-arrow-right" /></NuxtLink>
       </template>
       <template v-else-if="loadingInvitation">
         <UIcon class="loading-icon spin" name="i-lucide-loader-circle" />
@@ -135,7 +135,7 @@ function formatDate(value: string) {
         <p class="eyebrow">LIEN INDISPONIBLE</p>
         <h1 class="serif">Invitation <em>non valide.</em></h1>
         <p role="alert">{{ invitationError }}</p>
-        <NuxtLink to="/admin/login" class="quiet-button">Retour à la connexion<UIcon name="i-lucide-arrow-right" /></NuxtLink>
+        <NuxtLink to="/workspace/login" class="quiet-button">Retour à la connexion<UIcon name="i-lucide-arrow-right" /></NuxtLink>
       </template>
     </section>
   </main>

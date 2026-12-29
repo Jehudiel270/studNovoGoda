@@ -148,3 +148,57 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [ ] **Revalider le chargement des algorithmes** — observer une vraie première initialisation Pyodide puis une exécution, vérifier le cœur visible pendant chaque état occupé et la gestion de réduction des mouvements.
 - [ ] **Auditer navigation et commandes de tous les sites cadeaux** — liens par défaut façon Annif Réa, choix haut/bas persistant en création/édition/public; dock unique distinct des liens de chapitres, réglages musique/volume/effets/thème lisibles selon chaque thème.
 - [ ] **Vérifier et publier les changements** — inspecter le worktree complet, exclure les archives et secrets, ne committer que les changements demandés, pousser sur la branche suivie puis confirmer le commit distant et le déploiement Vercel avant d’annoncer la mise en ligne.
+
+### Retours UI du 29 décembre 2026
+
+- [ ] **Rendre discrète la barre de défilement du menu cadeau** — la masquer au repos et ne l’afficher que brièvement pendant le défilement, sans bloquer le scroll tactile, clavier ou lecteur d’écran.
+- [ ] **Passer le dock de commandes cadeau en icônes** — retirer les libellés permanents; fournir des infobulles au survol et au focus clavier, puis afficher brièvement le libellé après activation.
+- [ ] **Rendre les sites cadeaux réellement lisibles en thème clair** — corriger les couleurs de texte, surfaces, contrôles et états de réponse/algorithme avec les tokens du thème, sans régression sombre; vérifier le contraste.
+- [ ] **Remplacer uniquement les icônes flottantes** — retrouver le fichier source exact « Club Otaku Remake », reprendre seulement son ensemble d’icônes et ne pas importer ou modifier ses animations, dimensions, opacités ou effets.
+- [ ] **Améliorer le chapitre Réponse public** — expliquer clairement l’usage du formulaire, utiliser l’éditeur Tiptap évolué déjà présent dans le projet si son contrat est compatible avec l’API, et harmoniser le bouton d’envoi avec le thème.
+- [ ] **Alléger l’affichage des algorithmes** — supprimer la grande surface thématique qui entoure l’expérience algorithme et adopter une présentation cohérente avec le chapitre jeux, tout en conservant le chargeur, les erreurs et les commandes.
+- [ ] **Revalider les extras Nouvel An de Claude** — confirmer qu’ils sont une page dédiée, sélectionnable à la création/édition et accessible depuis le site publié, sans réintroduire un dock d’emojis.
+- [ ] **Appliquer la translucidité avec mesure** — après recherche sur `backdrop-filter` et contraste WCAG, ne l’utiliser que sur quelques surfaces; conserver un fond suffisamment opaque pour que le texte reste lisible.
+- [ ] **Vérifier les captures de bout en bout** — tester thème clair/sombre, survol, focus, clic, fin du délai de libellé, scroll, chapitre réponse et algorithmes sur téléphone et ordinateur; vérifier la scrollbar globale et `git diff --check`.
+
+### Retour final du 29 décembre 2026 — capture et partage
+
+- [ ] **Rendre la scrollbar du menu cadeau invisible au repos** — conserver le scroll tactile/clavier/lecteur d’écran, afficher la thumb uniquement pendant le défilement puis la masquer après un bref délai.
+- [ ] **Passer le bouton d’accès aux commandes en icônes seules** — au clic afficher uniquement les icônes; les noms apparaissent au survol/focus et restent visibles brièvement après activation.
+- [ ] **Corriger tous les thèmes clairs des sites cadeaux** — textes, surfaces, contrôles, formulaire Réponse, bouton d’envoi, commandes, navigation et états lisibles avec contraste suffisant; conserver les thèmes sombres.
+- [ ] **Reprendre exactement les icônes flottantes de Club Otaku Remake** — utiliser le fichier source exact, changer uniquement le pool d’icônes, conserver les animations/dimensions/opacités/effets actuels du projet.
+- [ ] **Finaliser le chapitre Réponse** — éditeur riche Tiptap évolué, explication précise qu’un message privé est envoyé au créateur et n’est pas affiché sur le site, bouton d’envoi aligné sur le thème.
+- [ ] **Retirer la box thématique des Algorithmes** — reprendre la présentation ouverte du chapitre Jeux, garder chargeur, erreurs, commandes et exécution.
+- [ ] **Transformer les extras Claude en page de site** — page dédiée sélectionnable à la création/édition, navigation depuis le site publié, activités organisées et améliorées sans grille d’emojis baclée.
+- [ ] **Appliquer la translucidité avec mesure** — recherche officielle sur `backdrop-filter`/contraste, surfaces semi-transparentes limitées, fallback opaque et texte lisible.
+- [ ] **Corriger les métadonnées sociales du partage** — vérifier que le logo absolu est réellement présent, accessible et utilisé par Open Graph/Twitter pour l’accueil et les sites cadeaux; conserver `noindex` pour les sites privés si nécessaire.
+- [ ] **Vérifier la capture réelle** — test du menu, du dock, du thème clair, du scroll, du logo partagé, du chapitre Réponse, des Algorithmes et des extras sur téléphone/ordinateur.
+
+### Retour du 29 décembre 2026 — thème clair, CRT, responsive et sécurité
+
+- [ ] **Détecter toutes les couleurs fixes du thème clair** — auditer les composants cadeau, les jeux, les panneaux, les états vide/erreur/succès, les boutons et les surfaces; remplacer les valeurs or/noir/blanc fixes par des variables de composant/thème.
+- [ ] **Faire fonctionner réellement l’introduction CRT** — vérifier le montage, le script head, la fréquence/session, la révision, le stockage, l’overlay, le son et le passage à la page; incrémenter la révision lors du changement vers CRT afin d’éviter un ancien stockage qui masque l’intro.
+- [ ] **Corriger le responsive de création** — tester 320/390/695/768/1024/1280 px, éviter les grilles à quatre colonnes trop petites, les champs qui débordent, les actions collantes cachées et les panneaux CRT trop larges.
+- [ ] **Renommer l’espace interne en `/workspace`** — les créateurs ne sont pas des administrateurs; afficher une URL claire d’espace de création, garder `/admin` uniquement comme ancienne route de redirection, conserver les API `/api/admin` internes.
+- [ ] **Expliquer et vérifier la sécurité réelle** — distinguer namespace URL, rôle, scope, compte actif, permission par site, session httpOnly, cookies public-site et accès aux APIs; ne pas annoncer « sécurisé » sans vérifier les gardes.
+
+### Retour du 29 décembre 2026 — jeux, suppression, CTA et couleurs
+
+- [ ] **Activer tous les jeux au choix du chapitre Jeux** — le chapitre Jeux doit démarrer avec les 45 jeux actifs, sans exiger une sélection manuelle; conserver la possibilité de désactiver des jeux ensuite.
+- [ ] **Afficher la prévisualisation des jeux dans le dashboard** — la création et l’édition doivent ouvrir le vrai `GameSettingsEditor` avec aperçu interactif, choix d’activité et réglages spécifiques.
+- [ ] **Ajouter la suppression de site dans chaque dashboard** — action confirmée, suppression DB/Cloudinary, permissions owner/super-admin/scope sites, erreurs visibles près de la carte.
+- [ ] **Ajouter le CTA créateur à la fin de chaque site cadeau** — inviter à créer un compte et son propre site à partir du footer de chaque site publié, avec copy localisée.
+- [ ] **Supprimer toute couleur or des interfaces** — remplacer les variables `--gold`, boutons, accents, focus, formulaires, inscriptions, création, édition et dashboard par bleu/blanc ou variables de thème.
+- [ ] **Harmoniser le bouton d’entrée des sites cadeaux** — utiliser les couleurs du thème choisi, texte contrasté, focus et hover cohérents en mode clair/sombre.
+- [ ] **Conserver le thème choisi en clair/sombre** — les accents, la couleur de fond et les surfaces du thème sélectionné restent les mêmes; seul le contraste texte/surface est adapté.
+
+### Retour du 29 décembre 2026 — captures réelles, partage et accueil
+
+- [ ] **Créer des sites réels et faire les captures** — connecter un compte créateur de test, créer des sites avec thèmes différents, capturer accueil verrouillé, ouverture, thème clair/sombre, menu, dock, Réponse, Algorithmes, Jeux et footer CTA sur téléphone/ordinateur.
+- [ ] **Revoir les thèmes clairs des sites cadeaux** — les captures montrent encore des fonds noirs, des surfaces noires, des textes illisibles et des composants qui ne suivent pas le thème; remplacer les couleurs fixes par des variables composant/thème.
+- [ ] **Supprimer toute couleur or restante** — détecter les valeurs or/jaune/beige dans les formulaires, boutons, accents, focus, dashboard, connexion, inscription, création, édition, footer et sites; remplacer par bleu/blanc/variables de thème.
+- [ ] **Corriger le bouton d’entrée des sites cadeaux** — l’ouverture utilise un gradient crème/or bleu; utiliser uniquement les couleurs du thème choisi, texte contrasté, hover/focus/disabled cohérents en clair/sombre.
+- [ ] **Corriger le partage social** — forcer une URL Open Graph/Twitter absolue du logo avec cache-buster, dimensions 1200×630 ou 1536×1024, type PNG et URL canonique; vérifier le crawler et le cache Vercel.
+- [ ] **Améliorer les retours de clic et chargement** — le bouton Se connecter/Créer/CTA doit afficher une attente visible, un état disabled, un spinner et un feedback réussi/erreur; pas de retour faible ou silencieux.
+- [ ] **Animer le dashboard au scroll** — ajouter des révélations discrètes aux sections, cartes et listes, avec respect de prefers-reduced-motion, sans ralentir le dashboard.
+- [ ] **Revalider l’invitation créateur** — vérifier que la fin de chaque site cadeau invite à créer un compte et son propre site, que `/workspace/register` fonctionne, que l’inscription ouverte est visible et que les nouveaux comptes peuvent créer des sites.
