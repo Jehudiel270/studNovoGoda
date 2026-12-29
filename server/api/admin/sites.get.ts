@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const db = getDatabase()
 
   if (admin.role === 'super_admin') {
-    return db
+    const rows = await db
       .select({
         id: sites.id,
         code: sites.code,
@@ -20,16 +20,18 @@ export default defineEventHandler(async (event) => {
         theme: sites.theme,
         status: sites.status,
         updatedAt: sites.updatedAt,
+        ownerId: sites.ownerId,
         visitCount: count(siteVisits.id)
       })
       .from(sites)
       .leftJoin(siteVisits, eq(siteVisits.siteId, sites.id))
       .groupBy(sites.id)
       .orderBy(desc(sites.updatedAt))
+    return rows.map(row => ({ ...row, canEdit: true }))
   }
 
   const grants = await db
-    .select({ siteId: siteCreatorAccess.siteId })
+    .select({ siteId: siteCreatorAccess.siteId, canEdit: siteCreatorAccess.canEdit })
     .from(siteCreatorAccess)
     .where(and(
       eq(siteCreatorAccess.creatorId, admin.id),
@@ -40,11 +42,12 @@ export default defineEventHandler(async (event) => {
       )
     ))
   const grantedSiteIds = grants.map(grant => grant.siteId)
+  const editableGrantedSiteIds = new Set(grants.filter(grant => grant.canEdit).map(grant => grant.siteId))
   const scope = grantedSiteIds.length
     ? or(eq(sites.ownerId, admin.id), inArray(sites.id, grantedSiteIds))
     : eq(sites.ownerId, admin.id)
 
-  return db
+  const rows = await db
     .select({
       id: sites.id,
       code: sites.code,
@@ -55,6 +58,7 @@ export default defineEventHandler(async (event) => {
       theme: sites.theme,
       status: sites.status,
       updatedAt: sites.updatedAt,
+      ownerId: sites.ownerId,
       visitCount: count(siteVisits.id)
     })
     .from(sites)
@@ -62,4 +66,9 @@ export default defineEventHandler(async (event) => {
     .where(scope)
     .groupBy(sites.id)
     .orderBy(desc(sites.updatedAt))
+
+  return rows.map(row => ({
+    ...row,
+    canEdit: row.ownerId === admin.id || editableGrantedSiteIds.has(row.id)
+  }))
 })

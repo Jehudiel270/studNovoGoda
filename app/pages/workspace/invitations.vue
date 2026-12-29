@@ -87,7 +87,7 @@ const sites = ref<SiteChoice[]>([])
 const invitations = ref<InvitationItem[]>([])
 const creators = ref<CreatorItem[]>([])
 const editableSites = computed(() => sites.value.filter(site => site.canEdit))
-const canUseInvitationManagement = computed(() => canManageAccounts.value || editableSites.value.length > 0)
+const canUseInvitationManagement = computed(() => canManageAccounts.value || session.user.value?.role === 'creator' || editableSites.value.length > 0)
 const accountsTotal = ref(0)
 const accountPage = ref(1)
 const accountPageSize = 10
@@ -553,7 +553,7 @@ function formatDate(value: string) {
               <select v-model="siteId" class="field-control" required :disabled="!editableSites.length">
                 <option v-for="site in editableSites" :key="site.id" :value="site.id">{{ site.displayName }} · {{ site.recipientName }}</option>
               </select>
-              <small v-if="!editableSites.length" class="field-help">Aucun site modifiable n’est disponible pour une collaboration.</small>
+              <small v-if="!editableSites.length" class="field-help">{{ session.user.value?.role === 'creator' ? 'Créez d’abord un site, puis revenez ici pour inviter un collaborateur.' : 'Aucun site modifiable n’est disponible pour une collaboration.' }}</small>
             </label>
             <fieldset class="permissions">
               <legend>Autorisations accordées <span class="required">*</span></legend>

@@ -226,6 +226,14 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [ ] **Vérifier la suppression de site** — bouton visible dans chaque dashboard, propriétaire/super-admin/scope sites autorisés, suppression Cloudinary/PostgreSQL/cascade, message sûr et rechargement de liste.
 - [ ] **Pousser tous les changements restants** — commit final, push `main`, vérifier `origin/main`, exclure `logo/` et `zip de claude/`.
 
+### Retour du 29 décembre 2026 — onglets créateur et contenus vides
+
+- [x] **Afficher Réponses pour les créateurs** — l’onglet « Réponses » apparaît dans la navigation globale et dans le dashboard des comptes créateurs, même sans scope administrateur.
+- [x] **Afficher Collaborations pour les créateurs** — l’onglet « Collaborations » apparaît pour les comptes créateurs; la page charge les invitations créées par ce compte et permet d’inviter sur un site modifiable.
+- [x] **Autoriser les créateurs à consulter leurs invitations** — `/api/admin/invitations` retourne les invitations créées par le créateur connecté, sans exposer les invitations des autres comptes.
+- [x] **Reconnaître le propriétaire comme modifiable** — `/api/admin/sites` retourne `canEdit` pour les sites possédés ou accordés, afin que le créateur puisse inviter un collaborateur sur son site.
+- [x] **Garder des messages vides utiles** — Réponses, Invitations et Collaborations affichent un message explicatif quand il n’y a aucun contenu, avec une action adaptée.
+
 ### Retour du 29 décembre 2026 — corrections prioritaires actuelles
 
 - [ ] **Vérifier l’upload/remplacement/suppression de son** — téléverser un son valide, vérifier l’activation, remplacer par un nouveau son, supprimer l’ancien `site_media` de PostgreSQL, supprimer l’ancien fichier Cloudinary si possible, garder un état de nettoyage si Cloudinary refuse, puis supprimer définitivement une piste depuis la médiathèque après retrait du site.

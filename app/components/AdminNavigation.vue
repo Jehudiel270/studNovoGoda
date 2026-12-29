@@ -80,7 +80,7 @@ onUnmounted(() => {
       <NuxtLink v-if="canManageSites" to="/workspace#sites" class="admin-navigation__item" :class="{ 'is-active': route.path === '/workspace' && route.hash === '#sites' }">
         <UIcon name="i-lucide-panels-top-left" /><span>Mes sites</span>
       </NuxtLink>
-      <NuxtLink v-if="hasScope('replies')" to="/workspace/replies" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/replies') }">
+      <NuxtLink v-if="hasScope('replies') || session.user.value?.role === 'creator'" to="/workspace/replies" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/replies') }">
         <UIcon name="i-lucide-message-circle-heart" /><span>Réponses</span>
       </NuxtLink>
       <NuxtLink v-if="hasScope('letters')" to="/workspace/letters" class="admin-navigation__item" :class="{ 'is-active': isActive('/workspace/letters') }">

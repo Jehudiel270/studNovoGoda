@@ -282,12 +282,13 @@ onMounted(() => {
       <nav class="side-nav" aria-label="Navigation principale">
         <NuxtLink to="/workspace" class="nav-item nav-item--active"><UIcon name="i-lucide-layout-dashboard" />Vue d’ensemble</NuxtLink>
         <NuxtLink v-if="canManageSites" to="/workspace#sites" class="nav-item"><UIcon name="i-lucide-panels-top-left" />Mes sites<span class="nav-count">{{ sites.length }}</span></NuxtLink>
-        <NuxtLink v-if="hasAdminScope('replies')" to="/workspace/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
+        <NuxtLink v-if="hasAdminScope('replies') || session.user.value?.role === 'creator'" to="/workspace/replies" class="nav-item"><UIcon name="i-lucide-message-circle-heart" />Réponses</NuxtLink>
         <NuxtLink v-if="hasAdminScope('letters')" to="/workspace/letters" class="nav-item"><UIcon name="i-lucide-type" />Dictionnaire A–Z</NuxtLink>
         <NuxtLink v-if="hasAdminScope('media')" to="/workspace/media" class="nav-item"><UIcon name="i-lucide-images" />Médiathèque</NuxtLink>
         <NuxtLink v-if="hasAdminScope('new-year')" to="/workspace/new-year" class="nav-item"><UIcon name="i-lucide-sparkles" />Expérience nouvel an</NuxtLink>
         <NuxtLink v-if="hasAdminScope('security')" to="/workspace/security" class="nav-item"><UIcon name="i-lucide-shield-check" />Sécurité du compte</NuxtLink>
         <NuxtLink v-if="hasAdminScope('accounts')" to="/workspace/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Comptes & permissions</NuxtLink>
+        <NuxtLink v-if="session.user.value?.role === 'creator'" to="/workspace/invitations" class="nav-item"><UIcon name="i-lucide-user-round-plus" />Collaborations</NuxtLink>
         <NuxtLink v-if="isSuperAdmin" to="/workspace/privacy-requests" class="nav-item"><UIcon name="i-lucide-shield" />Confidentialité</NuxtLink>
       </nav>
 

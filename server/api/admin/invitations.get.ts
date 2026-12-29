@@ -8,7 +8,8 @@ import { hasAdminScope } from '../../../shared/admin-scopes'
 
 export default defineEventHandler(async (event) => {
   const admin = await requireAdmin(event)
-  if (admin.role !== 'super_admin' && (admin.role !== 'admin' || !hasAdminScope(admin.adminScopes, 'accounts'))) {
+  const canManageAccounts = admin.role === 'super_admin' || (admin.role === 'admin' && hasAdminScope(admin.adminScopes, 'accounts'))
+  if (!canManageAccounts && admin.role !== 'creator') {
     throw createError({ statusCode: 403, statusMessage: 'Vous ne pouvez pas consulter les comptes et permissions.' })
   }
 
@@ -27,6 +28,7 @@ export default defineEventHandler(async (event) => {
     })
     .from(invitations)
     .leftJoin(adminUsers, eq(invitations.acceptedBy, adminUsers.id))
+    .where(canManageAccounts ? undefined : eq(invitations.createdBy, admin.id))
     .orderBy(desc(invitations.createdAt))
     .limit(100)
 
