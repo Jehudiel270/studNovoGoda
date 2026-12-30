@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .gift-site-navigation{position:fixed;z-index:90;left:50%;display:flex;max-width:calc(100vw - 8rem);gap:.25rem;overflow-x:auto;padding:.4rem;border:1px solid var(--border-color,color-mix(in srgb,var(--gift-primary,#0066ff) 28%,transparent));border-radius:9999px;background:color-mix(in srgb,var(--theme-panel-solid,#081225) 90%,transparent);box-shadow:0 .5rem 2rem rgba(0,0,0,.22);transform:translateX(-50%);backdrop-filter:blur(16px);scrollbar-color:transparent transparent;scrollbar-width:thin;overscroll-behavior-x:contain}
 .gift-site-navigation--bottom{bottom:max(.75rem,env(safe-area-inset-bottom))}
-.gift-site-navigation--top{top:max(.75rem,env(safe-area-inset-top));max-width:min(78rem,calc(100vw - 1rem));border-radius:1rem}
+.gift-site-navigation--top{top:max(.75rem,env(safe-area-inset-top));max-width:min(78rem,calc(100vw - 1rem));overflow-y:hidden;border-radius:1rem}
 .gift-site-navigation--scrolling{scrollbar-color:var(--gift-primary,#0066ff) transparent}
 .gift-site-navigation::-webkit-scrollbar{height:5px}
 .gift-site-navigation::-webkit-scrollbar-track{background:transparent}
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
 .gift-site-navigation--top .gift-site-navigation__link{display:flex;width:auto;min-width:2.75rem;flex:0 0 auto;align-items:center;justify-content:center;gap:.42rem;padding:0 .7rem;border-radius:.65rem}
 .gift-site-navigation--top .gift-site-navigation__label{display:inline;max-width:12rem;overflow:hidden;color:inherit;font-size:.62rem;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
 .gift-site-navigation--top .gift-site-navigation__charm{top:.15rem;right:.25rem}
-.gift-site-navigation--top .gift-site-navigation__tooltip{top:calc(100% + .5rem);bottom:auto}
+.gift-site-navigation--top .gift-site-navigation__tooltip{display:none}
 @media(max-width:640px){.gift-site-navigation--bottom{max-width:calc(100vw - 8rem)}.gift-site-navigation--top{max-width:calc(100vw - 1rem)}.gift-site-navigation--top .gift-site-navigation__link{gap:.32rem;padding-inline:.55rem}.gift-site-navigation--top .gift-site-navigation__label{font-size:.57rem}}
 @media(prefers-reduced-motion:reduce){.gift-site-navigation__link,.gift-site-navigation__charm,.gift-site-navigation__tooltip{transition:none}}
 </style>
