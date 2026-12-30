@@ -125,7 +125,7 @@ const requestUrl = useRequestURL()
 const id = computed(() => String(route.params.id ?? ''))
 const site = ref<EditableSite | null>(null)
 const media = ref<SiteMedia[]>([])
-const letterDefaults = ref<Record<string, string>>({})
+const letterDefaults = ref<Record<string, Record<string, string>>>({})
 const letterDefaultsError = ref('')
 const mediaViewMode = ref<'grid' | 'list'>('grid')
 const mediaSearch = ref('')
@@ -241,13 +241,18 @@ watch(site, (current, previous) => {
   if (current && previous) saved.value = false
 }, { deep: true })
 
-watch(() => site.value?.recipientName, (name) => {
+watch([() => site.value?.recipientName, () => site.value?.language], ([name, language], [oldName, oldLanguage]) => {
   if (!name) return
   for (const section of sections.value.filter(item => item.kind === 'letters')) {
     const meanings = { ...normalizeGiftLetterMeanings(section.content.letterMeanings) }
     for (const letter of lettersForName(name)) {
-      const defaultMeaning = letterDefaults.value[letter]
-      if (!(letter in meanings) && defaultMeaning) meanings[letter] = defaultMeaning
+      const selectedLanguage = language ?? 'fr'
+      const selectedDefault = letterDefaults.value[selectedLanguage]?.[letter]
+      const oldDefault = oldLanguage ? letterDefaults.value[oldLanguage]?.[letter] : undefined
+      if (oldLanguage && oldLanguage !== selectedLanguage && oldDefault && meanings[letter] === oldDefault) {
+        meanings[letter] = selectedDefault ?? ''
+      }
+      if (!(letter in meanings) && selectedDefault) meanings[letter] = selectedDefault
     }
     section.content.letterMeanings = meanings
   }
@@ -278,7 +283,8 @@ async function loadSite() {
         section.content.letterMeanings = resolveGiftLetterMeanings(
           loaded.recipientName,
           section.content.letterMeanings,
-          letterDefaults.value
+          letterDefaults.value[loaded.language] ?? {},
+          loaded.language
         )
       }
       if (section.kind === 'voyage') {
@@ -644,6 +650,42 @@ async function uploadImage() {
   } finally {
     mediaUploading.value = false
   }
+
+}
+
+async function uploadInlineImage(file: File): Promise<string> {
+  const signature = await $fetch<{
+    cloudName: string
+    apiKey: string
+    timestamp: number
+    folder: string
+    publicId: string
+    signature: string
+  }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/sign`, {
+    method: 'POST',
+    body: { fileName: file.name, contentType: file.type, bytes: file.size }
+  })
+  const payload = new FormData()
+  payload.set('file', file)
+  payload.set('api_key', signature.apiKey)
+  payload.set('timestamp', String(signature.timestamp))
+  payload.set('folder', signature.folder)
+  payload.set('public_id', signature.publicId)
+  payload.set('signature', signature.signature)
+  const asset = z.object({
+    public_id: z.string(),
+    resource_type: z.literal('image')
+  }).safeParse(await uploadToCloudinary(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/image/upload`,
+    payload
+  ))
+  if (!asset.success) throw new Error('Cloudinary returned invalid image metadata.')
+  const completed = await $fetch<{ secureUrl: string }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/complete`, {
+    method: 'POST',
+    body: { publicId: asset.data.public_id, altText: file.name }
+  })
+  await loadMedia()
+  return completed.secureUrl
 }
 
 async function uploadVideo() {
@@ -757,7 +799,7 @@ function sectionLetterEntries(section: EditableSection) {
   if (!meanings || typeof meanings !== 'object') return []
   return lettersForName(site.value?.recipientName ?? '').map((letter): [string, string] => [
     letter,
-    meanings[letter] ?? letterDefaults.value[letter] ?? ''
+    meanings[letter] ?? letterDefaults.value[site.value?.language ?? 'fr']?.[letter] ?? ''
   ])
 }
 
@@ -971,7 +1013,7 @@ function addSection() {
   } else if (choice.kind === 'voyage') {
     content.travelStops = []
   } else if (choice.kind === 'letters') {
-    content.letterMeanings = resolveGiftLetterMeanings(site.value.recipientName, {}, letterDefaults.value)
+    content.letterMeanings = resolveGiftLetterMeanings(site.value.recipientName, {}, letterDefaults.value[site.value.language] ?? {}, site.value.language)
   } else if (choice.kind === 'games') {
     content.gameSettings = normalizeGiftGameSettings(undefined)
   }
@@ -1009,8 +1051,8 @@ onMounted(async () => {
 async function loadLetterDefaults() {
   letterDefaultsError.value = ''
   try {
-    const response = await $fetch<{ meanings: Record<string, string> }>('/api/admin/letters')
-    letterDefaults.value = normalizeGiftLetterMeanings(response.meanings)
+    const response = await $fetch<{ meaningsByLanguage: Record<string, Record<string, string>> }>('/api/admin/letters')
+    letterDefaults.value = response.meaningsByLanguage
   } catch (error) {
     console.error('Impossible de charger les valeurs communes du dictionnaire.', error)
     letterDefaultsError.value = 'Le dictionnaire commun est indisponible ; les valeurs déjà enregistrées restent modifiables.'
@@ -1144,7 +1186,7 @@ async function loadLetterDefaults() {
             </header>
             <label class="field-label">Titre du lien du menu<input v-model="section.title" class="field-control" maxlength="160" required></label>
             <ClientOnly v-if="!['home', 'games', 'reply', 'music', 'voyage', 'memories', 'gallery', 'letters', 'algorithms'].includes(section.kind)">
-              <RichTextEditor v-model="section.content.html" :label="`Contenu : ${section.title}`" :aria-label="`Contenu du chapitre ${section.title}`" :min-height="160" :max-characters="6000" />
+              <RichTextEditor v-model="section.content.html" :label="`Contenu : ${section.title}`" :aria-label="`Contenu du chapitre ${section.title}`" :min-height="160" :max-characters="6000" :on-upload-image="uploadInlineImage" />
               <template #fallback><textarea v-model="section.content.html" class="field-control" rows="7" :aria-label="`Contenu du chapitre ${section.title}`" /></template>
             </ClientOnly>
             <section v-if="section.kind === 'gallery'" class="gallery-editor" :aria-label="`Images de la galerie ${section.title}`">
@@ -1202,6 +1244,7 @@ async function loadLetterDefaults() {
                           :min-height="110"
                           :max-characters="800"
                           compact
+                          :on-upload-image="uploadInlineImage"
                           @update:model-value="updateGalleryItem(section, itemIndex, { caption: $event })"
                         />
                         <template #fallback><textarea :value="item.caption" class="field-control" rows="4" :aria-label="`Légende de l’image ${itemIndex + 1}`" @input="updateGalleryItem(section, itemIndex, { caption: ($event.target as HTMLTextAreaElement).value })" /></template>
@@ -1283,6 +1326,7 @@ async function loadLetterDefaults() {
                     :min-height="130"
                     :max-characters="6000"
                     compact
+                    :on-upload-image="uploadInlineImage"
                     @update:model-value="updateTravelStop(section, stopIndex, { html: $event })"
                   />
                   <template #fallback><textarea :value="stop.html" class="field-control" rows="5" :aria-label="`Récit de l’étape ${stopIndex + 1}`" @input="updateTravelStop(section, stopIndex, { html: ($event.target as HTMLTextAreaElement).value })" /></template>
@@ -1322,10 +1366,10 @@ async function loadLetterDefaults() {
             <p v-else class="field-help">Sélectionnez une piste existante ou téléversez-en une pour l’écouter ici.</p>
             <div class="music-settings">
               <label class="field-label volume-control">Volume
-                <span class="volume-row"><input v-model.number="audioVolume" type="range" min="0" max="1" step="0.05" :disabled="musicSaving"><output>{{ Math.round(audioVolume * 100) }}%</output></span>
+                <span class="volume-row"><input v-model.number="audioVolume" class="custom-range" type="range" min="0" max="1" step="0.05" :disabled="musicSaving"><output>{{ Math.round(audioVolume * 100) }}%</output></span>
               </label>
-              <label class="enable-toggle music-toggle"><input v-model="audioEnabled" type="checkbox" :disabled="!music || musicSaving"><span>Activer la musique sur le site</span></label>
-              <label class="enable-toggle music-toggle"><input v-model="audioStartOnOpen" type="checkbox" :disabled="musicSaving"><span>Démarrer à l’ouverture</span></label>
+              <label class="enable-toggle music-toggle"><input v-model="audioEnabled" class="custom-switch" type="checkbox" :disabled="!music || musicSaving"><span>Activer la musique sur le site</span></label>
+              <label class="enable-toggle music-toggle"><input v-model="audioStartOnOpen" class="custom-switch" type="checkbox" :disabled="musicSaving"><span>Démarrer à l’ouverture</span></label>
             </div>
             <div class="music-actions">
               <button v-if="audioLibrary.length" type="button" class="quiet-button" :disabled="!selectedAudioId || musicSaving || musicUploading" @click="selectAudioFromLibrary"><UIcon :name="musicSaving ? 'i-lucide-loader-circle' : 'i-lucide-music-2'" :class="{ spin: musicSaving }" />Utiliser cette piste</button>
@@ -1335,7 +1379,8 @@ async function loadLetterDefaults() {
             <p v-if="musicMessage" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />{{ musicMessage }}</p>
             <p v-if="mediaError" class="form-error" role="alert">{{ mediaError }}</p>
             <label class="field-label audio-upload-label">Téléverser une piste de remplacement (AAC, M4A, MP3, OGG ou WAV)
-              <input class="field-control" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :disabled="musicUploading" @change="chooseAudio">
+              <input id="replacement-audio-file" class="sr-only" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :disabled="musicUploading" @change="chooseAudio">
+              <label for="replacement-audio-file" class="audio-file-picker"><UIcon name="i-lucide-upload" /><span>{{ selectedAudioFile ? selectedAudioFile.name : 'Choisir une piste de remplacement' }}</span></label>
               <small class="field-help">20 Mo maximum. La piste actuelle reste active tant que le nouveau fichier n’a pas été vérifié.</small>
             </label>
             <div v-if="selectedAudioFile" class="upload-status">
@@ -1498,11 +1543,14 @@ async function loadLetterDefaults() {
 .volume-control{grid-column:1/-1}
 .volume-row{display:flex;align-items:center;gap:.7rem}
 .volume-row input{width:100%;accent-color:var(--gold)}
-.volume-row output{min-width:2.6rem;color:var(--gold-bright);text-align:right}
+.volume-row output{min-width:2.6rem;color:#73a8ff;text-align:right}
 .music-toggle{margin:0}
 .music-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.55rem}
 .danger-button{color:#ef9ca4}
 .audio-upload-label{padding-top:.9rem;border-top:1px solid var(--line)}
+.audio-file-picker{display:flex;min-height:2.75rem;align-items:center;justify-content:center;gap:.55rem;padding:.65rem .85rem;border:1px solid rgba(0,102,255,.32);border-radius:.65rem;background:rgba(0,102,255,.08);color:var(--ink);font-size:.62rem;cursor:pointer}.audio-file-picker:hover{border-color:#0066ff;background:rgba(0,102,255,.14)}.audio-file-picker :deep(svg){width:.95rem;color:var(--primary-color)}
+.custom-range{appearance:none;width:100%;height:1.35rem;background:transparent}.custom-range::-webkit-slider-runnable-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-webkit-slider-thumb{appearance:none;width:1rem;height:1rem;margin-top:-.36rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}.custom-range::-moz-range-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-moz-range-thumb{width:1rem;height:1rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}
+.custom-switch{appearance:none;position:relative;width:2.25rem;height:1.25rem;flex:none;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--field-background);cursor:pointer;transition:.18s ease}.custom-switch::after{position:absolute;top:.14rem;left:.15rem;width:.82rem;height:.82rem;border-radius:50%;background:var(--muted);content:"";transition:.18s ease}.custom-switch:checked{border-color:var(--primary-color);background:var(--primary-color)}.custom-switch:checked::after{left:1.18rem;background:#fff}.custom-switch:disabled{cursor:not-allowed;opacity:.55}
 .upload-status{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.7rem;border:1px solid var(--line);border-radius:.65rem;background:var(--field-background);color:var(--muted);font-size:.62rem}
 .upload-status>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upload-progress{width:100%;height:.35rem;accent-color:var(--gold)}

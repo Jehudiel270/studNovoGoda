@@ -209,7 +209,8 @@ const gameSettings = computed(() => normalizeGiftGameSettings(currentSection.val
 const letterMeanings = computed(() => resolveGiftLetterMeanings(
   site.value?.recipientName ?? '',
   currentSection.value?.content.letterMeanings,
-  {}
+  {},
+  site.value?.language ?? 'fr'
 ))
 const siteStyles = computed(() => ({
   ...typographyStyles(siteTypography.value),

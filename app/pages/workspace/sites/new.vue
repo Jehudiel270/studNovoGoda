@@ -9,7 +9,6 @@ import { htmlToPlainText } from '#shared/rich-text'
 import {
   DEFAULT_LETTER_EXPERIENCE_STYLE,
   lettersForName,
-  normalizeGiftLetterMeanings,
   normalizeLetterExperienceStyle,
   resolveGiftLetterMeanings,
   type LetterExperienceStyle
@@ -90,7 +89,7 @@ const videoUploadError = ref('')
 const videoUploadMessage = ref('')
 const videoUploadProgress = ref(0)
 const videosUploading = ref(false)
-const letterDefaults = ref<Record<string, string>>({})
+const letterDefaults = ref<Record<string, Record<string, string>>>({})
 const letterOverrides = ref<Record<string, string>>({})
 const letterDefaultsError = ref('')
 const letterExperienceStyle = ref<LetterExperienceStyle>(DEFAULT_LETTER_EXPERIENCE_STYLE)
@@ -99,6 +98,7 @@ type TravelStopDraft = { title: string, location: string, date: string, html: st
 const travelStops = ref<TravelStopDraft[]>([{ title: '', location: '', date: '', html: '', mediaUrl: '' }])
 const travelImageSelections = ref<Record<number, string>>({})
 const uploadedImageAssets = ref<Array<{ id: string, altText: string, fileName: string }>>([])
+const pendingInlineImages = ref<Map<string, File>>(new Map())
 const designSettings = ref<GiftDesignSettings>(normalizeGiftDesignSettings(DEFAULT_GIFT_DESIGN_SETTINGS))
 const hydrated = ref(false)
 const password = ref('')
@@ -136,7 +136,8 @@ const recipientLetters = computed(() => lettersForName(form.recipientName))
 const activeLetterMeanings = computed(() => resolveGiftLetterMeanings(
   form.recipientName,
   letterOverrides.value,
-  letterDefaults.value
+  letterDefaults.value[form.language] ?? {},
+  form.language
 ))
 const selectedTextSections = computed(() => sectionOptions.filter(section =>
   ['voeux', 'surprise'].includes(section.slug)
@@ -160,6 +161,41 @@ useSeoMeta({
   description: 'Créez un site-cadeau personnalisé, étape par étape.'
 })
 
+function createLocalInlineImage(file: File): Promise<string> {
+  const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'image')
+  if (validationError === 'type') return Promise.reject(new Error('Choisissez une image JPEG, PNG ou WebP.'))
+  if (validationError === 'size') return Promise.reject(new Error('L’image ne peut pas dépasser 5 Mo.'))
+  const objectUrl = URL.createObjectURL(file)
+  pendingInlineImages.value.set(objectUrl, file)
+  return Promise.resolve(objectUrl)
+}
+
+function replacePendingInlineUrls(value: string, replacements: Map<string, string>) {
+  let result = value
+  for (const [objectUrl, secureUrl] of replacements) result = result.split(objectUrl).join(secureUrl)
+  return result
+}
+
+async function uploadPendingInlineImages() {
+  if (!pendingInlineImages.value.size) return
+  const replacements = new Map<string, string>()
+  for (const [objectUrl, file] of pendingInlineImages.value) {
+    const completed = await uploadSiteMedia(file, 'image', file.name)
+    replacements.set(objectUrl, completed.secureUrl)
+  }
+  form.message = replacePendingInlineUrls(form.message, replacements)
+  for (const slug of Object.keys(sectionContent)) {
+    sectionContent[slug] = replacePendingInlineUrls(sectionContent[slug] ?? '', replacements)
+  }
+  galleryCaptions.value = galleryCaptions.value.map(value => replacePendingInlineUrls(value, replacements))
+  travelStops.value = travelStops.value.map(stop => ({
+    ...stop,
+    html: replacePendingInlineUrls(stop.html, replacements)
+  }))
+  for (const objectUrl of pendingInlineImages.value.keys()) URL.revokeObjectURL(objectUrl)
+  pendingInlineImages.value.clear()
+}
+
 function setDraft(value: Record<string, unknown>) {
   const fields = [
     'recipientName', 'displayName', 'recipientGender', 'relationship', 'language',
@@ -169,6 +205,7 @@ function setDraft(value: Record<string, unknown>) {
   for (const field of fields) {
     if (field in value) Object.assign(form, { [field]: value[field] })
   }
+
   if (!Array.isArray(form.sectionSlugs)) form.sectionSlugs = ['accueil', 'lettre', 'lettres']
   form.sectionSlugs = form.sectionSlugs.filter(slug => sectionOptions.some(section => section.slug === slug))
   if (!form.sectionSlugs.includes('accueil')) form.sectionSlugs.unshift('accueil')
@@ -283,6 +320,7 @@ onBeforeUnmount(() => {
   if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
   galleryPreviewUrls.value.forEach(url => URL.revokeObjectURL(url))
   videoPreviewUrls.value.forEach(url => URL.revokeObjectURL(url))
+  pendingInlineImages.value.forEach((_file, url) => URL.revokeObjectURL(url))
 })
 
 function toggleSection(slug: string) {
@@ -301,8 +339,8 @@ function toggleSection(slug: string) {
 
 async function loadLetterDefaults() {
   try {
-    const response = await $fetch<{ meanings: Record<string, string> }>('/api/admin/letters')
-    letterDefaults.value = normalizeGiftLetterMeanings(response.meanings)
+    const response = await $fetch<{ meaningsByLanguage: Record<string, Record<string, string>> }>('/api/admin/letters')
+    letterDefaults.value = response.meaningsByLanguage
   } catch (error) {
     console.error('Impossible de charger les valeurs par défaut des lettres.', error)
     letterDefaultsError.value = 'Les valeurs par défaut ne sont pas disponibles ; vous pouvez tout de même saisir vos propres textes.'
@@ -495,6 +533,7 @@ async function createDraft() {
       }
     })
     createdDraft.value = site
+    await uploadPendingInlineImages()
 
     if (!await uploadGalleryImages()) {
       currentStep.value = 2
@@ -728,7 +767,7 @@ async function uploadSiteMedia(
   }).safeParse(response)
   if (!asset.success) throw new Error(`Cloudinary returned invalid ${kind} metadata.`)
 
-  return $fetch<{ id: string }>(`/api/admin/sites/${site.id}/media/complete`, {
+  return $fetch<{ id: string, secureUrl: string }>(`/api/admin/sites/${site.id}/media/complete`, {
     method: 'POST',
     body: { publicId: asset.data.public_id, kind, altText: altText.trim() }
   })
@@ -1098,6 +1137,7 @@ async function copyRecipientPassword() {
                           :max-characters="800"
                           compact
                           @update:model-value="galleryCaptions[index] = $event"
+                          :on-upload-image="createLocalInlineImage"
                         />
                         <template #fallback><textarea v-model="galleryCaptions[index]" class="field-control" rows="4" :aria-label="`Légende de la photo ${index + 1}`" placeholder="Ajoutez une légende riche" /></template>
                       </ClientOnly>
@@ -1181,6 +1221,7 @@ async function copyRecipientPassword() {
                   :max-characters="2400"
                   required
                   hint="Vous pouvez écrire un court message ou une lettre plus longue."
+                  :on-upload-image="createLocalInlineImage"
                 />
                 <template #fallback><textarea v-model="form.message" class="field-control" rows="8" aria-label="Votre lettre" required /></template>
               </ClientOnly>
@@ -1199,6 +1240,7 @@ async function copyRecipientPassword() {
                   required
                   :hint="activeContentEditor.description"
                   @update:model-value="updateActiveSectionContent"
+                  :on-upload-image="createLocalInlineImage"
                 />
                 <template #fallback><textarea class="field-control" rows="6" :value="sectionContent[activeContentEditor.slug] ?? ''" :aria-label="`Chapitre ${activeContentEditor.title}`" required @input="updateActiveSectionTextarea" /></template>
               </ClientOnly>
@@ -1281,6 +1323,7 @@ async function copyRecipientPassword() {
                     :max-characters="6000"
                     compact
                     @update:model-value="updateTravelStop(index, { html: $event })"
+                    :on-upload-image="createLocalInlineImage"
                   />
                   <template #fallback><textarea :value="stop.html" class="field-control" rows="5" :aria-label="`Récit de l’étape ${index + 1}`" @input="updateTravelStop(index, { html: ($event.target as HTMLTextAreaElement).value })" /></template>
                 </ClientOnly>
@@ -1341,14 +1384,15 @@ async function copyRecipientPassword() {
             <GiftDesignStudio v-model:animation="form.introAnimation" v-model:settings="designSettings" />
 
             <div class="music-setup">
-              <label class="music-toggle"><input v-model="musicEnabled" type="checkbox" :disabled="Boolean(createdDraft)"><span>Ajouter une musique de fond</span></label>
+              <label class="music-toggle"><input v-model="musicEnabled" class="custom-switch" type="checkbox" :disabled="Boolean(createdDraft)"><span>Ajouter une musique de fond</span></label>
               <section v-if="musicEnabled" class="music-upload-card">
                 <header class="panel-title">
                   <span class="panel-number"><UIcon name="i-lucide-music-2" /></span>
                   <div><h3>Choisir la musique</h3><p>Elle sera téléversée avec les autres médias lors de la création du site.</p></div>
                 </header>
                 <label class="field-label">Fichier audio <span class="required-mark" aria-label="Obligatoire">*</span>
-                  <input class="field-control music-file" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :required="!selectedAudioFile && !musicUploaded" :disabled="musicUploading || musicUploaded" @change="selectMusic">
+                  <input id="music-file" class="sr-only" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :required="!selectedAudioFile && !musicUploaded" :disabled="musicUploading || musicUploaded" @change="selectMusic">
+                  <label for="music-file" class="audio-file-picker"><UIcon name="i-lucide-upload" /><span>{{ selectedAudioFile ? selectedAudioFile.name : 'Choisir un fichier audio' }}</span></label>
                   <small class="field-help">AAC, M4A, MP3, OGG ou WAV; 20 Mo maximum. Durée maximale : 10 minutes.</small>
                 </label>
                 <div v-if="selectedAudioFile" class="audio-preview">
@@ -1357,9 +1401,9 @@ async function copyRecipientPassword() {
                 </div>
                 <div class="music-settings">
                   <label class="field-label">Volume de départ <strong>{{ Math.round(musicVolume * 100) }} %</strong>
-                    <input v-model.number="musicVolume" class="volume-control" type="range" min="0" max="1" step="0.05" :disabled="musicUploaded">
+                    <input v-model.number="musicVolume" class="volume-control custom-range" type="range" min="0" max="1" step="0.05" :disabled="musicUploaded">
                   </label>
-                  <label class="music-toggle"><input v-model="musicStartOnOpen" type="checkbox" :disabled="musicUploaded"><span>Proposer la lecture après l’ouverture</span></label>
+                  <label class="music-toggle"><input v-model="musicStartOnOpen" class="custom-switch" type="checkbox" :disabled="musicUploaded"><span>Proposer la lecture après l’ouverture</span></label>
                 </div>
                 <p v-if="musicUploading" class="music-upload-progress" role="status" aria-live="polite"><progress :value="musicUploadProgress" max="100">{{ musicUploadProgress }}%</progress><span>{{ musicUploadProgress }} % envoyé</span></p>
                 <p v-if="musicUploadError" class="form-error" role="alert"><UIcon name="i-lucide-circle-alert" />{{ musicUploadError }}</p>
@@ -1540,8 +1584,10 @@ async function copyRecipientPassword() {
 .music-setup>.music-toggle{min-height:2.4rem}
 .music-upload-card{display:grid;gap:1rem;margin-top:1rem;padding:clamp(1.1rem,2.5vw,1.8rem)}
 .music-upload-card>.panel-title{margin:0}
-.music-upload-card .field-label>strong{margin-left:auto;color:var(--gold-bright);font-size:.62rem}
-.music-file{padding:.55rem;font-size:.62rem}
+.music-upload-card .field-label>strong{margin-left:auto;color:#73a8ff;font-size:.62rem}
+.audio-file-picker{display:flex;min-height:2.75rem;align-items:center;justify-content:center;gap:.55rem;padding:.65rem .85rem;border:1px solid rgba(0,102,255,.32);border-radius:.65rem;background:rgba(0,102,255,.08);color:var(--ink);font-size:.62rem;cursor:pointer}.audio-file-picker:hover{border-color:#0066ff;background:rgba(0,102,255,.14)}.audio-file-picker :deep(svg){width:.95rem;color:var(--primary-color)}
+.custom-range{appearance:none;width:100%;height:1.35rem;background:transparent}.custom-range::-webkit-slider-runnable-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-webkit-slider-thumb{appearance:none;width:1rem;height:1rem;margin-top:-.36rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}.custom-range::-moz-range-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-moz-range-thumb{width:1rem;height:1rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}
+.custom-switch{appearance:none;position:relative;width:2.25rem;height:1.25rem;flex:none;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--field-background);cursor:pointer;transition:.18s ease}.custom-switch::after{position:absolute;top:.14rem;left:.15rem;width:.82rem;height:.82rem;border-radius:50%;background:var(--muted);content:"";transition:.18s ease}.custom-switch:checked{border-color:var(--primary-color);background:var(--primary-color)}.custom-switch:checked::after{left:1.18rem;background:#fff}.custom-switch:disabled{cursor:not-allowed;opacity:.55}
 .audio-preview{display:grid;gap:.45rem;padding:.7rem;border:1px solid var(--line);border-radius:.7rem;background:var(--field-background)}
 .audio-preview>div{display:flex;justify-content:space-between;gap:.5rem;color:var(--ink);font-size:.6rem}
 .audio-preview small{color:var(--muted)}

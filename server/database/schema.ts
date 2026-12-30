@@ -12,7 +12,7 @@ export const adminUsers = pgTable('admin_users', {
   email: varchar('email', { length: 320 }).notNull().unique(),
   displayName: varchar('display_name', { length: 120 }).notNull(),
   passwordHash: text('password_hash').notNull(),
-  letterMeanings: jsonb('letter_meanings').$type<Record<string, string>>().notNull().default({}),
+  letterMeanings: jsonb('letter_meanings').$type<Record<string, unknown>>().notNull().default({}),
   totpSecret: text('totp_secret'),
   totpPending: text('totp_pending'),
   totpPendingExpiresAt: timestamp('totp_pending_expires_at', { withTimezone: true }),

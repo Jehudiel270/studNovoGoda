@@ -136,7 +136,11 @@ onUnmounted(() => {
 .gift-site-dock__control:hover .gift-site-dock__tooltip,.gift-site-dock__control:focus-visible .gift-site-dock__tooltip,.gift-site-dock__tooltip--visible{opacity:1;transform:translate(50%,0)}
 .gift-site-dock__volume{display:flex;grid-column:1/-1;min-height:2.45rem;align-items:center;gap:.55rem;padding:.45rem .6rem;border:1px solid color-mix(in srgb,var(--gift-primary,#0066ff) 18%,transparent);border-radius:.62rem;background:color-mix(in srgb,var(--gift-primary,#0066ff) 5%,transparent);color:var(--theme-muted-text,#b7c8df)}
 .gift-site-dock__volume :deep(svg){width:1rem;flex:none;color:var(--gift-primary,#0066ff)}
-.gift-site-dock__volume input{width:100%;min-width:0;accent-color:var(--gift-primary,#0066ff)}
+.gift-site-dock__volume input{appearance:none;width:100%;min-width:0;background:transparent;accent-color:var(--gift-primary,#0066ff)}
+.gift-site-dock__volume input::-webkit-slider-runnable-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--gift-primary,#0066ff) 38%,transparent)}
+.gift-site-dock__volume input::-webkit-slider-thumb{width:1rem;height:1rem;margin-top:-.36rem;border:2px solid var(--theme-panel-solid,#081225);border-radius:50%;background:var(--gift-primary,#0066ff);appearance:none}
+.gift-site-dock__volume input::-moz-range-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--gift-primary,#0066ff) 38%,transparent)}
+.gift-site-dock__volume input::-moz-range-thumb{width:1rem;height:1rem;border:2px solid var(--theme-panel-solid,#081225);border-radius:50%;background:var(--gift-primary,#0066ff)}
 .gift-site-dock__trigger{display:grid;width:3.15rem;height:3.15rem;place-items:center;padding:0;border:1px solid color-mix(in srgb,var(--gift-primary,#0066ff) 52%,transparent);border-radius:50%;background:linear-gradient(145deg,var(--gift-primary,#0066ff),var(--gift-secondary,#73a8ff));color:var(--theme-heading,#fff);box-shadow:0 12px 32px rgba(0,0,0,.3);cursor:pointer;transition:transform .18s ease,filter .18s ease}
 .gift-site-dock__trigger:hover{filter:brightness(1.08);transform:translateY(-2px) scale(1.04)}
 .gift-site-dock__trigger :deep(svg){width:1.15rem}

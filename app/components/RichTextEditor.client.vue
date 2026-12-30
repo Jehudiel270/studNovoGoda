@@ -27,7 +27,7 @@ import TextAlign from '@tiptap/extension-text-align'
 import Focus from '@tiptap/extension-focus'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { isRichTextEmpty, richTextLength, htmlToPlainText, plainTextToHtml, sanitizeHtml, toEditorHtml } from '#shared/rich-text'
+import { isRichTextEmpty, richTextLength, htmlToPlainText, plainTextToHtml, sanitizeHtml, sanitizeHtmlForEditor, toEditorHtml } from '#shared/rich-text'
 
 const props = withDefaults(defineProps<{
   /** Contenu HTML de l'éditeur (ancien format JSON Tiptap également accepté). */
@@ -57,6 +57,8 @@ const props = withDefaults(defineProps<{
   required?: boolean
   /** Complément affiché dans le pied de l'éditeur (ex. minimum de caractères). */
   hint?: string
+  /** Upload d’un fichier image ; retourne l’URL HTTPS finale à insérer. */
+  onUploadImage?: (file: File) => Promise<string>
 }>(), {
   placeholder: 'Décris cette activité…',
   minHeight: 160,
@@ -66,7 +68,8 @@ const props = withDefaults(defineProps<{
   label: '',
   ariaLabel: '',
   required: false,
-  hint: ''
+  hint: '',
+  onUploadImage: undefined
 })
 
 const emit = defineEmits<{
@@ -193,22 +196,30 @@ const editor = useEditor({
         return true
       }
 
-      if (!files.some(file => file.type.startsWith('image/'))) return false
+      const imageFile = files.find(file => file.type.startsWith('image/'))
+      if (!imageFile) return false
 
       const hasText = Boolean(
         clipboard?.getData('text/html')?.trim() || plainText.trim()
       )
       if (hasText) {
-        notice.value = 'Image collée ignorée (utilise « Image par URL ») : le texte, lui, a bien été collé.'
+        if (props.onUploadImage) void uploadImageFile(imageFile)
+        notice.value = props.onUploadImage
+          ? 'Texte collé. L’image est téléversée séparément.'
+          : 'Image collée ignorée (utilise « Image par URL ») : le texte, lui, a bien été collé.'
         return false
       }
 
+      if (props.onUploadImage) {
+        void uploadImageFile(imageFile)
+        return true
+      }
       notice.value = 'Image collée refusée : utilisez « Image par URL » (les fichiers ne sont pas stockés dans la base).'
       return true
     }
   },
   onUpdate: ({ editor: currentEditor }) => {
-    const html = sanitizeHtml(currentEditor.getHTML())
+    const html = sanitizeHtmlForEditor(currentEditor.getHTML())
     lastEmitted = html
     currentHtml.value = html
     emit('update:modelValue', html)
@@ -491,10 +502,17 @@ const toolbarGroups = computed<ToolbarGroup[]>(() => {
         }),
         asButton({
           id: 'image',
-          label: 'Image par URL',
+          label: 'Ajouter une image',
           icon: 'i-lucide-image',
           active: panel.value === 'image',
           run: () => openPanel('image')
+        }),
+        asButton({
+          id: 'remove-image',
+          label: 'Supprimer l’image',
+          icon: 'i-lucide-trash-2',
+          disabled: !instance.isActive('image'),
+          run: () => { chain()?.deleteSelection().run() }
         }),
         asButton({
           id: 'color',
@@ -585,7 +603,33 @@ function applyImage() {
     panelError.value = 'Image refusée : indiquez une adresse http(s) ou un chemin du site.'
     return
   }
+
   chain()?.setImage({ src: value, alt: imageAltDraft.value.trim() }).run()
+  panel.value = null
+}
+
+async function uploadImageFile(file: File, position?: number) {
+  if (!props.onUploadImage) return
+  notice.value = 'Téléversement de l’image…'
+  try {
+    const src = await props.onUploadImage(file)
+    const chainInstance = editor.value?.chain().focus()
+    if (position !== undefined) chainInstance?.setTextSelection(position)
+    chainInstance?.setImage({ src, alt: file.name }).run()
+    notice.value = 'Image ajoutée.'
+  } catch (error) {
+    console.error('Impossible de téléverser l’image dans l’éditeur.', error)
+    notice.value = error instanceof Error && error.message ? error.message : 'L’image n’a pas pu être ajoutée.'
+  }
+}
+
+function onImageFileSelected(event: Event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const file = input.files?.[0]
+  if (!file) return
+  void uploadImageFile(file)
+  input.value = ''
   panel.value = null
 }
 
@@ -640,6 +684,13 @@ function onWrapperDrop(event: DragEvent) {
   if (files.some(file => file.type.startsWith('image/'))) {
     event.preventDefault()
     event.stopPropagation()
+    if (props.onUploadImage) {
+      const position = editor.value?.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+      for (const file of files.filter(item => item.type.startsWith('image/'))) {
+        void uploadImageFile(file, position)
+      }
+      return
+    }
     notice.value = 'Image déposée refusée : utilisez « Image par URL » (aucun fichier n’est stocké dans la base).'
   }
 }
@@ -794,6 +845,13 @@ onMounted(() => {
         class="sr-only"
         :for="`${uid}-image-alt`"
       >Texte alternatif</label>
+      <input
+        v-if="onUploadImage"
+        class="rich-text-editor__input"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        @change="onImageFileSelected"
+      >
       <input
         :id="`${uid}-image-alt`"
         v-model="imageAltDraft"

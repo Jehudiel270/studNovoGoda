@@ -140,7 +140,7 @@ function dropDangerousBlocks(html: string): string {
  * caractères de contrôle avant l'analyse.
  * Exporté : la barre d'outils de l'éditeur valide les liens/images saisis.
  */
-export function isSafeRichTextUrl(rawValue: string, options: { strict?: boolean } = {}): boolean {
+export function isSafeRichTextUrl(rawValue: string, options: { strict?: boolean, allowBlob?: boolean } = {}): boolean {
   const value = rawValue.trim()
   if (!value) return false
 
@@ -161,6 +161,7 @@ export function isSafeRichTextUrl(rawValue: string, options: { strict?: boolean 
     .toLowerCase()
 
   if (options.strict) {
+    if (options.allowBlob && /^blob:/i.test(normalized)) return true
     // Images : uniquement des adresses absolues http(s) ou relatives au site.
     return /^(https?:\/\/|\/)/.test(normalized)
   }
@@ -231,7 +232,7 @@ function parseAttributes(source: string): Array<{ name: string, value: string | 
 }
 
 /** Reconstruit une balise ouvrante nettoyée, ou `null` si la balise est refusée. */
-function sanitizeOpenTag(tag: string, rawAttributes: string): string | null {
+function sanitizeOpenTag(tag: string, rawAttributes: string, allowBlobImages: boolean): string | null {
   if (!ALLOWED_TAGS.has(tag)) return null
 
   const allowed = ALLOWED_ATTRIBUTES[tag]
@@ -251,7 +252,7 @@ function sanitizeOpenTag(tag: string, rawAttributes: string): string | null {
     }
 
     if (attribute.name === 'src') {
-      if (!isSafeRichTextUrl(value, { strict: true })) continue
+      if (!isSafeRichTextUrl(value, { strict: true, allowBlob: allowBlobImages })) continue
       src = value.trim()
       kept.push(`src="${escapeAttribute(src)}"`)
       continue
@@ -316,7 +317,7 @@ function sanitizeOpenTag(tag: string, rawAttributes: string): string | null {
  * - `javascript:`, `data:`, `vbscript:` sont refusés dans `href`/`src` ;
  * - le `style` est réduit aux déclarations de mise en forme autorisées.
  */
-export function sanitizeHtml(input: string): string {
+function sanitizeHtmlInternal(input: string, options: { allowBlobImages?: boolean } = {}): string {
   if (typeof input !== 'string' || !input.trim()) return ''
 
   const withoutComments = dropDangerousBlocks(unwrapDocumentTags(input)).replace(/<!--[\s\S]*?-->/g, '')
@@ -349,7 +350,7 @@ export function sanitizeHtml(input: string): string {
         }
       }
     } else {
-      const sanitized = sanitizeOpenTag(tag, rawAttributes)
+      const sanitized = sanitizeOpenTag(tag, rawAttributes, options.allowBlobImages === true)
       if (sanitized) {
         output += sanitized
         if (!VOID_TAGS.has(tag) && !rawAttributes.trim().endsWith('/')) openTags.push(tag)
@@ -363,6 +364,16 @@ export function sanitizeHtml(input: string): string {
   while (openTags.length) output += `</${openTags.pop()}>`
 
   return output.trim()
+}
+
+/** Nettoyage standard : les URL blob ne sont jamais enregistrées. */
+export function sanitizeHtml(input: string): string {
+  return sanitizeHtmlInternal(input)
+}
+
+/** Nettoyage éditeur uniquement : autorise les blob locaux temporaires. */
+export function sanitizeHtmlForEditor(input: string): string {
+  return sanitizeHtmlInternal(input, { allowBlobImages: true })
 }
 
 // ---------------------------------------------------------------------------

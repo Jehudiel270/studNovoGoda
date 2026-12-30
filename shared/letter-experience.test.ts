@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DEFAULT_GIFT_LETTER_MEANINGS,
+  getDefaultGiftLetterMeanings,
   lettersForName,
   normalizeLetterExperienceStyle,
   normalizeGiftLetterMeanings,
@@ -36,6 +37,13 @@ test('letter chapters resolve every displayed letter from overrides, user defaul
     V: 'Vive',
     A: DEFAULT_GIFT_LETTER_MEANINGS.A,
     K: DEFAULT_GIFT_LETTER_MEANINGS.K
+  })
+
+  test('built-in letter meanings switch language immediately', () => {
+    assert.equal(getDefaultGiftLetterMeanings('fr').A, 'Attentionnée')
+    assert.equal(getDefaultGiftLetterMeanings('en').A, 'Amazing')
+    assert.equal(getDefaultGiftLetterMeanings('es').A, 'Cariñosa')
+    assert.equal(resolveGiftLetterMeanings('Éva', {}, {}, 'en').E, 'Exceptional')
   })
   assert.equal(Object.keys(DEFAULT_GIFT_LETTER_MEANINGS).length, 26)
 })
