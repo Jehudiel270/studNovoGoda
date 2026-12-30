@@ -292,20 +292,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    v-if="show"
-    id="new-year-activities"
-    class="ny-activities-backdrop"
-    :style="{ ...themeStyles, '--ny-accent': color }"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="new-year-activities-title"
-    aria-describedby="new-year-activities-intro"
-    dir="auto"
-    @keydown="onDialogKeydown"
-    @click.self="close"
-  >
-    <div class="ny-activities">
+  <Teleport to="body">
+    <section
+      v-if="show"
+      id="new-year-activities"
+      class="ny-activities-backdrop"
+      :style="{ ...themeStyles, '--ny-accent': color }"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-year-activities-title"
+      aria-describedby="new-year-activities-intro"
+      dir="auto"
+      @keydown="onDialogKeydown"
+      @click.self="close"
+    >
+      <div class="ny-activities">
       <header class="ny-activities__header">
         <div>
           <p class="ny-activities__eyebrow">{{ greeting }} · {{ year }}</p>
@@ -500,8 +501,9 @@ onBeforeUnmount(() => {
           </button>
         </template>
       </section>
-    </div>
-  </section>
+      </div>
+    </section>
+  </Teleport>
 </template>
 
 <style scoped>

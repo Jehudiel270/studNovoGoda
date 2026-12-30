@@ -66,7 +66,7 @@ onBeforeUnmount(() => runner.dispose());
 </script>
 
 <template>
-  <Teleport to="body" :disabled="!preview">
+  <Teleport to="body">
     <div
       v-if="showOverlay"
       ref="root"
@@ -114,11 +114,11 @@ onBeforeUnmount(() => runner.dispose());
         <button class="cin-chip cin-skip" type="button" :aria-label="t('skipLabel')" @click="runner.skip()">{{ t('skip') }}</button>
       </div>
     </div>
-  </Teleport>
 
-  <button v-if="showReplay" class="cin-replay" type="button" :aria-label="t('replayLabel')" @click="runner.replay()">
-    <UIcon name="i-lucide-rotate-ccw" aria-hidden="true" /><span>{{ t('replay') }}</span>
-  </button>
+    <button v-if="showReplay" class="cin-replay" type="button" :aria-label="t('replayLabel')" @click="runner.replay()">
+      <UIcon name="i-lucide-rotate-ccw" aria-hidden="true" /><span>{{ t('replay') }}</span>
+    </button>
+  </Teleport>
 </template>
 
 <style>
