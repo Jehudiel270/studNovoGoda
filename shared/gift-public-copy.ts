@@ -152,9 +152,9 @@ export function giftRecipientGreeting(language: string, gender: string): string 
   if (gender !== 'female' && gender !== 'male') return undefined
   const locale = language.toLowerCase().split('-')[0]
   if (locale === 'fr') return gender === 'female' ? 'Chère' : 'Cher'
-  if (locale === 'es') return gender === 'female' ? 'Querida' : 'Querido'
-  if (locale === 'pt') return gender === 'female' ? 'Querida' : 'Querido'
-  if (locale === 'it') return gender === 'female' ? 'Cara' : 'Caro'
+  if (locale === 'es') return gender === 'female' ? 'Bienvenida' : 'Bienvenido'
+  if (locale === 'pt') return gender === 'female' ? 'Bem-vinda' : 'Bem-vindo'
+  if (locale === 'it') return gender === 'female' ? 'Benvenuta' : 'Benvenuto'
   if (locale === 'de') return gender === 'female' ? 'Liebe' : 'Lieber'
   if (locale === 'ru') return gender === 'female' ? 'Дорогая' : 'Дорогой'
   if (locale === 'uk') return gender === 'female' ? 'Дорога' : 'Дорогий'

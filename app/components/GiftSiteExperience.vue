@@ -155,11 +155,7 @@ const selectedIllustration = computed(() => PUBLIC_ILLUSTRATIONS[selectedIllustr
 const chapterIllustration = computed(() => getPublicIllustrationForSection(currentSection.value?.kind ?? 'home'))
 const recipientGreeting = computed(() => {
   if (!site.value) return ''
-  const sameAsRecipient = site.value.displayName.trim().toLocaleLowerCase(site.value.language)
-    === site.value.recipientName.trim().toLocaleLowerCase(site.value.language)
-  const genderedGreeting = sameAsRecipient
-    ? giftRecipientGreeting(site.value.language, site.value.recipientGender)
-    : undefined
+  const genderedGreeting = giftRecipientGreeting(site.value.language, site.value.recipientGender)
   return genderedGreeting ?? `${publicCopy.value.welcome},`
 })
 const sections = computed(() => site.value?.sections ?? [])

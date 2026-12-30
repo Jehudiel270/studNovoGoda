@@ -64,6 +64,10 @@ test('the displayed game catalogue follows the saved site language for every gam
 test('recipient gender only selects gendered greetings where the language supports them', () => {
   assert.equal(giftRecipientGreeting('fr', 'female'), 'Chère')
   assert.equal(giftRecipientGreeting('fr', 'male'), 'Cher')
+  assert.equal(giftRecipientGreeting('es', 'female'), 'Bienvenida')
+  assert.equal(giftRecipientGreeting('es', 'male'), 'Bienvenido')
+  assert.equal(giftRecipientGreeting('it', 'female'), 'Benvenuta')
+  assert.equal(giftRecipientGreeting('pt', 'male'), 'Bem-vindo')
   assert.equal(giftRecipientGreeting('fr', 'nonbinary'), undefined)
   assert.equal(giftRecipientGreeting('en', 'female'), undefined)
 })

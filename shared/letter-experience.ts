@@ -116,13 +116,19 @@ export function resolveGiftLetterMeanings(
 ): GiftLetterMeanings {
   const normalizedOverrides = normalizeGiftLetterMeanings(overrides)
   const normalizedDefaults = normalizeGiftLetterMeanings(defaults)
+  const localizedDefaults = getDefaultGiftLetterMeanings(language)
+  const locale = language.toLowerCase().split(/[-_]/)[0] ?? 'fr'
 
-  return Object.fromEntries(lettersForName(name).map((letter) => [
-    letter,
-    normalizedOverrides[letter]
-      ?? normalizedDefaults[letter]
-      ?? getDefaultGiftLetterMeanings(language)[letter]!
-  ]))
+  return Object.fromEntries(lettersForName(name).map((letter) => {
+    const override = normalizedOverrides[letter]
+    const isLegacyFrenchDefault = locale !== 'fr' && override === DEFAULT_GIFT_LETTER_MEANINGS[letter]
+    return [
+      letter,
+      isLegacyFrenchDefault
+        ? normalizedDefaults[letter] ?? localizedDefaults[letter]!
+        : override ?? normalizedDefaults[letter] ?? localizedDefaults[letter]!
+    ]
+  }))
 }
 
 export function lettersForName(name: string): string[] {
