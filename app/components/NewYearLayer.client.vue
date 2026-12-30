@@ -2,7 +2,9 @@
 import { midnightIn, normalizeNewYear, newYearGreetings } from '~~/shared/new-year'
 import { getNewYearExtrasCopy, type NewYearExtraId } from '~~/shared/new-year-extras'
 const props = defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[], externalAction?: NewYearExtraId | '' }>()
-const cfg = normalizeNewYear(props.settings)
+const emit = defineEmits<{ midnight: [] }>()
+const cfg = reactive(normalizeNewYear(props.settings))
+watch(() => props.settings, settings => Object.assign(cfg, normalizeNewYear(settings)))
 const lang = computed(() => props.language.split('-')[0]!)
 const greet = computed(() => newYearGreetings[lang.value] ?? newYearGreetings.en!)
 const activitiesCopy = computed(() => getNewYearExtrasCopy(props.language))
@@ -237,7 +239,10 @@ onMounted(async () => {
   timer = setInterval(() => {
     const before = left.value
     left.value = Math.max(0, target - Date.now())
-    if (before && !left.value) { if (cfg.fireworks) celebrate(); setTimeout(() => location.reload(), 9000) }
+    if (before && !left.value) {
+      if (cfg.fireworks) celebrate()
+      emit('midnight')
+    }
   }, 1000)
 })
 onBeforeUnmount(() => {

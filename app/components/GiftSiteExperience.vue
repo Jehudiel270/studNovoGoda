@@ -137,6 +137,7 @@ const newYearPhotos = computed(() => site.value?.memories.filter(asset => asset.
 const newYearSettings = computed(() => normalizeNewYear(site.value?.newYear))
 const newYearYear = computed(() => Number(newYearSettings.value.date.slice(0, 4)))
 const newYearExternalAction = ref<NewYearExtraId | ''>('')
+const newYearActivitiesOpen = ref(false)
 const publicCopy = computed(() => giftPublicCopy(siteLanguage.value))
 const metaTitle = computed(() => site.value
   ? `${site.value.displayName} — STUDNOVOGODA`
@@ -314,7 +315,8 @@ watch(code, () => {
 
 watch(() => currentSection.value?.kind, (kind) => {
   if (kind !== 'home') stopIntroAnimation()
-})
+  if (kind === 'new-year') newYearActivitiesOpen.value = true
+}, { immediate: true })
 
 useSeoMeta({
   title: metaTitle,
@@ -448,6 +450,17 @@ async function sendReply() {
 function openNewYearExtraAction(id: NewYearExtraId) {
   newYearExternalAction.value = ''
   nextTick(() => { newYearExternalAction.value = id })
+}
+
+async function refreshNewYearSettings() {
+  try {
+    await siteFetch.refresh()
+    if (siteFetch.error.value) {
+      console.error('Impossible d’actualiser les réglages du nouvel an à minuit.', siteFetch.error.value)
+    }
+  } catch (error) {
+    console.error('Impossible d’actualiser les réglages du nouvel an à minuit.', error)
+  }
 }
 
 async function newYearBurst(x: number, y: number) {
@@ -672,12 +685,12 @@ function newYearChime(frequency: number) {
           :year="newYearYear"
           :code="site.code"
           :language="site.language"
-          :show="true"
+          :show="newYearActivitiesOpen"
           :color="designSettings.primaryColor"
           :theme-styles="siteStyles"
           @burst="newYearBurst"
           @chime="newYearChime"
-          @pick="navigateTo(`/v/${site.code}`)"
+          @pick="newYearActivitiesOpen = false"
           @action="openNewYearExtraAction"
         />
       </ScrollReveal>
@@ -744,6 +757,7 @@ function newYearChime(frequency: number) {
     :timezone="site.timezone"
     :photos="newYearPhotos"
     :external-action="newYearExternalAction"
+    @midnight="refreshNewYearSettings"
   />
   </template>
 </template>
