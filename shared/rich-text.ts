@@ -371,6 +371,11 @@ export function sanitizeHtml(input: string): string {
   return sanitizeHtmlInternal(input)
 }
 
+/** Nettoie le HTML collé et retire les images qui seront téléversées séparément. */
+export function sanitizeHtmlWithoutImages(input: string): string {
+  return sanitizeHtml(input).replace(/<img\b[^>]*\/?>/gi, '')
+}
+
 /** Nettoyage éditeur uniquement : autorise les blob locaux temporaires. */
 export function sanitizeHtmlForEditor(input: string): string {
   return sanitizeHtmlInternal(input, { allowBlobImages: true })

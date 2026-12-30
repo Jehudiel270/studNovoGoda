@@ -2,6 +2,10 @@ export const SITE_RETENTION_DAYS = 30
 export const SITE_RETENTION_DAY_MS = 24 * 60 * 60 * 1000
 export const SITE_RETENTION_REMINDER_DAYS = 7
 
+export function shouldKeepSiteForever(role: 'super_admin' | 'admin' | 'creator', requested: boolean): boolean {
+  return role === 'super_admin' || requested
+}
+
 export function createSiteRetentionExpiry(createdAt: Date, keepForever: boolean): Date | null {
   return keepForever
     ? null

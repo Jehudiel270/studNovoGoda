@@ -8,6 +8,7 @@ import { giftDesignSettingsSchema, normalizeGiftDesignSettings } from '#shared/g
 import { giftLetterMeaningsSchema, normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { giftTravelStopsSchema, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { giftGameSettingsSchema, normalizeGiftGameSettings } from '#shared/game-experience'
+import { isValidTimeZone } from '#shared/time-zones'
 import { sanitizeHtml } from '#shared/rich-text'
 import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
@@ -63,7 +64,7 @@ const updateSchema = z.object({
   language: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
   tone: z.string().trim().min(1).max(40),
   formality: z.string().trim().min(1).max(24),
-  timezone: z.string().trim().min(1).max(64),
+  timezone: z.string().trim().min(1).max(64).refine(isValidTimeZone, 'Choisissez un fuseau horaire IANA valide.'),
   theme: z.string().trim().min(1).max(48),
   typography: z.string().refine(isTypographyPreset),
   introAnimation: z.string().refine(isIntroAnimation),

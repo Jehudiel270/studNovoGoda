@@ -4,6 +4,7 @@ import {
   createSiteRetentionExpiry,
   extendSiteRetentionExpiry,
   isSiteRetentionExpired,
+  shouldKeepSiteForever,
   siteRetentionDaysRemaining,
   SITE_RETENTION_DAY_MS
 } from './site-retention.ts'
@@ -12,6 +13,12 @@ test('new sites expire after 30 days unless created with lifetime retention', ()
   const createdAt = new Date('2027-01-01T00:00:00.000Z')
   assert.equal(createSiteRetentionExpiry(createdAt, true), null)
   assert.equal(createSiteRetentionExpiry(createdAt, false)?.toISOString(), '2027-01-31T00:00:00.000Z')
+})
+
+test('super-admin sites always use lifetime retention while other roles need an explicit choice', () => {
+  assert.equal(shouldKeepSiteForever('super_admin', false), true)
+  assert.equal(shouldKeepSiteForever('admin', false), false)
+  assert.equal(shouldKeepSiteForever('creator', true), true)
 })
 
 test('retention extension adds 30 days to the current expiration date', () => {

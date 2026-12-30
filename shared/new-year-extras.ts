@@ -8,6 +8,22 @@ export const newYearExtraIds = [
 export type NewYearExtraId = typeof newYearExtraIds[number]
 export type NewYearExtraCategory = 'memories' | 'games' | 'creations'
 
+export type NewYearCatalogCopy = {
+  searchLabel: string
+  searchPlaceholder: string
+  filtersLabel: string
+  timeZoneSearchLabel: string
+  timeZoneSearchPlaceholder: string
+  noTimeZones: string
+  all: string
+  resultCount: (count: number) => string
+  noResults: string
+  clearFilters: string
+  midnightNotice: (fireworks: boolean, passed: boolean) => string
+  previewFireworks: string
+  replayFireworks: string
+}
+
 export type NewYearExtrasCopy = {
   title: string
   intro: string
@@ -36,9 +52,12 @@ export type NewYearExtrasCopy = {
   note: string
   gift: string
   activities: Record<NewYearExtraId, string>
+  catalog: NewYearCatalogCopy
 }
 
-const COPY: Record<string, NewYearExtrasCopy> = {
+type NewYearExtrasBaseCopy = Omit<NewYearExtrasCopy, 'catalog'>
+
+const COPY: Record<string, NewYearExtrasBaseCopy> = {
   fr: {
     title: 'Les activités du Nouvel An',
     intro: 'Des souvenirs, des jeux et des créations à découvrir ensemble.',
@@ -476,6 +495,298 @@ const COPY: Record<string, NewYearExtrasCopy> = {
   }
 }
 
+const CATALOG_COPY: Record<string, NewYearCatalogCopy> = {
+  fr: {
+    searchLabel: 'Rechercher une activité',
+    searchPlaceholder: 'Ex. lanterne, musique…',
+    filtersLabel: 'Catégories',
+    timeZoneSearchLabel: 'Rechercher un fuseau ou une ville',
+    timeZoneSearchPlaceholder: 'Ex. Paris, Europe, UTC…',
+    noTimeZones: 'Aucun fuseau horaire ne correspond à cette recherche.',
+    all: 'Toutes',
+    resultCount: count => `${count} activité${count > 1 ? 's' : ''} trouvée${count > 1 ? 's' : ''}`,
+    noResults: 'Aucune activité ne correspond à ces filtres.',
+    clearFilters: 'Effacer les filtres',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Le feu d’artifice de minuit est déjà passé ; vous pouvez le relancer ici.' : 'À minuit, un feu d’artifice illuminera le site.'
+      : passed ? 'Minuit est passé. Les activités restent disponibles ici.' : 'À minuit, le compte à rebours se terminera et les activités resteront disponibles.',
+    previewFireworks: 'Prévisualiser le feu d’artifice',
+    replayFireworks: 'Relancer le feu d’artifice'
+  },
+  en: {
+    searchLabel: 'Search activities',
+    searchPlaceholder: 'Try lantern, music…',
+    filtersLabel: 'Categories',
+    timeZoneSearchLabel: 'Search time zones or cities',
+    timeZoneSearchPlaceholder: 'E.g. Paris, Europe, UTC…',
+    noTimeZones: 'No time zones match this search.',
+    all: 'All',
+    resultCount: count => `${count} ${count === 1 ? 'activity' : 'activities'} found`,
+    noResults: 'No activities match these filters.',
+    clearFilters: 'Clear filters',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'The midnight fireworks have passed; you can replay them here.' : 'At midnight, fireworks will light up the site.'
+      : passed ? 'Midnight has passed. The activities remain available here.' : 'At midnight, the countdown ends and the activities remain available.',
+    previewFireworks: 'Preview the fireworks',
+    replayFireworks: 'Replay the fireworks'
+  },
+  es: {
+    searchLabel: 'Buscar actividades',
+    searchPlaceholder: 'Prueba linterna, música…',
+    filtersLabel: 'Categorías',
+    timeZoneSearchLabel: 'Buscar zonas horarias o ciudades',
+    timeZoneSearchPlaceholder: 'Ej. París, Europa, UTC…',
+    noTimeZones: 'No hay zonas horarias que coincidan.',
+    all: 'Todas',
+    resultCount: count => `${count} ${count === 1 ? 'actividad encontrada' : 'actividades encontradas'}`,
+    noResults: 'Ninguna actividad coincide con estos filtros.',
+    clearFilters: 'Borrar filtros',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Los fuegos artificiales de medianoche ya pasaron; puedes volver a verlos aquí.' : 'A medianoche, los fuegos artificiales iluminarán el sitio.'
+      : passed ? 'Ya pasó la medianoche. Las actividades siguen disponibles aquí.' : 'A medianoche terminará la cuenta atrás y las actividades seguirán disponibles.',
+    previewFireworks: 'Previsualizar los fuegos artificiales',
+    replayFireworks: 'Volver a lanzar los fuegos artificiales'
+  },
+  pt: {
+    searchLabel: 'Pesquisar atividades',
+    searchPlaceholder: 'Experimente lanterna, música…',
+    filtersLabel: 'Categorias',
+    timeZoneSearchLabel: 'Pesquisar fusos horários ou cidades',
+    timeZoneSearchPlaceholder: 'Ex.: Paris, Europa, UTC…',
+    noTimeZones: 'Nenhum fuso horário corresponde à pesquisa.',
+    all: 'Todas',
+    resultCount: count => `${count} ${count === 1 ? 'atividade encontrada' : 'atividades encontradas'}`,
+    noResults: 'Nenhuma atividade corresponde a estes filtros.',
+    clearFilters: 'Limpar filtros',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Os fogos da meia-noite já passaram; pode vê-los novamente aqui.' : 'À meia-noite, os fogos de artifício iluminarão o site.'
+      : passed ? 'A meia-noite já passou. As atividades continuam disponíveis aqui.' : 'À meia-noite, a contagem termina e as atividades continuam disponíveis.',
+    previewFireworks: 'Pré-visualizar os fogos',
+    replayFireworks: 'Repetir os fogos de artifício'
+  },
+  de: {
+    searchLabel: 'Aktivitäten suchen',
+    searchPlaceholder: 'Zum Beispiel Laterne, Musik …',
+    filtersLabel: 'Kategorien',
+    timeZoneSearchLabel: 'Zeitzonen oder Städte suchen',
+    timeZoneSearchPlaceholder: 'Zum Beispiel Paris, Europa, UTC …',
+    noTimeZones: 'Keine Zeitzone passt zu dieser Suche.',
+    all: 'Alle',
+    resultCount: count => `${count} ${count === 1 ? 'Aktivität gefunden' : 'Aktivitäten gefunden'}`,
+    noResults: 'Keine Aktivität entspricht diesen Filtern.',
+    clearFilters: 'Filter zurücksetzen',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Das Mitternachtsfeuerwerk ist vorbei und kann hier erneut gestartet werden.' : 'Um Mitternacht erhellt ein Feuerwerk die Website.'
+      : passed ? 'Mitternacht ist vorbei. Die Aktivitäten bleiben hier verfügbar.' : 'Um Mitternacht endet der Countdown; die Aktivitäten bleiben verfügbar.',
+    previewFireworks: 'Feuerwerk ansehen',
+    replayFireworks: 'Feuerwerk erneut starten'
+  },
+  it: {
+    searchLabel: 'Cerca attività',
+    searchPlaceholder: 'Prova lanterna, musica…',
+    filtersLabel: 'Categorie',
+    timeZoneSearchLabel: 'Cerca fusi orari o città',
+    timeZoneSearchPlaceholder: 'Es. Parigi, Europa, UTC…',
+    noTimeZones: 'Nessun fuso orario corrisponde alla ricerca.',
+    all: 'Tutte',
+    resultCount: count => `${count} ${count === 1 ? 'attività trovata' : 'attività trovate'}`,
+    noResults: 'Nessuna attività corrisponde a questi filtri.',
+    clearFilters: 'Rimuovi filtri',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'I fuochi di mezzanotte sono già passati; puoi rivederli qui.' : 'A mezzanotte, i fuochi d’artificio illumineranno il sito.'
+      : passed ? 'La mezzanotte è passata. Le attività sono ancora disponibili qui.' : 'A mezzanotte il conto alla rovescia finirà e le attività resteranno disponibili.',
+    previewFireworks: 'Guarda i fuochi d’artificio',
+    replayFireworks: 'Rilancia i fuochi d’artificio'
+  },
+  nl: {
+    searchLabel: 'Activiteiten zoeken',
+    searchPlaceholder: 'Probeer lantaarn, muziek…',
+    filtersLabel: 'Categorieën',
+    timeZoneSearchLabel: 'Zoek tijdzones of steden',
+    timeZoneSearchPlaceholder: 'Bijv. Parijs, Europa, UTC…',
+    noTimeZones: 'Geen tijdzone komt overeen met deze zoekopdracht.',
+    all: 'Alle',
+    resultCount: count => `${count} ${count === 1 ? 'activiteit gevonden' : 'activiteiten gevonden'}`,
+    noResults: 'Geen activiteiten voldoen aan deze filters.',
+    clearFilters: 'Filters wissen',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Het vuurwerk om middernacht is al geweest; je kunt het hier opnieuw afspelen.' : 'Om middernacht verlichten vuurwerk het cadeau.'
+      : passed ? 'Middernacht is voorbij. De activiteiten blijven hier beschikbaar.' : 'Om middernacht eindigt het aftellen; de activiteiten blijven beschikbaar.',
+    previewFireworks: 'Bekijk het vuurwerk',
+    replayFireworks: 'Speel het vuurwerk opnieuw af'
+  },
+  pl: {
+    searchLabel: 'Szukaj aktywności',
+    searchPlaceholder: 'Wpisz: latarnia, muzyka…',
+    filtersLabel: 'Kategorie',
+    timeZoneSearchLabel: 'Szukaj stref czasowych lub miast',
+    timeZoneSearchPlaceholder: 'Np. Paryż, Europa, UTC…',
+    noTimeZones: 'Brak pasujących stref czasowych.',
+    all: 'Wszystkie',
+    resultCount: count => `Znaleziono: ${count}`,
+    noResults: 'Żadna aktywność nie pasuje do tych filtrów.',
+    clearFilters: 'Wyczyść filtry',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Pokaz fajerwerków już się odbył; możesz go tutaj powtórzyć.' : 'O północy fajerwerki rozświetlą stronę.'
+      : passed ? 'Północ już minęła. Aktywności nadal są dostępne.' : 'O północy zakończy się odliczanie, a aktywności pozostaną dostępne.',
+    previewFireworks: 'Zobacz fajerwerki',
+    replayFireworks: 'Powtórz pokaz fajerwerków'
+  },
+  ru: {
+    searchLabel: 'Поиск занятий',
+    searchPlaceholder: 'Например: фонарь, музыка…',
+    filtersLabel: 'Категории',
+    timeZoneSearchLabel: 'Поиск часовых поясов или городов',
+    timeZoneSearchPlaceholder: 'Например: Париж, Европа, UTC…',
+    noTimeZones: 'Часовые пояса не найдены.',
+    all: 'Все',
+    resultCount: count => `Найдено: ${count}`,
+    noResults: 'Нет занятий, подходящих под эти фильтры.',
+    clearFilters: 'Сбросить фильтры',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Полночный фейерверк уже завершился — его можно запустить снова здесь.' : 'В полночь сайт озарит фейерверк.'
+      : passed ? 'Полночь уже прошла. Все занятия по-прежнему доступны.' : 'В полночь обратный отсчёт завершится, а занятия останутся доступны.',
+    previewFireworks: 'Посмотреть фейерверк',
+    replayFireworks: 'Запустить фейерверк снова'
+  },
+  uk: {
+    searchLabel: 'Пошук занять',
+    searchPlaceholder: 'Наприклад: ліхтар, музика…',
+    filtersLabel: 'Категорії',
+    timeZoneSearchLabel: 'Пошук часових поясів або міст',
+    timeZoneSearchPlaceholder: 'Наприклад: Париж, Європа, UTC…',
+    noTimeZones: 'Часових поясів за запитом не знайдено.',
+    all: 'Усі',
+    resultCount: count => `Знайдено: ${count}`,
+    noResults: 'Немає занять, що відповідають цим фільтрам.',
+    clearFilters: 'Очистити фільтри',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Опівнічний феєрверк уже минув — його можна запустити знову тут.' : 'Опівночі сайт осяє феєрверк.'
+      : passed ? 'Опівніч уже минула. Усі заняття залишаються доступними.' : 'Опівночі відлік завершиться, а заняття залишаться доступними.',
+    previewFireworks: 'Переглянути феєрверк',
+    replayFireworks: 'Запустити феєрверк знову'
+  },
+  tr: {
+    searchLabel: 'Etkinlik ara',
+    searchPlaceholder: 'Fener, müzik gibi…',
+    filtersLabel: 'Kategoriler',
+    timeZoneSearchLabel: 'Saat dilimi veya şehir ara',
+    timeZoneSearchPlaceholder: 'Örn. Paris, Avrupa, UTC…',
+    noTimeZones: 'Aramanızla eşleşen saat dilimi yok.',
+    all: 'Tümü',
+    resultCount: count => `${count} etkinlik bulundu`,
+    noResults: 'Bu filtrelere uygun etkinlik bulunamadı.',
+    clearFilters: 'Filtreleri temizle',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Gece yarısı havai fişekleri sona erdi; burada yeniden başlatabilirsiniz.' : 'Gece yarısı havai fişekler siteyi aydınlatacak.'
+      : passed ? 'Gece yarısı geçti. Etkinlikler burada kullanılmaya devam ediyor.' : 'Gece yarısı geri sayım sona erecek ve etkinlikler kullanılabilir kalacak.',
+    previewFireworks: 'Havai fişekleri ön izle',
+    replayFireworks: 'Havai fişekleri yeniden başlat'
+  },
+  ar: {
+    searchLabel: 'ابحث عن الأنشطة',
+    searchPlaceholder: 'جرّب: فانوس، موسيقى…',
+    filtersLabel: 'الفئات',
+    timeZoneSearchLabel: 'ابحث عن منطقة زمنية أو مدينة',
+    timeZoneSearchPlaceholder: 'مثال: باريس، أوروبا، UTC…',
+    noTimeZones: 'لا توجد مناطق زمنية مطابقة للبحث.',
+    all: 'الكل',
+    resultCount: count => `الأنشطة: ${count}`,
+    noResults: 'لا توجد أنشطة تطابق عوامل التصفية هذه.',
+    clearFilters: 'مسح عوامل التصفية',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'انتهت ألعاب منتصف الليل النارية؛ يمكنك تشغيلها مجددًا من هنا.' : 'ستضيء الألعاب النارية الموقع عند منتصف الليل.'
+      : passed ? 'مرّ منتصف الليل. ما زالت الأنشطة متاحة هنا.' : 'سينتهي العد التنازلي عند منتصف الليل وستبقى الأنشطة متاحة.',
+    previewFireworks: 'معاينة الألعاب النارية',
+    replayFireworks: 'إعادة تشغيل الألعاب النارية'
+  },
+  hi: {
+    searchLabel: 'गतिविधियाँ खोजें',
+    searchPlaceholder: 'लालटेन, संगीत… आज़माएँ',
+    filtersLabel: 'श्रेणियाँ',
+    timeZoneSearchLabel: 'समय क्षेत्र या शहर खोजें',
+    timeZoneSearchPlaceholder: 'जैसे पेरिस, यूरोप, UTC…',
+    noTimeZones: 'इस खोज से कोई समय क्षेत्र मेल नहीं खाता।',
+    all: 'सभी',
+    resultCount: count => `${count} गतिविधियाँ मिलीं`,
+    noResults: 'इन फ़िल्टर से मेल खाती कोई गतिविधि नहीं।',
+    clearFilters: 'फ़िल्टर हटाएँ',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'आधी रात की आतिशबाज़ी हो चुकी है; आप इसे यहाँ फिर चला सकते हैं।' : 'आधी रात को आतिशबाज़ी साइट को रोशन करेगी।'
+      : passed ? 'आधी रात बीत चुकी है। गतिविधियाँ यहाँ उपलब्ध रहेंगी।' : 'आधी रात को उलटी गिनती समाप्त होगी और गतिविधियाँ उपलब्ध रहेंगी।',
+    previewFireworks: 'आतिशबाज़ी देखें',
+    replayFireworks: 'आतिशबाज़ी फिर चलाएँ'
+  },
+  zh: {
+    searchLabel: '搜索活动',
+    searchPlaceholder: '试试“灯笼”或“音乐”…',
+    filtersLabel: '分类',
+    timeZoneSearchLabel: '搜索时区或城市',
+    timeZoneSearchPlaceholder: '例如：巴黎、欧洲、UTC…',
+    noTimeZones: '没有符合搜索条件的时区。',
+    all: '全部',
+    resultCount: count => `找到 ${count} 项活动`,
+    noResults: '没有符合这些筛选条件的活动。',
+    clearFilters: '清除筛选',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? '午夜烟花表演已经结束，可在此重新播放。' : '午夜时，烟花将点亮这个网站。'
+      : passed ? '午夜已过，活动仍可在此体验。' : '午夜时倒计时将结束，活动仍可继续体验。',
+    previewFireworks: '预览烟花',
+    replayFireworks: '重新播放烟花'
+  },
+  ja: {
+    searchLabel: 'アクティビティを検索',
+    searchPlaceholder: 'ランタン、音楽など…',
+    filtersLabel: 'カテゴリ',
+    timeZoneSearchLabel: 'タイムゾーンや都市を検索',
+    timeZoneSearchPlaceholder: '例：パリ、ヨーロッパ、UTC…',
+    noTimeZones: '一致するタイムゾーンがありません。',
+    all: 'すべて',
+    resultCount: count => `${count} 件のアクティビティ`,
+    noResults: '条件に一致するアクティビティはありません。',
+    clearFilters: '絞り込みを解除',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? '年越しの花火は終了しました。ここからもう一度楽しめます。' : '午前0時に花火がサイトを彩ります。'
+      : passed ? '午前0時を過ぎました。アクティビティは引き続き楽しめます。' : '午前0時にカウントダウンが終了し、アクティビティは引き続き利用できます。',
+    previewFireworks: '花火をプレビュー',
+    replayFireworks: '花火をもう一度見る'
+  },
+  ko: {
+    searchLabel: '활동 검색',
+    searchPlaceholder: '랜턴, 음악 등을 검색해 보세요…',
+    filtersLabel: '카테고리',
+    timeZoneSearchLabel: '시간대 또는 도시 검색',
+    timeZoneSearchPlaceholder: '예: 파리, 유럽, UTC…',
+    noTimeZones: '검색과 일치하는 시간대가 없습니다.',
+    all: '전체',
+    resultCount: count => `활동 ${count}개`,
+    noResults: '필터와 일치하는 활동이 없습니다.',
+    clearFilters: '필터 지우기',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? '자정 불꽃놀이가 끝났습니다. 여기서 다시 볼 수 있어요.' : '자정에 불꽃놀이가 사이트를 밝힙니다.'
+      : passed ? '자정이 지났습니다. 활동은 여기서 계속 이용할 수 있어요.' : '자정에 카운트다운이 끝나며 활동은 계속 이용할 수 있어요.',
+    previewFireworks: '불꽃놀이 미리 보기',
+    replayFireworks: '불꽃놀이 다시 보기'
+  },
+  sw: {
+    searchLabel: 'Tafuta shughuli',
+    searchPlaceholder: 'Jaribu taa, muziki…',
+    filtersLabel: 'Makundi',
+    timeZoneSearchLabel: 'Tafuta maeneo ya saa au miji',
+    timeZoneSearchPlaceholder: 'Mf. Paris, Ulaya, UTC…',
+    noTimeZones: 'Hakuna eneo la saa linalolingana na utafutaji.',
+    all: 'Yote',
+    resultCount: count => `Shughuli ${count} zimepatikana`,
+    noResults: 'Hakuna shughuli zinazolingana na vichujio hivi.',
+    clearFilters: 'Futa vichujio',
+    midnightNotice: (fireworks, passed) => fireworks
+      ? passed ? 'Fataki za usiku wa manane zimeisha; unaweza kuzicheza tena hapa.' : 'Usiku wa manane, fataki zitamulika tovuti.'
+      : passed ? 'Usiku wa manane umepita. Shughuli bado zinapatikana hapa.' : 'Usiku wa manane, muda wa kuhesabu utaisha na shughuli zitaendelea kupatikana.',
+    previewFireworks: 'Tazama fataki',
+    replayFireworks: 'Cheza fataki tena'
+  }
+}
+
 const CATEGORY_FOR: Record<NewYearExtraId, NewYearExtraCategory> = {
   retro: 'memories', guestbook: 'memories', cities: 'games', fortune: 'games', wheel: 'games',
   lantern: 'creations', painter: 'creations', music: 'creations', booth: 'memories', boxes: 'games',
@@ -527,7 +838,10 @@ export type NewYearExtraActivity = {
 
 export function getNewYearExtrasCopy(language: string): NewYearExtrasCopy {
   const locale = language.toLowerCase().split('-')[0]!
-  return COPY[locale] ?? COPY.fr!
+  return {
+    ...(COPY[locale] ?? COPY.fr!),
+    catalog: CATALOG_COPY[locale] ?? CATALOG_COPY.fr!
+  }
 }
 
 export function getNewYearExtraActivities(settings: NewYearSettings, photoCount: number, language: string): NewYearExtraActivity[] {

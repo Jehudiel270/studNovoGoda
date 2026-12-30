@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { siteSections, sites } from '../../../../database/schema'
 import { requireSitePermission } from '../../../../utils/admin'
 import { getDatabase } from '../../../../utils/database'
-import { createSiteRetentionExpiry } from '../../../../../shared/site-retention'
+import { createSiteRetentionExpiry, shouldKeepSiteForever } from '../../../../../shared/site-retention'
 
 function createSiteCode() {
   return randomBytes(6).toString('hex')
@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
             passwordHash: site.passwordHash,
             status: 'draft',
             createdAt,
-            retentionExpiresAt: createSiteRetentionExpiry(createdAt, false)
+            retentionExpiresAt: createSiteRetentionExpiry(createdAt, shouldKeepSiteForever(admin.role, false))
           })
           .returning({ id: sites.id, code: sites.code })
         if (!copy) throw createError({ statusCode: 500, statusMessage: 'La copie du site n’a pas pu être créée.' })

@@ -27,7 +27,7 @@ import TextAlign from '@tiptap/extension-text-align'
 import Focus from '@tiptap/extension-focus'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { isRichTextEmpty, richTextLength, htmlToPlainText, plainTextToHtml, sanitizeHtml, sanitizeHtmlForEditor, toEditorHtml } from '#shared/rich-text'
+import { isRichTextEmpty, richTextLength, htmlToPlainText, plainTextToHtml, sanitizeHtml, sanitizeHtmlForEditor, sanitizeHtmlWithoutImages, toEditorHtml } from '#shared/rich-text'
 
 const props = withDefaults(defineProps<{
   /** Contenu HTML de l'éditeur (ancien format JSON Tiptap également accepté). */
@@ -169,10 +169,9 @@ const editor = useEditor({
     // afficher une mise en forme définitive jamais enregistrée).
     transformPastedHTML: (html: string) => sanitizeHtml(html),
     /**
-     * Images collées : les fichiers ne sont JAMAIS encodés dans la base
-     * (base64), donc on les refuse. Mais un collage qui contient AUSSI du
-     * texte (cas fréquent : presse-papier mixte) doit passer : on ne bloque
-     * le collage que lorsqu'il n'apporte rien d'autre que l'image.
+     * Images collées : le fichier passe par l’upload. Si le presse-papier
+     * contient aussi du texte, on insère son HTML nettoyé sans les balises
+     * image avant d’ajouter l’image téléversée, pour éviter les doublons.
      */
     handlePaste: (_view, event) => {
       const clipboard = event.clipboardData
@@ -203,11 +202,14 @@ const editor = useEditor({
         clipboard?.getData('text/html')?.trim() || plainText.trim()
       )
       if (hasText) {
+        const pastedHtml = sanitizeHtmlWithoutImages(clipboard?.getData('text/html') ?? '')
+        const pastedContent = isRichTextEmpty(pastedHtml) ? plainTextToHtml(plainText) : pastedHtml
+        if (!isRichTextEmpty(pastedContent)) editor.value?.chain().focus().insertContent(pastedContent).run()
         if (props.onUploadImage) void uploadImageFile(imageFile)
         notice.value = props.onUploadImage
           ? 'Texte collé. L’image est téléversée séparément.'
           : 'Image collée ignorée (utilise « Image par URL ») : le texte, lui, a bien été collé.'
-        return false
+        return true
       }
 
       if (props.onUploadImage) {
@@ -216,7 +218,11 @@ const editor = useEditor({
       }
       notice.value = 'Image collée refusée : utilisez « Image par URL » (les fichiers ne sont pas stockés dans la base).'
       return true
-    }
+    },
+    handleDrop: (view, event) => handleImageDrop(
+      event,
+      view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+    )
   },
   onUpdate: ({ editor: currentEditor }) => {
     const html = sanitizeHtmlForEditor(currentEditor.getHTML())
@@ -677,22 +683,27 @@ function onButtonFocus(index: number) {
   rovingIndex.value = index
 }
 
-/** Glisser-déposer : les fichiers image sont explicitement refusés. */
-function onWrapperDrop(event: DragEvent) {
+function handleImageDrop(event: DragEvent, position?: number) {
   isDragging.value = false
-  const files = Array.from(event.dataTransfer?.files ?? [])
-  if (files.some(file => file.type.startsWith('image/'))) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (props.onUploadImage) {
-      const position = editor.value?.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
-      for (const file of files.filter(item => item.type.startsWith('image/'))) {
-        void uploadImageFile(file, position)
-      }
-      return
-    }
+  if (event.defaultPrevented) return false
+
+  const imageFiles = Array.from(event.dataTransfer?.files ?? []).filter(file => file.type.startsWith('image/'))
+  if (!imageFiles.length) return false
+
+  event.preventDefault()
+  event.stopPropagation()
+  if (!props.onUploadImage) {
     notice.value = 'Image déposée refusée : utilisez « Image par URL » (aucun fichier n’est stocké dans la base).'
+    return true
   }
+
+  for (const file of imageFiles) void uploadImageFile(file, position)
+  return true
+}
+
+/** Repli pour un dépôt sur la barre d’outils ou la marge de l’éditeur. */
+function onWrapperDrop(event: DragEvent) {
+  handleImageDrop(event, editor.value?.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos)
 }
 
 onBeforeUnmount(() => {

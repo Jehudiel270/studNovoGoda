@@ -20,6 +20,7 @@ import {
 } from '#shared/gift-navigation'
 import { isSecureGiftImageUrl, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { MAX_SITE_MEDIA_BYTES, validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
+import { getTimeZoneGroups } from '#shared/time-zones'
 import { z } from 'zod'
 
 definePageMeta({ middleware: 'admin-auth' })
@@ -133,6 +134,7 @@ const sectionContent = reactive<Record<string, string>>({
 })
 const messageText = computed(() => htmlToPlainText(form.message).trim())
 const recipientLetters = computed(() => lettersForName(form.recipientName))
+const timeZoneGroups = computed(() => getTimeZoneGroups(form.language))
 const activeLetterMeanings = computed(() => resolveGiftLetterMeanings(
   form.recipientName,
   letterOverrides.value,
@@ -527,7 +529,8 @@ async function createDraft() {
         theme: form.theme,
         typography: form.typography,
         introAnimation: form.introAnimation,
-        keepForever: canChoosePermanentRetention.value && keepForever.value,
+        keepForever: session.user.value?.role === 'super_admin'
+          || (canChoosePermanentRetention.value && keepForever.value),
         password: password.value,
         sections: buildSections(false)
       }
@@ -1050,10 +1053,13 @@ async function copyRecipientPassword() {
               <label class="field-label">Tutoiement ou vouvoiement
                 <select v-model="form.formality" class="field-control"><option value="informal">Tutoiement</option><option value="formal">Vouvoiement</option></select>
               </label>
-              <label class="field-label">Fuseau horaire
+              <label class="field-label">Fuseau horaire du site · passage à minuit
                 <select v-model="form.timezone" class="field-control">
-                  <option value="Europe/Paris">Paris — Europe centrale</option><option value="Africa/Porto-Novo">Porto-Novo — Bénin</option><option value="Africa/Abidjan">Abidjan — Côte d’Ivoire</option><option value="America/Montreal">Montréal — Canada</option><option value="America/New_York">New York — États-Unis</option><option value="UTC">UTC</option>
+                  <optgroup v-for="group in timeZoneGroups" :key="group.label" :label="group.label">
+                    <option v-for="timeZone in group.options" :key="timeZone.value" :value="timeZone.value">{{ timeZone.label }}</option>
+                  </optgroup>
                 </select>
+                <small class="field-help">Tous les fuseaux IANA sont proposés; le compte à rebours suivra celui-ci.</small>
               </label>
             </div>
           </template>
@@ -1136,8 +1142,8 @@ async function copyRecipientPassword() {
                           :min-height="110"
                           :max-characters="800"
                           compact
-                          @update:model-value="galleryCaptions[index] = $event"
                           :on-upload-image="createLocalInlineImage"
+                          @update:model-value="galleryCaptions[index] = $event"
                         />
                         <template #fallback><textarea v-model="galleryCaptions[index]" class="field-control" rows="4" :aria-label="`Légende de la photo ${index + 1}`" placeholder="Ajoutez une légende riche" /></template>
                       </ClientOnly>
@@ -1239,8 +1245,8 @@ async function copyRecipientPassword() {
                   :max-characters="1800"
                   required
                   :hint="activeContentEditor.description"
-                  @update:model-value="updateActiveSectionContent"
                   :on-upload-image="createLocalInlineImage"
+                  @update:model-value="updateActiveSectionContent"
                 />
                 <template #fallback><textarea class="field-control" rows="6" :value="sectionContent[activeContentEditor.slug] ?? ''" :aria-label="`Chapitre ${activeContentEditor.title}`" required @input="updateActiveSectionTextarea" /></template>
               </ClientOnly>
@@ -1322,8 +1328,8 @@ async function copyRecipientPassword() {
                     :min-height="130"
                     :max-characters="6000"
                     compact
-                    @update:model-value="updateTravelStop(index, { html: $event })"
                     :on-upload-image="createLocalInlineImage"
+                    @update:model-value="updateTravelStop(index, { html: $event })"
                   />
                   <template #fallback><textarea :value="stop.html" class="field-control" rows="5" :aria-label="`Récit de l’étape ${index + 1}`" @input="updateTravelStop(index, { html: ($event.target as HTMLTextAreaElement).value })" /></template>
                 </ClientOnly>
@@ -1444,8 +1450,16 @@ async function copyRecipientPassword() {
                 <div v-if="form.sectionSlugs.includes('jeux')"><dt>Activités</dt><dd>{{ gameSettings.enabledGames.length }} sélectionnée{{ gameSettings.enabledGames.length === 1 ? '' : 's' }}</dd></div>
               </dl>
               <label v-if="canChoosePermanentRetention" class="lifetime-choice">
-                <input v-model="keepForever" type="checkbox" :disabled="Boolean(createdDraft)">
-                <span><strong>Conserver ce site à vie</strong><small>Cette décision est appliquée lors de la création et ne peut pas être modifiée ensuite.</small></span>
+                <input
+                  type="checkbox"
+                  :checked="session.user.value?.role === 'super_admin' || keepForever"
+                  :disabled="session.user.value?.role === 'super_admin' || Boolean(createdDraft)"
+                  @change="keepForever = ($event.target as HTMLInputElement).checked"
+                >
+                <span>
+                  <strong>{{ session.user.value?.role === 'super_admin' ? 'Conservation à vie activée automatiquement' : 'Conserver ce site à vie' }}</strong>
+                  <small>{{ session.user.value?.role === 'super_admin' ? 'Tous les sites créés par le super-administrateur sont conservés sans échéance.' : 'Cette décision est appliquée lors de la création et ne peut pas être modifiée ensuite.' }}</small>
+                </span>
               </label>
               <p v-else class="retention-note">Le site sera conservé 30 jours. Vous pourrez le prolonger depuis le tableau de bord avant son échéance.</p>
             </div>

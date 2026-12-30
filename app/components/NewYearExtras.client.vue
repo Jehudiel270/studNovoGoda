@@ -7,6 +7,7 @@ import {
   type NewYearExtraCategory,
   type NewYearExtraId
 } from '~~/shared/new-year-extras'
+import { getTimeZoneGroups } from '#shared/time-zones'
 
 const props = defineProps<{
   cfg: NewYearSettings
@@ -15,11 +16,14 @@ const props = defineProps<{
   year: number
   code: string
   language: string
+  timezone: string
   show: boolean
   color: string
   themeStyles: Record<string, string>
+  presentation?: 'dialog' | 'page'
 }>()
 
+const presentation = computed(() => props.presentation ?? 'dialog')
 const emit = defineEmits<{
   burst: [x: number, y: number]
   chime: [freq: number]
@@ -46,7 +50,45 @@ const categories = computed(() => {
     .map(group => ({ ...group, activities: activities.value.filter(activity => activity.category === group.id) }))
     .filter(group => group.activities.length)
 })
+const timeZoneSearch = ref('')
+const hourFormatter = computed(() => new Intl.NumberFormat(props.language, {
+  style: 'unit',
+  unit: 'hour',
+  unitDisplay: 'narrow'
+}))
+const zoneTargets = computed(() => getTimeZoneGroups(props.language).map(group => ({
+  region: group.label,
+  zones: group.options.map(zone => ({
+    zone: zone.value,
+    target: midnightIn(props.cfg.date, zone.value)
+  }))
+})))
 
+const search = ref('')
+const activeCategory = ref<NewYearExtraCategory | 'all'>('all')
+const filteredActivities = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return activities.value.filter((activity) => {
+    const matchesCategory = activeCategory.value === 'all' || activity.category === activeCategory.value
+    const category = categories.value.find(item => item.id === activity.category)
+    const searchable = `${activity.label} ${category?.label ?? ''}`.toLowerCase()
+    return matchesCategory && (!query || searchable.includes(query))
+  })
+})
+const pageFilterGroups = computed(() => [{
+  id: 'category',
+  label: copy.value.catalog.filtersLabel,
+  active: activeCategory.value,
+  filters: [
+    { id: 'all', label: copy.value.catalog.all, icon: 'i-lucide-orbit', count: activities.value.length },
+    ...categories.value.map(category => ({
+      id: category.id,
+      label: category.label,
+      icon: category.id === 'memories' ? 'i-lucide-book-heart' : category.id === 'games' ? 'i-lucide-gamepad-2' : 'i-lucide-sparkles',
+      count: category.activities.length
+    }))
+  ]
+}])
 const selectedActivity = computed(() => activities.value.find(activity => activity.id === tab.value))
 const selectedDescription = computed(() => {
   const activity = selectedActivity.value
@@ -66,23 +108,24 @@ const note = reactive({ author: '', message: '' })
 const status = ref('')
 const isLoading = ref(false)
 const now = ref(Date.now())
+const midnightPassed = computed(() => now.value >= midnightIn(props.cfg.date, props.timezone))
+const fireworksActivity = computed(() => activities.value.find(activity => activity.id === 'fireworks'))
+const zoneRows = computed(() => {
+  const query = timeZoneSearch.value.trim().toLowerCase()
+  return zoneTargets.value.flatMap(group => group.zones.map(({ zone, target }) => {
+    const hours = Math.ceil((target - now.value) / 36e5)
+    const name = zone.split('/').at(-1)?.replaceAll('_', ' ') ?? zone
+    return {
+      zone,
+      region: group.region,
+      name,
+      remaining: hours > 0 ? hourFormatter.value.format(hours) : greeting.value
+    }
+  })).filter(row => !query || `${row.name} ${row.zone} ${row.region}`.toLowerCase().includes(query))
+})
 const language = computed(() => props.language.split('-')[0]!)
 const greeting = computed(() => newYearGreetings[language.value] ?? newYearGreetings.en!)
 const guestbookUrl = `/api/public/sites/${encodeURIComponent(props.code)}/guestbook`
-const zones = [
-  'Pacific/Auckland', 'Asia/Tokyo', 'Asia/Kolkata', 'Europe/Moscow', 'Europe/Berlin',
-  'Africa/Porto-Novo', 'America/Sao_Paulo', 'America/New_York', 'America/Los_Angeles'
-]
-const zoneRows = computed(() => zones.map(zone => {
-  const hours = Math.ceil((midnightIn(props.cfg.date, zone) - now.value) / 36e5)
-  return {
-    zone,
-    name: zone.split('/')[1]!.replaceAll('_', ' '),
-    remaining: hours > 0
-      ? new Intl.NumberFormat(props.language, { style: 'unit', unit: 'hour' }).format(hours)
-      : greeting.value
-  }
-}))
 
 let clock: ReturnType<typeof setInterval> | undefined
 let spinTimeout: ReturnType<typeof setTimeout> | undefined
@@ -99,10 +142,25 @@ function close() {
   if (spinTimeout) clearTimeout(spinTimeout)
   if (toastTimeout) clearTimeout(toastTimeout)
   if (lanternTimeout) clearTimeout(lanternTimeout)
-  emit('pick')
+  if (presentation.value === 'dialog') emit('pick')
+}
+
+function selectPageFilter(groupId: string, filterId: string) {
+  if (groupId !== 'category') return
+  if (filterId === 'all') activeCategory.value = 'all'
+  else {
+    const category = categories.value.find(item => item.id === filterId)
+    if (category) activeCategory.value = category.id
+  }
+}
+
+function clearPageFilters() {
+  search.value = ''
+  activeCategory.value = 'all'
 }
 
 function onDialogKeydown(event: KeyboardEvent) {
+  if (presentation.value !== 'dialog') return
   if (event.key === 'Escape') {
     event.preventDefault()
     if (tab.value) tab.value = ''
@@ -137,6 +195,10 @@ function choose(activity: NewYearExtraActivity) {
 
   tab.value = activity.id
   if (activity.id === 'guestbook') void loadGuestbook()
+}
+
+function replayFireworks() {
+  if (fireworksActivity.value) choose(fireworksActivity.value)
 }
 
 async function loadGuestbook() {
@@ -262,6 +324,7 @@ watch(() => props.show, async (isVisible) => {
     previousFocus = null
     return
   }
+  if (presentation.value !== 'dialog') return
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   await nextTick()
   document.getElementById('new-year-activities-close')?.focus()
@@ -292,22 +355,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="presentation === 'page'">
     <section
       v-if="show"
       id="new-year-activities"
-      class="ny-activities-backdrop"
+      :class="['ny-activities-backdrop', { 'ny-activities-backdrop--page': presentation === 'page' }]"
       :style="{ ...themeStyles, '--ny-accent': color }"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-year-activities-title"
-      aria-describedby="new-year-activities-intro"
+      :role="presentation === 'dialog' ? 'dialog' : undefined"
+      :aria-modal="presentation === 'dialog' ? 'true' : undefined"
+      :aria-labelledby="presentation === 'dialog' ? 'new-year-activities-title' : undefined"
+      :aria-describedby="presentation === 'dialog' ? 'new-year-activities-intro' : undefined"
       dir="auto"
-      @keydown="onDialogKeydown"
-      @click.self="close"
+      @keydown="presentation === 'dialog' ? onDialogKeydown($event) : undefined"
+      @click.self="presentation === 'dialog' && close()"
     >
-      <div class="ny-activities">
-      <header class="ny-activities__header">
+      <div :class="['ny-activities', { 'ny-activities--page': presentation === 'page' }]">
+      <header v-if="presentation === 'dialog' || selectedActivity" class="ny-activities__header">
         <div>
           <p class="ny-activities__eyebrow">{{ greeting }} · {{ year }}</p>
           <h2 id="new-year-activities-title">
@@ -328,6 +391,7 @@ onBeforeUnmount(() => {
             {{ copy.back }}
           </button>
           <button
+            v-if="presentation === 'dialog'"
             id="new-year-activities-close"
             type="button"
             class="ny-activities__close"
@@ -340,22 +404,49 @@ onBeforeUnmount(() => {
       </header>
 
       <div v-if="!selectedActivity" class="ny-activities__catalog">
-        <section
-          v-for="category in categories"
-          :key="category.id"
-          class="ny-activities__category"
-          :aria-label="category.label"
+        <GiftExperienceCatalog
+          v-if="presentation === 'page'"
+          v-model:search-value="search"
+          :eyebrow="`${greeting} · ${year}`"
+          :title="copy.title"
+          :description="copy.intro"
+          :search-label="copy.catalog.searchLabel"
+          :search-placeholder="copy.catalog.searchPlaceholder"
+          :filter-groups="pageFilterGroups"
+          :result-count="filteredActivities.length"
+          :result-text="copy.catalog.resultCount(filteredActivities.length)"
+          :empty-text="activities.length ? copy.catalog.noResults : copy.empty"
+          :clear-filters-text="copy.catalog.clearFilters"
+          @filter="selectPageFilter"
+          @clear-filters="clearPageFilters"
         >
-          <header>
-            <h3>{{ category.label }}</h3>
-            <p>{{ category.description }}</p>
-          </header>
-          <div class="ny-activities__grid">
+          <template #leading>
+            <aside class="ny-midnight-notice">
+              <UIcon name="i-lucide-party-popper" aria-hidden="true" />
+              <p>{{ copy.catalog.midnightNotice(cfg.fireworks, midnightPassed) }}</p>
+              <button
+                v-if="fireworksActivity"
+                type="button"
+                @click="replayFireworks"
+              >
+                <UIcon name="i-lucide-play" aria-hidden="true" />
+                {{ midnightPassed ? copy.catalog.replayFireworks : copy.catalog.previewFireworks }}
+              </button>
+            </aside>
+          </template>
+          <TransitionGroup
+            name="ny-page-card"
+            tag="section"
+            appear
+            :aria-label="copy.title"
+            class="ny-activities__grid"
+          >
             <button
-              v-for="activity in category.activities"
+              v-for="(activity, index) in filteredActivities"
               :key="activity.id"
               type="button"
               class="ny-activity"
+              :style="{ '--ny-card-delay': `${Math.min(index * 38, 304)}ms` }"
               @click="choose(activity)"
             >
               <span class="ny-activity__icon" aria-hidden="true">
@@ -367,8 +458,39 @@ onBeforeUnmount(() => {
               </span>
               <UIcon class="ny-activity__arrow" name="i-lucide-arrow-up-right" aria-hidden="true" />
             </button>
-          </div>
-        </section>
+          </TransitionGroup>
+        </GiftExperienceCatalog>
+        <template v-else>
+          <section
+            v-for="category in categories"
+            :key="category.id"
+            class="ny-activities__category"
+            :aria-label="category.label"
+          >
+            <header>
+              <h3>{{ category.label }}</h3>
+              <p>{{ category.description }}</p>
+            </header>
+            <div class="ny-activities__grid">
+              <button
+                v-for="activity in category.activities"
+                :key="activity.id"
+                type="button"
+                class="ny-activity"
+                @click="choose(activity)"
+              >
+                <span class="ny-activity__icon" aria-hidden="true">
+                  <UIcon :name="activity.icon" />
+                </span>
+                <span class="ny-activity__copy">
+                  <strong>{{ activity.label }}</strong>
+                  <span>{{ copy.play }}</span>
+                </span>
+                <UIcon class="ny-activity__arrow" name="i-lucide-arrow-up-right" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+        </template>
       </div>
 
       <section v-else class="ny-activity-detail" :aria-label="selectedActivity?.label ?? copy.title">
@@ -403,12 +525,20 @@ onBeforeUnmount(() => {
           <p v-if="status" role="status" aria-live="polite">{{ status }}</p>
         </template>
 
-        <ul v-else-if="tab === 'cities'" class="ny-city-list">
-          <li v-for="city in zoneRows" :key="city.zone">
-            <span>{{ city.name }}</span>
-            <strong>{{ city.remaining }}</strong>
-          </li>
-        </ul>
+        <template v-else-if="tab === 'cities'">
+          <label class="ny-city-search">
+            <UIcon name="i-lucide-search" aria-hidden="true" />
+            <span class="sr-only">{{ copy.catalog.timeZoneSearchLabel }}</span>
+            <input v-model="timeZoneSearch" type="search" :placeholder="copy.catalog.timeZoneSearchPlaceholder">
+          </label>
+          <p v-if="!zoneRows.length" class="ny-city-list__empty">{{ copy.catalog.noTimeZones }}</p>
+          <ul v-else class="ny-city-list">
+            <li v-for="city in zoneRows" :key="city.zone">
+              <span class="ny-city-list__location"><strong>{{ city.name }}</strong><small>{{ city.region }} · {{ city.zone }}</small></span>
+              <strong>{{ city.remaining }}</strong>
+            </li>
+          </ul>
+        </template>
 
         <template v-else-if="tab === 'fortune'">
           <button type="button" class="ny-activity-action" @click="fortune = random(lines(cfg.fortunes)); emit('chime', 880)">
@@ -507,8 +637,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ny-activities-backdrop{position:fixed;inset:0;z-index:84;display:grid;place-items:center;padding:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left));background:rgba(7,12,23,.68);backdrop-filter:blur(12px);color:var(--theme-heading,#f8f7ff)}
+.ny-activities-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left));background:rgba(7,12,23,.68);backdrop-filter:blur(12px);color:var(--theme-heading,#f8f7ff)}
+.ny-activities-backdrop--page{position:relative;inset:auto;z-index:1;display:block;min-height:0;padding:0;background:transparent;backdrop-filter:none}
 .ny-activities{display:grid;width:min(100%,68rem);max-height:min(92dvh,54rem);grid-template-rows:auto minmax(0,1fr);overflow:hidden;border:1px solid color-mix(in srgb,var(--ny-accent) 35%,transparent);border-radius:1.4rem;background:var(--theme-panel-solid,#101827);box-shadow:0 2rem 6rem rgba(0,0,0,.35)}
+.ny-activities--page{width:min(100%,78rem);height:auto;max-height:none;grid-template-rows:auto;margin:0 auto;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
 .ny-activities__header{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:clamp(1.1rem,3vw,2rem);border-bottom:1px solid var(--line,color-mix(in srgb,var(--ny-accent) 24%,transparent));background:linear-gradient(120deg,color-mix(in srgb,var(--ny-accent) 10%,transparent),transparent 65%)}
 .ny-activities__header h2{margin:.25rem 0;color:var(--theme-heading,#f8f7ff);font-size:clamp(1.35rem,3vw,2rem);font-weight:700;line-height:1.2}
 .ny-activities__header p{max-width:48rem;margin:.4rem 0 0;color:var(--theme-muted-text,#bac3d2);font-size:.9rem;line-height:1.6}
@@ -518,6 +650,13 @@ onBeforeUnmount(() => {
 .ny-activities__close{width:2.75rem;padding:.55rem}
 .ny-activities__close:hover,.ny-activities__back:hover{border-color:var(--ny-accent);background:color-mix(in srgb,var(--ny-accent) 16%,var(--theme-panel-solid,#101827))}
 .ny-activities__catalog,.ny-activity-detail{display:grid;align-content:start;gap:1.5rem;overflow:auto;padding:clamp(1rem,3vw,2rem);overscroll-behavior:contain;scrollbar-color:var(--ny-accent) transparent;scrollbar-width:thin}
+.ny-activities--page .ny-activities__catalog{gap:0;overflow:visible;padding:0;overscroll-behavior:auto}
+.ny-activities--page .ny-activity-detail{overflow:visible;padding:1.25rem 0;overscroll-behavior:auto}
+.ny-midnight-notice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.7rem;margin-bottom:.65rem;padding:.8rem;border:1px solid color-mix(in srgb,var(--ny-accent) 32%,transparent);border-radius:.85rem;background:color-mix(in srgb,var(--ny-accent) 8%,var(--gift-background,#101827))}
+.ny-midnight-notice> :deep(svg){width:1.1rem;height:1.1rem;color:var(--ny-accent)}
+.ny-midnight-notice p{margin:0;color:var(--theme-heading,#f8f7ff);font-size:.72rem;line-height:1.5}
+.ny-midnight-notice button{display:inline-flex;min-height:2.5rem;align-items:center;justify-content:center;gap:.4rem;padding:.45rem .7rem;border:1px solid color-mix(in srgb,var(--ny-accent) 42%,transparent);border-radius:.65rem;background:color-mix(in srgb,var(--ny-accent) 14%,var(--theme-panel-solid,#101827));color:var(--theme-heading,#f8f7ff);font:inherit;font-size:.61rem;font-weight:700;cursor:pointer}
+.ny-midnight-notice button :deep(svg){width:.8rem}
 .ny-activities__catalog::-webkit-scrollbar,.ny-activity-detail::-webkit-scrollbar{width:10px;height:10px}
 .ny-activities__catalog::-webkit-scrollbar-track,.ny-activity-detail::-webkit-scrollbar-track{background:transparent}
 .ny-activities__catalog::-webkit-scrollbar-thumb,.ny-activity-detail::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:999px;background:var(--ny-accent);background-clip:padding-box}
@@ -549,8 +688,16 @@ onBeforeUnmount(() => {
 .ny-activity-action{display:inline-flex;min-height:2.9rem;align-items:center;justify-content:center;gap:.55rem;padding:.7rem 1rem;border:1px solid color-mix(in srgb,var(--ny-accent) 50%,transparent);border-radius:.8rem;background:var(--ny-accent);color:var(--theme-panel-solid,#101827);font:inherit;font-weight:750;cursor:pointer}
 .ny-activity-action:disabled{cursor:not-allowed;opacity:.55}
 .ny-activity-detail__empty,.ny-activity-detail>[role=status]{max-width:38rem;margin:.3rem auto;color:var(--theme-muted-text,#bac3d2);font-size:.85rem;line-height:1.6}
-.ny-city-list{display:grid;gap:.45rem;padding:0;list-style:none;text-align:start}
+.ny-city-list{display:grid;max-height:min(58dvh,36rem);gap:.45rem;overflow:auto;padding:0;list-style:none;text-align:start}
+.ny-city-search{display:flex;align-items:center;gap:.55rem;padding:.55rem .7rem;border:1px solid var(--line,color-mix(in srgb,var(--ny-accent) 26%,transparent));border-radius:.65rem;background:var(--theme-panel-solid,#101827);color:var(--ny-accent)}
+.ny-city-search :deep(svg){width:.9rem;flex:none}
+.ny-city-search input{width:100%;min-width:0;min-height:2.2rem;border:0;outline:0;background:transparent;color:var(--theme-heading,#f8f7ff);font:inherit;font-size:.72rem}
+.ny-city-search input::placeholder{color:var(--theme-muted-text,#bac3d2)}
 .ny-city-list li{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem .85rem;border:1px solid var(--line,color-mix(in srgb,var(--ny-accent) 20%,transparent));border-radius:.65rem}
+.ny-city-list__location{display:grid;gap:.2rem;min-width:0}
+.ny-city-list__location strong{font-size:.77rem}
+.ny-city-list__location small{overflow-wrap:anywhere;color:var(--theme-muted-text,#bac3d2);font-size:.55rem}
+.ny-city-list__empty{color:var(--theme-muted-text,#bac3d2);font-size:.74rem}
 .ny-city-list strong{color:var(--ny-accent);font-size:.85rem}
 .ny-activity-result{max-width:38rem;margin:.4rem auto;padding:1rem 1.2rem;border:1px solid color-mix(in srgb,var(--ny-accent) 30%,transparent);border-radius:.8rem;background:color-mix(in srgb,var(--ny-accent) 9%,transparent);color:var(--theme-heading,#f8f7ff);font-size:1.05rem;font-weight:650}
 .ny-wheel{display:grid;width:min(50vw,13rem);aspect-ratio:1;place-items:center;border:6px solid color-mix(in srgb,var(--ny-accent) 55%,transparent);border-radius:50%;background:conic-gradient(color-mix(in srgb,var(--ny-accent) 24%,var(--theme-panel-solid,#101827)) 0 16.6%,var(--theme-panel-solid,#101827) 16.6% 33.2%,color-mix(in srgb,var(--ny-accent) 24%,var(--theme-panel-solid,#101827)) 33.2% 49.8%,var(--theme-panel-solid,#101827) 49.8% 66.4%,color-mix(in srgb,var(--ny-accent) 24%,var(--theme-panel-solid,#101827)) 66.4% 83%,var(--theme-panel-solid,#101827) 83%);color:var(--ny-accent);transition:transform 2s cubic-bezier(.1,.7,.1,1)}
@@ -570,7 +717,11 @@ onBeforeUnmount(() => {
 .ny-gift-box :deep(svg){width:1.65rem;height:1.65rem;color:var(--ny-accent)}
 .ny-gift-box span{font-size:.72rem}
 .ny-gift-box:disabled{cursor:default}
+.ny-page-card-enter-active,.ny-page-card-leave-active,.ny-page-card-move{transition:opacity 320ms ease,transform 420ms cubic-bezier(.22,1,.36,1)}
+.ny-page-card-enter-active{transition-delay:var(--ny-card-delay,0ms)}
+.ny-page-card-enter-from,.ny-page-card-leave-to{transform:translateY(12px) scale(.98);opacity:0}
+.ny-page-card-leave-active{position:absolute}
 @keyframes ny-lantern-rise{to{transform:translateY(-30vh) scale(.65);opacity:0}}
-@media(max-width:600px){.ny-activities-backdrop{padding:0}.ny-activities{width:100%;height:100dvh;max-height:100dvh;border-radius:0}.ny-activities__header{padding:calc(.9rem + env(safe-area-inset-top)) .9rem .9rem}.ny-activities__header p{font-size:.78rem}.ny-activities__back{width:2.75rem;padding:.55rem;font-size:0}.ny-activities__back :deep(svg){width:1rem;height:1rem}.ny-activities__catalog,.ny-activity-detail{gap:1.2rem;padding:1rem .9rem calc(1rem + env(safe-area-inset-bottom))}.ny-activities__grid{grid-template-columns:1fr}.ny-activity{min-height:4rem}.ny-city-list li{align-items:flex-start;flex-direction:column;gap:.25rem}}
-@media(prefers-reduced-motion:reduce){.ny-activity,.ny-wheel,.ny-lantern{transition:none;animation:none}}
+@media(max-width:600px){.ny-activities-backdrop{padding:0}.ny-activities{width:100%;height:100dvh;max-height:100dvh;border-radius:0}.ny-activities__header{padding:calc(.9rem + env(safe-area-inset-top)) .9rem .9rem}.ny-activities__header p{font-size:.78rem}.ny-activities__back{width:2.75rem;padding:.55rem;font-size:0}.ny-activities__back :deep(svg){width:1rem;height:1rem}.ny-activities__catalog,.ny-activity-detail{gap:1.2rem;padding:1rem .9rem calc(1rem + env(safe-area-inset-bottom))}.ny-activities__grid{grid-template-columns:1fr}.ny-activity{min-height:4rem}.ny-city-list li{align-items:flex-start;flex-direction:column;gap:.25rem}.ny-midnight-notice{grid-template-columns:auto minmax(0,1fr)}.ny-midnight-notice button{grid-column:2;justify-self:start}}
+@media(prefers-reduced-motion:reduce){.ny-activity,.ny-wheel,.ny-lantern,.ny-page-card-enter-active,.ny-page-card-leave-active,.ny-page-card-move{transition:none;animation:none}}
 </style>

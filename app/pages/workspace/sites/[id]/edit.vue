@@ -18,6 +18,7 @@ import {
 } from '#shared/gift-navigation'
 import { normalizeGiftTravelStops, type GiftTravelStop, type PublicGiftTravelStop } from '#shared/travel-experience'
 import { validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
+import { getTimeZoneGroups } from '#shared/time-zones'
 import { apiStatusMessage } from '~/utils/api-status-message'
 import { publicSiteUrl } from '~/utils/site-url'
 import {
@@ -175,6 +176,14 @@ const saved = ref(false)
 const urlCopied = ref(false)
 
 const sections = computed(() => site.value?.sections ?? [])
+const timeZoneGroups = computed(() => {
+  const groups = getTimeZoneGroups(site.value?.language ?? 'fr')
+  const currentTimeZone = site.value?.timezone
+  if (currentTimeZone && !groups.some(group => group.options.some(option => option.value === currentTimeZone))) {
+    groups.push({ label: 'Autre (fuseau conservé)', options: [{ value: currentTimeZone, label: currentTimeZone }] })
+  }
+  return groups
+})
 const editableChapterChoices = [
   { slug: 'souvenirs', kind: 'memories', title: 'Souvenirs' },
   { slug: 'galerie', kind: 'gallery', title: 'Galerie' },
@@ -1101,6 +1110,14 @@ async function loadLetterDefaults() {
             </label>
             <label class="field-label"><span>Langue <span class="required-mark" aria-label="Obligatoire">*</span></span>
               <select v-model="site.language" class="field-control" required><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="pl">Polski</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="zh">简体中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="sw">Kiswahili</option></select>
+            </label>
+            <label class="field-label">Fuseau horaire du site · passage à minuit
+              <select v-model="site.timezone" class="field-control" required>
+                <optgroup v-for="group in timeZoneGroups" :key="group.label" :label="group.label">
+                  <option v-for="timeZone in group.options" :key="timeZone.value" :value="timeZone.value">{{ timeZone.label }}</option>
+                </optgroup>
+              </select>
+              <small class="field-help">Le compte à rebours et l’événement de minuit suivent ce fuseau horaire.</small>
             </label>
             <label class="field-label"><span>Ton <span class="required-mark" aria-label="Obligatoire">*</span></span>
               <select v-model="site.tone" class="field-control" required><option value="warm">Chaleureux</option><option value="playful">Complice et léger</option><option value="poetic">Poétique</option><option value="formal">Élégant et sobre</option></select>

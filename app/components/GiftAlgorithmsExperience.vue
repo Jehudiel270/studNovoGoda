@@ -43,6 +43,30 @@ const renderTypes: Array<{ id: RenderFilter, key: PublicExperienceCopyKey, icon:
   { id: 'texte', key: 'text', icon: 'i-lucide-type' },
   { id: 'image', key: 'images', icon: 'i-lucide-image' }
 ]
+const catalogFilterGroups = computed(() => [
+  {
+    id: 'category',
+    label: t('algorithmCategories'),
+    active: activeCategory.value,
+    filters: categories.value.map(category => ({
+      id: category.id,
+      label: t(category.key),
+      icon: category.icon,
+      count: category.count
+    }))
+  },
+  {
+    id: 'render-type',
+    label: t('renderTypes'),
+    active: activeType.value,
+    filters: renderTypes.map(type => ({
+      id: type.id,
+      label: t(type.key),
+      icon: type.icon,
+      ...(type.id === 'all' ? { count: algos.length } : {})
+    }))
+  }
+])
 const filteredAlgorithms = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('fr')
   return algos.filter((algorithm) => {
@@ -78,6 +102,22 @@ function renderIcon(type: AlgoRenderType) {
 function renderLabel(type: AlgoRenderType) {
   const item = renderTypes.find(item => item.id === type)
   return item ? t(item.key) : type
+}
+
+function selectCatalogFilter(groupId: string, filterId: string) {
+  if (groupId === 'category') {
+    const category = categories.value.find(item => item.id === filterId)
+    if (category) activeCategory.value = category.id
+  } else if (groupId === 'render-type') {
+    const type = renderTypes.find(item => item.id === filterId)
+    if (type) activeType.value = type.id
+  }
+}
+
+function resetCatalogFilters() {
+  search.value = ''
+  activeType.value = 'all'
+  activeCategory.value = 'all'
 }
 
 function selectAlgorithm(id?: GiftAlgorithmId) {
@@ -150,96 +190,55 @@ function formatResultValue(value: unknown) {
 <template>
   <section class="gift-algorithms" :aria-label="t('algorithms')">
     <template v-if="!selectedAlgorithm">
-      <header class="gift-algorithms__intro">
-        <NuxtLink :to="siteHome" class="gift-algorithms__back"><UIcon name="i-lucide-arrow-left" />{{ t('backToSite') }}</NuxtLink>
-        <p class="gift-algorithms__eyebrow">{{ t('algorithmCollection', algos.length) }}</p>
-        <h2>{{ t('algorithms') }}</h2>
-        <p>{{ t('exploreAlgorithms') }}</p>
-      </header>
-
-      <section class="gift-algorithms__filters-area" :aria-label="t('browseAlgorithms')">
-        <label class="gift-algorithms__search">
-          <UIcon name="i-lucide-search" aria-hidden="true" />
-          <span class="sr-only">{{ t('searchAlgorithm') }}</span>
-          <input v-model="search" type="search" :placeholder="t('searchAlgorithmPlaceholder')">
-        </label>
-
-        <div class="gift-algorithms__filters" role="group" :aria-label="t('algorithmCategories')">
-          <button
-            v-for="category in categories"
-            :key="category.id"
-            type="button"
-            :aria-pressed="activeCategory === category.id"
-            :class="{ 'is-active': activeCategory === category.id }"
-            @click="activeCategory = category.id"
-          >
-            <UIcon :name="category.icon" aria-hidden="true" />
-            {{ t(category.key) }}
-            <span>{{ category.count }}</span>
-          </button>
-        </div>
-
-        <div class="gift-algorithms__filters" role="group" :aria-label="t('renderTypes')">
-          <button
-            v-for="type in renderTypes"
-            :key="type.id"
-            type="button"
-            :aria-pressed="activeType === type.id"
-            :class="{ 'is-active': activeType === type.id }"
-            @click="activeType = type.id"
-          >
-            <UIcon :name="type.icon" aria-hidden="true" />
-            {{ t(type.key) }}
-            <span v-if="type.id === 'all'">{{ algos.length }}</span>
-          </button>
-        </div>
-      </section>
-
-      <Transition name="algo-result" mode="out-in">
-        <p :key="filteredAlgorithms.length" class="gift-algorithms__count" aria-live="polite">
-          {{ t('algorithmResults', filteredAlgorithms.length) }}
-        </p>
-      </Transition>
-
-      <TransitionGroup
-        v-if="filteredAlgorithms.length"
-        name="algo-list"
-        tag="section"
-        appear
-        :aria-label="t('availableAlgorithms')"
-        class="gift-algorithms__grid"
+      <GiftExperienceCatalog
+        v-model:search-value="search"
+        :eyebrow="t('algorithmCollection', algos.length)"
+        :title="t('algorithms')"
+        :description="t('exploreAlgorithms')"
+        :search-label="t('searchAlgorithm')"
+        :search-placeholder="t('searchAlgorithmPlaceholder')"
+        :filter-groups="catalogFilterGroups"
+        :result-count="filteredAlgorithms.length"
+        :result-text="t('algorithmResults', filteredAlgorithms.length)"
+        :empty-text="t('emptyAlgorithms')"
+        :clear-filters-text="t('clearFilters')"
+        @filter="selectCatalogFilter"
+        @clear-filters="resetCatalogFilters"
       >
-        <NuxtLink
-          v-for="(algorithm, index) in filteredAlgorithms"
-          :key="algorithm.id"
-          :to="{ path: route.path, query: { ...route.query, algo: algorithm.id } }"
-          :prefetch-on="{ visibility: false, interaction: true }"
-          :style="{ '--algo-enter-delay': `${Math.min(index * 42, 336)}ms` }"
-          class="gift-algorithms__card"
+        <template #leading>
+          <NuxtLink :to="siteHome" class="gift-algorithms__back"><UIcon name="i-lucide-arrow-left" />{{ t('backToSite') }}</NuxtLink>
+        </template>
+        <TransitionGroup
+          name="algo-list"
+          tag="section"
+          appear
+          :aria-label="t('availableAlgorithms')"
+          class="gift-algorithms__grid"
         >
-          <span class="gift-algorithms__card-top">
-            <span class="gift-algorithms__icon"><UIcon :name="renderIcon(algorithm.renderType)" /></span>
-            <span class="gift-algorithms__index">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="gift-algorithms__type">{{ renderLabel(algorithm.renderType) }}</span>
-          </span>
-          <strong>{{ algorithm.title }}</strong>
-          <span class="gift-algorithms__description">{{ algorithm.description }}</span>
-          <span class="gift-algorithms__card-bottom">
-            <span class="gift-algorithms__tags">
-              <span v-for="tag in algorithm.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+          <NuxtLink
+            v-for="(algorithm, index) in filteredAlgorithms"
+            :key="algorithm.id"
+            :to="{ path: route.path, query: { ...route.query, algo: algorithm.id } }"
+            :prefetch-on="{ visibility: false, interaction: true }"
+            :style="{ '--algo-enter-delay': `${Math.min(index * 42, 336)}ms` }"
+            class="gift-algorithms__card"
+          >
+            <span class="gift-algorithms__card-top">
+              <span class="gift-algorithms__icon"><UIcon :name="renderIcon(algorithm.renderType)" /></span>
+              <span class="gift-algorithms__index">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="gift-algorithms__type">{{ renderLabel(algorithm.renderType) }}</span>
             </span>
-            <UIcon name="i-lucide-arrow-up-right" />
-          </span>
-        </NuxtLink>
-      </TransitionGroup>
-
-      <Transition v-else name="algo-result" appear>
-        <div class="gift-algorithms__empty" role="status">
-          <UIcon name="i-lucide-search-x" />
-          <p>{{ t('emptyAlgorithms') }}</p>
-          <button type="button" @click="search = ''; activeType = 'all'; activeCategory = 'all'">{{ t('clearFilters') }}</button>
-        </div>
-      </Transition>
+            <strong>{{ algorithm.title }}</strong>
+            <span class="gift-algorithms__description">{{ algorithm.description }}</span>
+            <span class="gift-algorithms__card-bottom">
+              <span class="gift-algorithms__tags">
+                <span v-for="tag in algorithm.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+              </span>
+              <UIcon name="i-lucide-arrow-up-right" />
+            </span>
+          </NuxtLink>
+        </TransitionGroup>
+      </GiftExperienceCatalog>
     </template>
 
     <template v-else>

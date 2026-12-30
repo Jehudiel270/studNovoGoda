@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { midnightIn, normalizeNewYear, newYearGreetings } from '~~/shared/new-year'
 import { getNewYearExtrasCopy, type NewYearExtraId } from '~~/shared/new-year-extras'
-const props = defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[], externalAction?: NewYearExtraId | '' }>()
+const props = withDefaults(defineProps<{ name: string, language: string, color?: string, themeStyles?: Record<string, string>, code: string, settings?: unknown, timezone: string, photos: string[], externalAction?: NewYearExtraId | '', catalogButton?: boolean }>(), { catalogButton: true })
 const emit = defineEmits<{ midnight: [] }>()
 const cfg = reactive(normalizeNewYear(props.settings))
 watch(() => props.settings, settings => Object.assign(cfg, normalizeNewYear(settings)))
@@ -10,16 +10,17 @@ const greet = computed(() => newYearGreetings[lang.value] ?? newYearGreetings.en
 const activitiesCopy = computed(() => getNewYearExtrasCopy(props.language))
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const weak = (navigator.hardwareConcurrency || 4) <= 4
-const target = midnightIn(cfg.date, props.timezone)
-const year = Number(cfg.date.slice(0, 4))
+const now = ref(Date.now())
+const target = computed(() => midnightIn(cfg.date, props.timezone))
+const year = computed(() => Number(cfg.date.slice(0, 4)))
 const accent = cfg.accent || props.color || '#f2c96d'
 const publicThemeStyles = computed(() => ({ ...props.themeStyles, '--ny-accent': accent }))
 const zoom = ref('')
 const rows = computed(() => { const p = [...props.photos]; const out: string[][] = []; for (let n = 1; p.length && n <= 6; n++) out.push(p.splice(0, n)); return out })
 const sealed = ref(false)
-const opensAt = midnightIn(`${year}-12-31`, props.timezone)
-const opensLabel = new Intl.DateTimeFormat(props.language, { dateStyle: 'long' }).format(opensAt)
-const left = ref(Math.max(0, target - Date.now()))
+const opensAt = computed(() => midnightIn(`${year.value}-12-31`, props.timezone))
+const opensLabel = computed(() => new Intl.DateTimeFormat(props.language, { dateStyle: 'long' }).format(opensAt.value))
+const left = computed(() => Math.max(0, target.value - now.value))
 const countdown = computed(() => (['day', 'hour', 'minute', 'second'] as const).map((unit, i) => {
   const v = Math.floor(left.value / [864e5, 36e5, 6e4, 1e3][i]!) % [999, 24, 60, 60][i]!
   return new Intl.NumberFormat(props.language, { style: 'unit', unit, unitDisplay: 'narrow' }).format(v)
@@ -27,6 +28,7 @@ const countdown = computed(() => (['day', 'hour', 'minute', 'second'] as const).
 const sky = ref<HTMLCanvasElement>()
 const stage = ref<HTMLCanvasElement>()
 const menu = ref(false)
+watch(() => props.catalogButton, enabled => { if (!enabled) menu.value = false })
 const mode = ref<'' | 'game' | 'frost' | 'capsule' | 'globe' | 'tree' | 'garland' | 'village'>('')
 const score = ref(0)
 const activityMessage = ref('')
@@ -146,8 +148,8 @@ function card() {
   for (let i = 0; i < 300; i++) { x.fillStyle = colors[i % 4]!; x.beginPath(); x.arc(Math.random() * 1080, Math.random() * 1920, Math.random() * 5, 0, 7); x.fill() }
   x.textAlign = 'center'; x.fillStyle = '#fff'
   x.font = 'bold 90px sans-serif'; x.fillText(greet.value, 540, 800, 960)
-  x.font = 'bold 130px sans-serif'; x.fillStyle = colors[0]!; x.fillText(props.name, 540, 1000, 960); x.fillText(String(year), 540, 1180)
-  Object.assign(document.createElement('a'), { href: c.toDataURL(), download: `${year}.png` }).click()
+  x.font = 'bold 130px sans-serif'; x.fillStyle = colors[0]!; x.fillText(props.name, 540, 1000, 960); x.fillText(String(year.value), 540, 1180)
+  Object.assign(document.createElement('a'), { href: c.toDataURL(), download: `${year.value}.png` }).click()
   setActivityMessage('La carte a été téléchargée.')
 }
 async function share() {
@@ -179,7 +181,7 @@ function openCapsule() {
   capsuleMessage.value = ''
   try {
     capsule.value = localStorage.getItem(capsuleKey) ?? ''
-    sealed.value = Boolean(capsule.value) && Date.now() < opensAt
+    sealed.value = Boolean(capsule.value) && Date.now() < opensAt.value
   } catch (error) {
     console.error('Le navigateur ne permet pas d’ouvrir la capsule locale.', error)
     capsuleMessage.value = 'Le stockage local est indisponible sur cet appareil.'
@@ -238,7 +240,7 @@ onMounted(async () => {
   addEventListener('pointermove', move)
   timer = setInterval(() => {
     const before = left.value
-    left.value = Math.max(0, target - Date.now())
+    now.value = Date.now()
     if (before && !left.value) {
       if (cfg.fireworks) celebrate()
       emit('midnight')
@@ -258,6 +260,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
   <canvas ref="sky" class="ny-sky" aria-hidden="true" />
   <button
+    v-if="catalogButton"
     class="ny-pill"
     :style="publicThemeStyles"
     :aria-label="`${greet} ${year} · ${activitiesCopy.title}`"
@@ -279,6 +282,7 @@ onBeforeUnmount(() => {
     :year="year"
     :code="code"
     :language="language"
+    :timezone="timezone"
     :show="menu"
     :color="accent"
     :theme-styles="publicThemeStyles"

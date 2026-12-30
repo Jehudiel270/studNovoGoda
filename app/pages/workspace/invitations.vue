@@ -151,6 +151,9 @@ async function loadAccounts() {
         pageSize: accountPageSize
       }
     })
+    if (!result || !Array.isArray(result.items) || !Number.isInteger(result.total)) {
+      throw new Error('Réponse de la liste des comptes invalide.')
+    }
     if (requestId !== accountRequestId) return
     const lastPage = Math.max(1, Math.ceil(result.total / accountPageSize))
     if (accountPage.value > lastPage) {

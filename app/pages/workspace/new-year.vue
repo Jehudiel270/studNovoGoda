@@ -108,7 +108,7 @@ function resetDefaults() {
             </summary>
             <div class="setting-group__fields">
               <label v-for="key in group.keys" :key="key" class="setting-row">
-                <span class="setting-row__copy"><strong>{{ labels[key] }}</strong><small>{{ key === 'enabled' ? 'Active toute l’expérience sur ce site.' : key === 'date' ? 'Le minuit est calculé dans le fuseau du destinataire.' : key === 'accent' ? 'Laissez vide pour utiliser les couleurs du thème.' : '' }}</small></span>
+                    <span class="setting-row__copy"><strong>{{ labels[key] }}</strong><small>{{ key === 'enabled' ? 'Active toute l’expérience sur ce site.' : key === 'date' ? 'Le minuit suit le fuseau réglé dans la fiche de ce site.' : key === 'accent' ? 'Laissez vide pour utiliser les couleurs du thème.' : '' }}</small></span>
                 <input v-if="typeof newYearDefaults[key] === 'boolean'" v-model="form[key]" type="checkbox">
                 <span v-else-if="typeof newYearDefaults[key] === 'number'" class="range-control">
                   <input v-model.number="form[key]" type="range" :min="newYearRanges[key]![0]" :max="newYearRanges[key]![1]" :step="newYearRanges[key]![2]">

@@ -7,12 +7,13 @@ import { giftLetterMeaningsSchema, normalizeGiftLetterMeanings } from '#shared/l
 import { canCreateGiftSite } from '#shared/site-creation'
 import { giftTravelStopsSchema, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { giftGameSettingsSchema, normalizeGiftGameSettings } from '#shared/game-experience'
+import { isValidTimeZone } from '#shared/time-zones'
 import { createError, defineEventHandler, readBody } from 'h3'
 import { hashAdminPassword } from '../../utils/password.mjs'
 import { getDatabase } from '../../utils/database'
 import { requireAdmin } from '../../utils/admin'
 import { hasAdminScope } from '../../../shared/admin-scopes'
-import { createSiteRetentionExpiry } from '../../../shared/site-retention'
+import { createSiteRetentionExpiry, shouldKeepSiteForever } from '../../../shared/site-retention'
 import { siteSections, sites } from '../../database/schema'
 
 const sectionSchema = z.object({
@@ -48,7 +49,7 @@ const createSiteSchema = z.object({
   language: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/).default('fr'),
   tone: z.string().trim().min(1).max(40).default('warm'),
   formality: z.string().trim().min(1).max(24).default('informal'),
-  timezone: z.string().trim().min(1).max(64).default('Europe/Paris'),
+  timezone: z.string().trim().min(1).max(64).refine(isValidTimeZone, 'Choisissez un fuseau horaire IANA valide.').default('Europe/Paris'),
   theme: z.string().trim().min(1).max(48).default('midnight-blue'),
   typography: z.string().refine(isTypographyPreset).default(DEFAULT_TYPOGRAPHY),
   introAnimation: z.string().refine(isIntroAnimation).default(DEFAULT_INTRO_ANIMATION),
@@ -104,7 +105,7 @@ export default defineEventHandler(async (event) => {
             introAnimation: input.data.introAnimation,
             passwordHash,
             createdAt,
-            retentionExpiresAt: createSiteRetentionExpiry(createdAt, input.data.keepForever)
+            retentionExpiresAt: createSiteRetentionExpiry(createdAt, shouldKeepSiteForever(admin.role, input.data.keepForever))
           })
           .returning({ id: sites.id, code: sites.code, status: sites.status, createdAt: sites.createdAt, retentionExpiresAt: sites.retentionExpiresAt })
 

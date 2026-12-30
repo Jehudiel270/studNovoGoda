@@ -75,6 +75,7 @@ const AsyncNewYearExtras = defineAsyncComponent(() => import('./NewYearExtras.cl
 const AsyncGiftAlgorithmsExperience = defineAsyncComponent(() => import('./GiftAlgorithmsExperience.vue'))
 const AsyncGiftGamesExperience = defineAsyncComponent(() => import('./GiftGamesExperience.vue'))
 const AsyncPublicIllustrationViewer = defineAsyncComponent(() => import('./PublicIllustrationViewer.client.vue'))
+let themeTransitionGeneration = 0
 const requestUrl = useRequestURL()
 const code = computed(() => String(route.params.code ?? ''))
 const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
@@ -419,8 +420,43 @@ function setMusicVolume(volume: number) {
   musicVolume.value = Math.min(1, Math.max(0, volume))
 }
 
-function toggleColorMode() {
-  colorMode.value = colorMode.value === 'light' ? 'dark' : 'light'
+function toggleColorMode(event?: MouseEvent) {
+  const nextMode = colorMode.value === 'light' ? 'dark' : 'light'
+  const root = document.documentElement
+  const clearTransitionStyles = () => {
+    root.removeAttribute('data-gift-theme-transition')
+    root.style.removeProperty('--gift-theme-origin-x')
+    root.style.removeProperty('--gift-theme-origin-y')
+    root.style.removeProperty('--gift-theme-transition-glow')
+  }
+  const applyMode = () => { colorMode.value = nextMode }
+  const transitionDocument = document as Document & {
+    startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> }
+  }
+
+  if (!transitionDocument.startViewTransition || !effectsOn.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    themeTransitionGeneration += 1
+    clearTransitionStyles()
+    applyMode()
+    return
+  }
+
+  const generation = ++themeTransitionGeneration
+  const target = event?.currentTarget
+  const bounds = target instanceof HTMLElement ? target.getBoundingClientRect() : undefined
+  root.style.setProperty('--gift-theme-origin-x', `${bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2}px`)
+  root.style.setProperty('--gift-theme-origin-y', `${bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 2}px`)
+  root.style.setProperty('--gift-theme-transition-glow', nextMode === 'light' ? '#d9efff' : '#aaa2ff')
+  root.setAttribute('data-gift-theme-transition', '')
+
+  const transition = transitionDocument.startViewTransition(async () => {
+    applyMode()
+    await nextTick()
+  })
+  const finishTransition = () => {
+    if (generation === themeTransitionGeneration) clearTransitionStyles()
+  }
+  void transition.finished.then(finishTransition, finishTransition)
 }
 
 async function sendReply() {
@@ -685,7 +721,9 @@ function newYearChime(frequency: number) {
           :year="newYearYear"
           :code="site.code"
           :language="site.language"
+          :timezone="site.timezone"
           :show="newYearActivitiesOpen"
+          presentation="page"
           :color="designSettings.primaryColor"
           :theme-styles="siteStyles"
           @burst="newYearBurst"
@@ -756,6 +794,7 @@ function newYearChime(frequency: number) {
     :settings="site.newYear"
     :timezone="site.timezone"
     :photos="newYearPhotos"
+    :catalog-button="currentSection?.kind !== 'new-year'"
     :external-action="newYearExternalAction"
     @midnight="refreshNewYearSettings"
   />

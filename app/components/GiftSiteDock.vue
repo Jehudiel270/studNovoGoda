@@ -15,7 +15,7 @@ const emit = defineEmits<{
   toggleMusic: []
   setMusicVolume: [volume: number]
   toggleEffects: []
-  toggleColorMode: []
+  toggleColorMode: [event?: MouseEvent]
 }>()
 
 const isOpen = ref(false)
@@ -34,13 +34,13 @@ function closeOnEscape(event: KeyboardEvent) {
   if (event.key === 'Escape') isOpen.value = false
 }
 
-function activate(action: 'music' | 'effects' | 'theme') {
+function activate(action: 'music' | 'effects' | 'theme', event?: MouseEvent) {
   activeLabel.value = action
   if (labelTimer) clearTimeout(labelTimer)
   labelTimer = setTimeout(() => { activeLabel.value = '' }, 1350)
   if (action === 'music') emit('toggleMusic')
   else if (action === 'effects') emit('toggleEffects')
-  else emit('toggleColorMode')
+  else emit('toggleColorMode', event)
 }
 
 onMounted(() => window.addEventListener('keydown', closeOnEscape))
@@ -101,7 +101,7 @@ onUnmounted(() => {
             :aria-label="isLight ? dockLabels.switchToDark : dockLabels.switchToLight"
             :title="isLight ? dockLabels.switchToDark : dockLabels.switchToLight"
             class="gift-site-dock__control gift-site-dock__control--icon"
-            @click="activate('theme')"
+            @click="activate('theme', $event)"
           >
             <UIcon :name="isLight ? 'i-lucide-moon' : 'i-lucide-sun'" aria-hidden="true" />
             <span class="gift-site-dock__tooltip" :class="{ 'gift-site-dock__tooltip--visible': activeLabel === 'theme' }">{{ isLight ? dockLabels.switchToDark : dockLabels.switchToLight }}</span>
