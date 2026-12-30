@@ -46,29 +46,6 @@ const previewSettingValue = computed(() => {
   if (!id || !(id in GIFT_GAME_ACTIVITY_SETTING_DEFINITIONS)) return ''
   return props.modelValue.activitySettings[id as keyof GiftGameActivitySettings]
 })
-const previewTheme = computed(() => ({
-  '--gift-primary': props.themeColors.primaryColor,
-  '--gift-secondary': props.themeColors.secondaryColor,
-  '--gift-background': props.themeColors.backgroundColor,
-  '--primary-color': props.themeColors.primaryColor,
-  '--accent-color': props.themeColors.secondaryColor,
-  '--primary-color-rgb': colorRgbChannels(props.themeColors.primaryColor),
-  '--accent-color-rgb': colorRgbChannels(props.themeColors.secondaryColor),
-  '--theme-panel': `color-mix(in srgb, ${props.themeColors.backgroundColor} 88%, ${props.themeColors.primaryColor})`,
-  '--theme-panel-solid': `color-mix(in srgb, ${props.themeColors.backgroundColor} 93%, ${props.themeColors.primaryColor})`,
-  '--theme-soft-primary': `color-mix(in srgb, ${props.themeColors.backgroundColor} 82%, ${props.themeColors.primaryColor})`,
-  '--theme-heading': '#fff8f1',
-  '--theme-muted-text': 'color-mix(in srgb, #ffffff 72%, var(--gift-background))',
-  '--theme-accent-text': 'var(--gift-secondary)',
-  '--border-color': 'color-mix(in srgb, var(--gift-primary) 28%, transparent)',
-  '--bg-color': 'var(--gift-background)',
-  '--bg-color-soft': 'var(--theme-panel)',
-  '--game-primary': 'var(--gift-primary)',
-  '--game-accent': 'var(--gift-secondary)',
-  '--game-line': 'var(--border-color)',
-  '--game-ink': 'var(--theme-heading)'
-}))
-
 watch(enabledGames, (games) => {
   if (!games.some(game => game.id === previewGameId.value)) previewGameId.value = games[0]?.id ?? null
 }, { immediate: true })
@@ -154,8 +131,8 @@ function colorRgbChannels(color: string) {
     </div>
     <p v-if="!filteredGames.length" class="game-settings__empty">Aucune activité ne correspond à cette recherche.</p>
 
-    <section v-if="enabledGames.length" class="game-settings__preview" aria-label="Aperçu interactif des activités">
-      <header><strong>Aperçu interactif</strong><label>Activité
+    <section v-if="enabledGames.length" class="game-settings__preview" aria-label="Réglages rapides des activités">
+      <header><strong>Réglages rapides</strong><label>Activité
         <select class="field-control" :value="previewGameId ?? ''" @change="previewGameId = ($event.target as HTMLSelectElement).value as GiftGameId">
           <option v-for="game in enabledGames" :key="game.id" :value="game.id">{{ game.title }}</option>
         </select>
@@ -167,17 +144,6 @@ function colorRgbChannels(color: string) {
         </select>
       </label>
       <p v-else-if="previewGameId" class="game-settings__hint">Ce composant source ne propose pas de réglage spécifique.</p>
-      <div class="game-settings__preview-stage" :style="previewTheme">
-        <GiftGamesExperience
-          v-if="previewGameId"
-          :key="`${previewGameId}-${JSON.stringify(modelValue.activitySettings[previewGameId as keyof GiftGameActivitySettings])}`"
-          :enabled-game-ids="modelValue.enabledGames"
-          :game-settings="modelValue"
-          :initial-game-id="previewGameId"
-          embedded
-          @select-game="previewGameId = $event"
-        />
-      </div>
     </section>
     <p v-else class="game-settings__empty">Activez au moins une activité pour conserver le chapitre Jeux.</p>
   </section>
@@ -214,8 +180,6 @@ function colorRgbChannels(color: string) {
 .game-settings__preview>header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;color:var(--primary-color);font-size:.58rem}
 .game-settings__preview>header label{display:flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.55rem}
 .game-settings__preview>header .field-control{min-width:8rem;min-height:2rem;padding:.35rem;font-size:.56rem}
-.game-settings__preview-stage{max-height:34rem;overflow:auto;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:var(--page-soft)}
-.game-settings__preview-stage :deep(.gift-games){max-width:none}
 @media(max-width:600px){.game-settings{padding:.75rem}.game-settings__choices,.game-settings__parameters{grid-template-columns:1fr}}
 @media(max-width:440px){.game-settings__preview>header{align-items:stretch;flex-direction:column}.game-settings__preview>header label{align-items:stretch;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.game-settings__choice{transition:none}}

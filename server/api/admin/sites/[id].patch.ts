@@ -111,7 +111,7 @@ export default defineEventHandler(async (event) => {
       return normalizeGiftGalleryItems(section.content.galleryItems).length === 0
     }
     const html = section.content.html
-    return typeof html !== 'string' || htmlToPlainText(html).trim().length < 20
+    return typeof html !== 'string' || !htmlToPlainText(html).trim()
   })
   if (incompleteSection) {
     const incompleteMessage = incompleteSection.kind === 'letters'

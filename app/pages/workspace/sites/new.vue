@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_TYPOGRAPHY, isTypographyPreset, TYPOGRAPHY_CHOICES, typographyStyles, type TypographyPreset } from '#shared/typography'
 import { DEFAULT_INTRO_ANIMATION, INTRO_ANIMATION_CHOICES, isIntroAnimation, type IntroAnimation } from '#shared/intro-animation'
-import { DEFAULT_GIFT_GAME_SETTINGS, normalizeGiftGameSettings, type GiftGameSettings } from '#shared/game-experience'
+import { DEFAULT_GIFT_GAME_SETTINGS, GIFT_GAME_IDS, normalizeGiftGameSettings, type GiftGameSettings } from '#shared/game-experience'
 import { GALLERY_LAYOUT_CHOICES, normalizeGalleryLayout, type GalleryLayout } from '#shared/gallery-experience'
 import { DEFAULT_GIFT_DESIGN_SETTINGS, normalizeGiftDesignSettings, type GiftDesignSettings } from '#shared/gift-design'
 import { GIFT_THEME_CHOICES } from '#shared/gift-themes'
@@ -287,9 +287,16 @@ onBeforeUnmount(() => {
 
 function toggleSection(slug: string) {
   if (slug === 'accueil' || createdDraft.value) return
-  form.sectionSlugs = form.sectionSlugs.includes(slug)
+  const selected = form.sectionSlugs.includes(slug)
+  form.sectionSlugs = selected
     ? form.sectionSlugs.filter(section => section !== slug)
     : [...form.sectionSlugs, slug]
+  if (!selected && slug === 'jeux') {
+    gameSettings.value = {
+      ...gameSettings.value,
+      enabledGames: [...GIFT_GAME_IDS]
+    }
+  }
 }
 
 async function loadLetterDefaults() {
@@ -357,8 +364,8 @@ function validateStep(step: number) {
     else if (form.sectionSlugs.includes('jeux') && gameSettings.value.enabledGames.length === 0) {
       errorMessage.value = 'Choisissez au moins une activité pour conserver le chapitre Jeux.'
     }
-    else if (form.sectionSlugs.includes('lettre') && messageText.value.length < 20) {
-      errorMessage.value = 'La lettre doit contenir au moins 20 caractères, ou désactivez ce chapitre.'
+    else if (form.sectionSlugs.includes('lettre') && !messageText.value.trim()) {
+      errorMessage.value = 'Rédigez votre lettre, ou désactivez ce chapitre.'
     } else if (form.sectionSlugs.includes('lettres') && recipientLetters.value.some(letter => !activeLetterMeanings.value[letter]?.trim())) {
       errorMessage.value = 'Complétez la signification de chaque lettre affichée, ou désactivez ce chapitre.'
     } else if (form.sectionSlugs.includes('voyage') && (!travelStops.value.length || travelStops.value.some(stop => !stop.title.trim()))) {
@@ -367,9 +374,9 @@ function validateStep(step: number) {
       errorMessage.value = 'Chaque lien d’image du voyage doit être une URL HTTPS valide.'
     } else {
       const incompleteSection = selectedTextSections.value.find(section =>
-        htmlToPlainText(sectionContent[section.slug] ?? '').trim().length < 20
+        !htmlToPlainText(sectionContent[section.slug] ?? '').trim()
       )
-      if (incompleteSection) errorMessage.value = `Ajoutez au moins 20 caractères au chapitre « ${incompleteSection.title} », ou désactivez-le.`
+      if (incompleteSection) errorMessage.value = `Rédigez le contenu du chapitre « ${incompleteSection.title} », ou désactivez-le.`
     }
   } else if (step === 4 && musicEnabled.value && !selectedAudioFile.value && !musicUploaded.value) {
     errorMessage.value = 'Choisissez une piste audio ou désactivez la musique.'
@@ -1137,8 +1144,8 @@ async function copyRecipientPassword() {
             </details>
 
             <details v-if="form.sectionSlugs.includes('jeux')" class="chapter-details" open>
-              <summary>Réglages des activités de jeux</summary>
-              <GameSettingsEditor v-model="gameSettings" :theme-colors="designSettings" />
+              <summary>Activités de jeux</summary>
+              <p class="field-help">Tous les jeux sont inclus automatiquement. Vous pourrez les modifier plus tard depuis l’édition du site.</p>
             </details>
 
             <details v-if="contentEditors.length" class="chapter-details">
@@ -1173,7 +1180,7 @@ async function copyRecipientPassword() {
                   :min-height="220"
                   :max-characters="2400"
                   required
-                  hint="Au moins 20 caractères sont nécessaires pour conserver le chapitre Lettre."
+                  hint="Vous pouvez écrire un court message ou une lettre plus longue."
                 />
                 <template #fallback><textarea v-model="form.message" class="field-control" rows="8" aria-label="Votre lettre" required /></template>
               </ClientOnly>
@@ -1190,7 +1197,7 @@ async function copyRecipientPassword() {
                   :min-height="150"
                   :max-characters="1800"
                   required
-                  :hint="`${activeContentEditor.description} Au moins 20 caractères sont nécessaires.`"
+                  :hint="activeContentEditor.description"
                   @update:model-value="updateActiveSectionContent"
                 />
                 <template #fallback><textarea class="field-control" rows="6" :value="sectionContent[activeContentEditor.slug] ?? ''" :aria-label="`Chapitre ${activeContentEditor.title}`" required @input="updateActiveSectionTextarea" /></template>

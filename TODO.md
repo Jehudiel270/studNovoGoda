@@ -226,6 +226,12 @@ Les statuts décrivent l’état réel du travail. Les valeurs secrètes restent
 - [ ] **Vérifier la suppression de site** — bouton visible dans chaque dashboard, propriétaire/super-admin/scope sites autorisés, suppression Cloudinary/PostgreSQL/cascade, message sûr et rechargement de liste.
 - [ ] **Pousser tous les changements restants** — commit final, push `main`, vérifier `origin/main`, exclure `logo/` et `zip de claude/`.
 
+### Retour du 30 décembre 2026 — champs texte et sélection des jeux
+
+- [x] **Réduire le minimum des champs texte** — les voeux, la lettre, les surprises et autres champs de contenu acceptent un texte court non vide, sans exigence arbitraire de 20 caractères.
+- [x] **Retirer l’aperçu interactif des jeux du dashboard** — l’édition conserve les réglages d’activité, mais aucun jeu n’est exécuté dans un aperçu dashboard.
+- [x] **Sélectionner tous les jeux avec le chapitre Jeux** — choisir le chapitre Jeux dans la création active automatiquement tous les jeux, sans liste de sélection ni aperçu.
+
 ### Retour du 29 décembre 2026 — onglets créateur et contenus vides
 
 - [x] **Afficher Réponses pour les créateurs** — l’onglet « Réponses » apparaît dans la navigation globale et dans le dashboard des comptes créateurs, même sans scope administrateur.

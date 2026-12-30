@@ -15,12 +15,7 @@ test('game settings accept the full Réa catalogue and default a missing selecti
   assert.equal(fullCatalog.enabledGames.length, 45)
   assert.equal(DEFAULT_GIFT_GAME_SETTINGS.enabledGames.length, 45)
   assert.deepEqual(defaults.enabledGames, GIFT_GAME_IDS)
-  assert.deepEqual(missingLegacySettings.enabledGames, [
-    'constellation-studio',
-    'memory-cadeaux',
-    'taquin-illustre',
-    'mots-meles'
-  ])
+  assert.deepEqual(missingLegacySettings.enabledGames, GIFT_GAME_IDS)
   assert.deepEqual(Object.keys(defaults.activitySettings).sort(), [
     'allume-gateau',
     'bougies-binaires',
