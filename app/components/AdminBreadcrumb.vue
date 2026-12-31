@@ -17,10 +17,10 @@ const items = computed<BreadcrumbItem[]>(() => {
   const path = route.path.replace(/\/+$/, '') || '/'
 
   if (path === '/workspace') return [{ label: dashboard.label }]
-  if (path === '/workspace/sites') return [dashboard, { label: 'Sites' }]
-  if (path === '/workspace/sites/new') return [dashboard, { label: 'Sites', to: '/workspace/sites' }, { label: 'Créer un site' }]
+  if (path === '/workspace/sites') return [{ label: 'Sites', to: '/workspace#sites' }]
+  if (path === '/workspace/sites/new') return [{ label: 'Sites', to: '/workspace#sites' }, { label: 'Créer un site' }]
   if (/^\/workspace\/sites\/[^/]+\/edit$/.test(path)) {
-    return [dashboard, { label: 'Sites', to: '/workspace/sites' }, { label: 'Modifier le site' }]
+    return [{ label: 'Sites', to: '/workspace#sites' }, { label: 'Modifier le site' }]
   }
 
   return [dashboard, { label: pageLabels[path] ?? 'Espace de travail' }]

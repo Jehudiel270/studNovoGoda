@@ -2,6 +2,7 @@
 import { TYPOGRAPHY_CHOICES, typographyStyles } from '#shared/typography'
 import { canCreateGiftSite } from '#shared/site-creation'
 import { SITE_RETENTION_REMINDER_DAYS } from '#shared/site-retention'
+import { isValidSiteCode } from '#shared/site-code'
 import { apiStatusMessage } from '~/utils/api-status-message'
 import { publicSitePath, publicSiteUrl } from '~/utils/site-url'
 
@@ -121,7 +122,7 @@ function beginLinkEdit(site: DashboardSite) {
 
 async function saveSiteLink(site: DashboardSite) {
   const code = linkDraft.value.trim()
-  if (!/^[a-z0-9][a-z0-9-]{5,31}$/.test(code)) {
+  if (!isValidSiteCode(code)) {
     siteActionError.value = 'Le lien doit contenir 6 à 32 caractères, uniquement des minuscules, chiffres et tirets.'
     siteActionErrorId.value = site.id
     return

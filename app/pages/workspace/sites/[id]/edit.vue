@@ -137,16 +137,20 @@ const music = ref<EditableMusic | null>(null)
 const activeTab = ref<'identity' | 'design' | 'chapters' | 'music' | 'media'>('identity')
 const password = ref('')
 const imageFileInput = ref<HTMLInputElement | null>(null)
-const selectedImage = ref<File | null>(null)
+const selectedImages = ref<File[]>([])
 const selectedVideo = ref<File | null>(null)
 const videoFileInput = ref<HTMLInputElement | null>(null)
 const imageAltText = ref('')
+const imageDragActive = ref(false)
+const imageUploadFileIndex = ref(0)
+const imageUploadFileCount = ref(0)
 const videoAltText = ref('')
 const videoPreviewUrl = ref('')
 const imageTargetSection = ref('')
 const imageAltDraft = ref<Record<string, string>>({})
 const galleryAssetSelection = ref<Record<string, string>>({})
 const selectedAudioFile = ref<File | null>(null)
+const audioDragActive = ref(false)
 const selectedAudioId = ref('')
 const audioPreviewUrl = ref('')
 const audioElement = ref<HTMLAudioElement | null>(null)
@@ -159,6 +163,11 @@ const mediaLoading = ref(false)
 const mediaLibraryReady = ref(false)
 const mediaUploading = ref(false)
 const mediaUploadProgress = ref(0)
+const imageUploadButtonLabel = computed(() => mediaUploading.value
+  ? `Image ${imageUploadFileIndex.value}/${imageUploadFileCount.value} · ${mediaUploadProgress.value}%…`
+  : selectedImages.value.length > 1
+    ? `Ajouter ${selectedImages.value.length} images`
+    : 'Ajouter à la médiathèque')
 const musicLoading = ref(false)
 const musicSaving = ref(false)
 const musicUploading = ref(false)
@@ -355,24 +364,26 @@ function chooseAudio(event: Event) {
   const input = event.target
   if (!(input instanceof HTMLInputElement)) return
   const file = input.files?.[0]
-  if (!file) return
+  input.value = ''
+  selectAudioFile(file)
+}
 
+function selectAudioFile(file?: File): boolean {
+  if (!file) return false
   const validationError = validateSiteAudioUpload({ fileName: file.name, contentType: file.type, bytes: file.size })
   if (validationError === 'type') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
     audioUploadError.value = 'Choisissez un fichier AAC, M4A, MP3, OGG ou WAV.'
-    input.value = ''
-    return
+    return false
   }
   if (validationError === 'size') {
     selectedAudioFile.value = null
     if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
     audioPreviewUrl.value = ''
     audioUploadError.value = 'Le fichier ne peut pas dépasser 20 Mo.'
-    input.value = ''
-    return
+    return false
   }
 
   if (audioPreviewUrl.value) URL.revokeObjectURL(audioPreviewUrl.value)
@@ -380,6 +391,18 @@ function chooseAudio(event: Event) {
   audioPreviewUrl.value = URL.createObjectURL(file)
   audioUploadError.value = ''
   musicMessage.value = ''
+  return true
+}
+
+function handleAudioDrop(event: DragEvent) {
+  audioDragActive.value = false
+  if (musicUploading.value) return
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (files.length !== 1) {
+    audioUploadError.value = 'Déposez un seul fichier audio à la fois.'
+    return
+  }
+  if (selectAudioFile(files[0])) void uploadAudio()
 }
 
 function uploadToCloudinary(url: string, payload: FormData, onProgress = (progress: number) => { audioUploadProgress.value = progress }) {
@@ -464,7 +487,8 @@ async function uploadAudio() {
       : 'La piste a été vérifiée et activée.'
   } catch (error) {
     console.error('Impossible de remplacer la piste audio.', error)
-    audioUploadError.value = 'Le téléversement ou la vérification a échoué. La piste active est conservée; réessayez.'
+    audioUploadError.value = apiStatusMessage(error)
+      || (error instanceof Error ? error.message : 'Le téléversement ou la vérification a échoué.')
   } finally {
     musicUploading.value = false
   }
@@ -547,31 +571,44 @@ async function copyRecipientUrl() {
   }
 }
 
-function chooseImage(event: Event) {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  if (!file) return
+function selectImageFiles(files: File[]): boolean {
+  if (!files.length) return false
+  for (const file of files) {
+    const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'image')
+    if (validationError === 'type') {
+      selectedImages.value = []
+      imageAltText.value = ''
+      mediaError.value = 'Choisissez uniquement des images JPEG, PNG ou WebP valides.'
+      return false
+    }
+    if (validationError === 'size') {
+      selectedImages.value = []
+      imageAltText.value = ''
+      mediaError.value = `Chaque image doit faire au maximum 5 Mo (${file.name}).`
+      return false
+    }
+  }
 
-  const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'image')
-  if (validationError === 'type') {
-    selectedImage.value = null
-    imageAltText.value = ''
-    mediaError.value = 'Choisissez une image JPEG, PNG ou WebP valide.'
-    input.value = ''
-    return
-  }
-  if (validationError === 'size') {
-    selectedImage.value = null
-    imageAltText.value = ''
-    mediaError.value = 'L’image ne peut pas dépasser 5 Mo.'
-    input.value = ''
-    return
-  }
+  selectedImages.value = files
+  imageAltText.value = ''
   mediaError.value = ''
   mediaMessage.value = ''
-  selectedImage.value = file
-  imageAltText.value = ''
+  return true
+}
+
+function chooseImages(event: Event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  selectImageFiles(files)
+}
+
+function handleImageDrop(event: DragEvent) {
+  imageDragActive.value = false
+  if (mediaUploading.value) return
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (selectImageFiles(files)) void uploadImage()
 }
 
 function chooseVideo(event: Event) {
@@ -605,61 +642,81 @@ function chooseVideo(event: Event) {
   mediaMessage.value = ''
 }
 
+async function uploadImageFile(file: File, altText?: string) {
+  const signature = await $fetch<{
+    cloudName: string
+    apiKey: string
+    timestamp: number
+    folder: string
+    publicId: string
+    signature: string
+  }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/sign`, {
+    method: 'POST',
+    body: { fileName: file.name, contentType: file.type, bytes: file.size }
+  })
+
+  const payload = new FormData()
+  payload.set('file', file)
+  payload.set('api_key', signature.apiKey)
+  payload.set('timestamp', String(signature.timestamp))
+  payload.set('folder', signature.folder)
+  payload.set('public_id', signature.publicId)
+  payload.set('signature', signature.signature)
+
+  const asset = z.object({
+    public_id: z.string(),
+    resource_type: z.literal('image')
+  }).safeParse(await uploadToCloudinary(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/image/upload`,
+    payload,
+    progress => { mediaUploadProgress.value = progress }
+  ))
+  if (!asset.success) throw new Error('Cloudinary returned invalid image metadata.')
+
+  await $fetch(`/api/admin/sites/${encodeURIComponent(id.value)}/media/complete`, {
+    method: 'POST',
+    body: { publicId: asset.data.public_id, altText }
+  })
+}
+
 async function uploadImage() {
-  const file = selectedImage.value
-  if (!file || mediaUploading.value) return
+  const files = selectedImages.value
+  if (!files.length || mediaUploading.value) return
 
   mediaUploading.value = true
+  imageUploadFileCount.value = files.length
   mediaUploadProgress.value = 0
   mediaError.value = ''
   mediaMessage.value = ''
+  const failedFiles: File[] = []
+  let firstFailureReason = ''
   try {
-    const signature = await $fetch<{
-      cloudName: string
-      apiKey: string
-      timestamp: number
-      folder: string
-      publicId: string
-      signature: string
-    }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/sign`, {
-      method: 'POST',
-      body: { fileName: file.name, contentType: file.type, bytes: file.size }
-    })
+    for (const [index, file] of files.entries()) {
+      imageUploadFileIndex.value = index + 1
+      mediaUploadProgress.value = 0
+      try {
+        await uploadImageFile(file, files.length === 1 ? imageAltText.value.trim() || undefined : undefined)
+      } catch (error) {
+        console.error(`Impossible de téléverser l’image « ${file.name} ».`, error)
+        failedFiles.push(file)
+        if (!firstFailureReason) firstFailureReason = apiStatusMessage(error) || (error instanceof Error ? error.message : 'Erreur inconnue.')
+      }
+    }
 
-    const payload = new FormData()
-    payload.set('file', file)
-    payload.set('api_key', signature.apiKey)
-    payload.set('timestamp', String(signature.timestamp))
-    payload.set('folder', signature.folder)
-    payload.set('public_id', signature.publicId)
-    payload.set('signature', signature.signature)
-
-    const asset = z.object({
-      public_id: z.string(),
-      resource_type: z.literal('image')
-    }).safeParse(await uploadToCloudinary(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/image/upload`,
-      payload,
-      progress => { mediaUploadProgress.value = progress }
-    ))
-    if (!asset.success) throw new Error('Cloudinary returned invalid image metadata.')
-
-    await $fetch(`/api/admin/sites/${encodeURIComponent(id.value)}/media/complete`, {
-      method: 'POST',
-      body: { publicId: asset.data.public_id, altText: imageAltText.value.trim() || undefined }
-    })
-    selectedImage.value = null
+    const uploadedCount = files.length - failedFiles.length
+    if (uploadedCount > 0) await loadMedia()
+    selectedImages.value = failedFiles
     imageAltText.value = ''
     if (imageFileInput.value) imageFileInput.value.value = ''
-    await loadMedia()
-    mediaMessage.value = 'L’image a été ajoutée à la médiathèque.'
-  } catch (error) {
-    console.error('Impossible de téléverser cette image.', error)
-    mediaError.value = 'L’image n’a pas pu être téléversée et vérifiée. Réessayez.'
+    if (uploadedCount > 0) {
+      mediaMessage.value = `${uploadedCount} image${uploadedCount === 1 ? '' : 's'} ajoutée${uploadedCount === 1 ? '' : 's'} à la médiathèque.`
+    }
+    if (failedFiles.length) {
+      mediaError.value = `Échec pour ${failedFiles.map(file => file.name).join(', ')}. ${firstFailureReason}`
+    }
   } finally {
     mediaUploading.value = false
   }
-
 }
 
 async function uploadInlineImage(file: File): Promise<string> {
@@ -777,10 +834,6 @@ function insertImage(asset: SiteMedia) {
     return
   }
   const altText = asset.altText?.trim()
-  if (!altText && target.kind !== 'gallery') {
-    mediaError.value = 'Ajoutez un texte alternatif descriptif à cette image avant de l’insérer.'
-    return
-  }
   if (target.kind === 'gallery') {
     if (!galleryItems(target).some(item => item.mediaId === asset.id)) {
       target.content.galleryItems = [...galleryItems(target), {
@@ -1395,11 +1448,21 @@ async function loadLetterDefaults() {
             </div>
             <p v-if="musicMessage" class="save-success" role="status"><UIcon name="i-lucide-circle-check" />{{ musicMessage }}</p>
             <p v-if="mediaError" class="form-error" role="alert">{{ mediaError }}</p>
-            <label class="field-label audio-upload-label">Téléverser une piste de remplacement (AAC, M4A, MP3, OGG ou WAV)
-              <input id="replacement-audio-file" class="sr-only" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :disabled="musicUploading" @change="chooseAudio">
-              <label for="replacement-audio-file" class="audio-file-picker"><UIcon name="i-lucide-upload" /><span>{{ selectedAudioFile ? selectedAudioFile.name : 'Choisir une piste de remplacement' }}</span></label>
-              <small class="field-help">20 Mo maximum. La piste actuelle reste active tant que le nouveau fichier n’a pas été vérifié.</small>
-            </label>
+            <div class="field-label audio-upload-label">
+              <span>Téléverser une piste de remplacement (AAC, M4A, MP3, OGG ou WAV)</span>
+              <div
+                class="audio-dropzone"
+                :class="{ 'audio-dropzone--active': audioDragActive }"
+                @dragover.prevent.stop="audioDragActive = true"
+                @dragleave.prevent="audioDragActive = false"
+                @drop.prevent.stop="handleAudioDrop"
+              >
+                <input id="replacement-audio-file" class="sr-only" type="file" accept=".aac,.m4a,.mp3,.ogg,.wav,audio/*" :disabled="musicUploading" @change="chooseAudio">
+                <label for="replacement-audio-file" class="audio-file-picker"><UIcon name="i-lucide-upload" /><span>{{ selectedAudioFile ? selectedAudioFile.name : 'Choisir ou déposer une piste audio' }}</span></label>
+                <small class="field-help">Déposez un seul fichier audio ici. Le téléversement démarre dès le dépôt; maximum 20 Mo.</small>
+              </div>
+              <small class="field-help">La piste actuelle reste active tant que le nouveau fichier n’a pas été vérifié.</small>
+            </div>
             <div v-if="selectedAudioFile" class="upload-status">
               <span>{{ selectedAudioFile.name }}</span>
               <button type="button" class="primary-button" :disabled="musicUploading" @click="uploadAudio"><UIcon :name="musicUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: musicUploading }" />{{ musicUploading ? `Téléversement ${audioUploadProgress}%…` : 'Téléverser et activer' }}</button>
@@ -1420,14 +1483,24 @@ async function loadLetterDefaults() {
         <section v-if="activeTab === 'media'" class="edit-card surface">
           <header class="card-heading"><span>04</span><div><h2>Médiathèque</h2><p>Les images sont envoyées vers Cloudinary; PostgreSQL conserve leurs métadonnées.</p></div></header>
           <div class="media-upload">
-            <label class="field-label">Image (JPEG, PNG ou WebP)
-              <input ref="imageFileInput" class="field-control" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" :disabled="mediaUploading" @change="chooseImage">
-              <small class="field-help">5 Mo maximum. Le texte alternatif est facultatif et peut être ajouté plus tard.</small>
-            </label>
-            <label class="field-label">Texte alternatif
+            <div
+              class="image-dropzone"
+              :class="{ 'image-dropzone--active': imageDragActive }"
+              @dragover.prevent.stop="imageDragActive = true"
+              @dragleave.prevent="imageDragActive = false"
+              @drop.prevent.stop="handleImageDrop"
+            >
+              <label class="field-label">Images (JPEG, PNG ou WebP)
+                <input ref="imageFileInput" class="field-control" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple :disabled="mediaUploading" @change="chooseImages">
+                <small class="field-help">Sélectionnez ou déposez plusieurs images. 5 Mo maximum par image.</small>
+              </label>
+              <p v-if="selectedImages.length" class="field-help" role="status">{{ selectedImages.length }} image{{ selectedImages.length === 1 ? '' : 's' }} sélectionnée{{ selectedImages.length === 1 ? '' : 's' }} : {{ selectedImages.map(file => file.name).join(', ') }}</p>
+            </div>
+            <label v-if="selectedImages.length <= 1" class="field-label">Texte alternatif
               <input v-model="imageAltText" class="field-control" maxlength="300" placeholder="Facultatif — décrivez brièvement l’image">
             </label>
-            <button type="button" class="primary-button" :disabled="!selectedImage || mediaUploading" @click="uploadImage"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ mediaUploading ? `Téléversement ${mediaUploadProgress}%…` : 'Ajouter à la médiathèque' }}</button>
+            <p v-else class="field-help">Les textes alternatifs des images importées ensemble pourront être ajoutés ensuite.</p>
+            <button type="button" class="primary-button" :disabled="!selectedImages.length || mediaUploading" @click="uploadImage"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ imageUploadButtonLabel }}</button>
             <label class="field-label">Vidéo (MP4, WebM ou MOV)
               <input ref="videoFileInput" class="field-control" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" :disabled="mediaUploading" @change="chooseVideo">
               <small class="field-help">100 Mo et 5 minutes maximum. La description est facultative.</small>
@@ -1516,6 +1589,9 @@ async function loadLetterDefaults() {
 
 <style scoped>
 .edit-page{min-height:100vh;background:var(--page);color:var(--ink)}.edit-topbar{position:sticky;z-index:5;top:0;display:flex;height:4rem;align-items:center;justify-content:space-between;padding:0 clamp(1rem,4vw,3rem);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel-solid) 92%,transparent);backdrop-filter:blur(16px)}.back-link{display:inline-flex;align-items:center;gap:.45rem;color:var(--muted);text-decoration:none;font-size:.7rem}.back-link :deep(svg){width:.9rem}.edit-status{display:flex;align-items:center;gap:.4rem;color:#aab3a4;font-size:.62rem}.edit-status i{width:.42rem;height:.42rem;border-radius:50%;background:#90bb8e;box-shadow:0 0 12px #90bb8e88}.edit-shell{width:min(58rem,100%);margin:0 auto;padding:2.5rem 1.2rem 5rem}.edit-heading{margin-bottom:1.6rem}.eyebrow{color:var(--gold);font-size:.58rem;font-weight:700;letter-spacing:.16em}.edit-heading h1{margin:.5rem 0;font-size:clamp(2rem,5vw,3rem);font-weight:500}.edit-heading h1 em{color:var(--gold-bright)}.edit-heading>p:last-child{color:var(--muted);font-size:.75rem}.edit-form{display:grid;gap:1rem}.edit-card{padding:clamp(1rem,3vw,1.6rem)}.card-heading{display:flex;align-items:flex-start;gap:.8rem;margin-bottom:1.2rem}.card-heading>span{display:grid;width:2rem;height:2rem;flex:none;place-items:center;border:1px solid var(--line);border-radius:.65rem;color:var(--gold);font-size:.66rem}.card-heading h2{margin:0;font-size:.95rem}.card-heading p{margin:.25rem 0 0;color:var(--muted);font-size:.65rem}.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.field-label{display:grid;gap:.4rem;color:var(--ink);font-size:.65rem}.field-control{width:100%;min-width:0;min-height:2.6rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.65rem;background:var(--field-background);color:var(--ink);font-size:.72rem}.field-control:focus{outline:2px solid rgba(0,102,255,.5);outline-offset:1px}.field-help{color:var(--muted);font-size:.59rem}.password-field{margin-top:1rem}.section-editor{display:grid;gap:.75rem;padding:1rem 0;border-top:1px solid var(--line)}.section-editor__details{display:grid;gap:.75rem}.section-editor__details>summary{list-style:none}.section-editor__details>summary::-webkit-details-marker{display:none}.section-summary{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.65rem;background:rgba(0,102,255,.045);cursor:pointer}.section-summary>span:first-child{display:grid;gap:.18rem}.section-summary small{color:#73a8ff;font-size:.48rem;letter-spacing:.13em}.section-summary strong{font-size:.73rem}.section-summary__status{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.55rem}.section-summary__status :deep(svg){width:.85rem;transition:transform .18s ease}.section-editor__details[open] .section-summary__status :deep(svg){transform:rotate(180deg)}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:.6rem}.section-heading>div:first-child{display:grid;gap:.2rem}.section-heading small{color:var(--gold);font-size:.5rem;letter-spacing:.13em}.section-heading strong{font-size:.75rem}.section-actions{display:flex;align-items:center;gap:.35rem}.icon-button{display:grid;width:2rem;height:2rem;place-items:center;border:1px solid var(--line);border-radius:.5rem;background:transparent;color:#d8d1c5;cursor:pointer}.icon-button:disabled{opacity:.35;cursor:not-allowed}.icon-button :deep(svg){width:.85rem}.enable-toggle{display:flex;align-items:center;gap:.35rem;margin-left:.35rem;color:var(--muted);font-size:.58rem}.enable-toggle input{accent-color:var(--gold)}.system-section{display:flex;align-items:center;gap:.4rem;margin:0;color:var(--muted);font-size:.63rem}.system-section :deep(svg){width:.85rem;color:var(--gold)}.state-card{display:flex;align-items:center;gap:.7rem;padding:1rem;color:var(--muted);font-size:.7rem}.state-card p{margin:0}.state-card :deep(svg){width:1rem}.form-error,.save-success{display:flex;align-items:center;gap:.4rem;margin:0;font-size:.68rem}.form-error{color:#ef9ca4}.save-success{color:#a7c7a6}.form-error :deep(svg),.save-success :deep(svg){width:.9rem}.edit-actions{position:sticky;bottom:.6rem;display:flex;justify-content:flex-end;gap:.6rem;padding:.7rem;border:1px solid var(--line);border-radius:.8rem;background:color-mix(in srgb,var(--panel-solid) 94%,transparent);backdrop-filter:blur(14px)}.edit-actions :deep(a),.edit-actions :deep(button){min-height:2.6rem}.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:600px){.field-grid{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}.section-actions{width:100%;justify-content:flex-end}.edit-actions{flex-wrap:wrap}.edit-actions :deep(a),.edit-actions :deep(button){flex:1;justify-content:center}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.image-dropzone{display:grid;gap:.45rem;min-width:0;padding:.65rem;border:1px dashed var(--line);border-radius:.7rem;background:var(--field-background);transition:border-color .18s ease,background .18s ease}
+.image-dropzone--active{border-color:var(--primary-color);background:rgba(0,102,255,.09)}
+.image-dropzone>.field-help{overflow-wrap:anywhere}
 .media-upload{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.8rem}.media-upload>.primary-button{justify-self:end;grid-column:2}.media-target{max-width:22rem;margin-top:1rem}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.65rem;margin-top:1rem}.media-item{overflow:hidden;border:1px solid var(--line);border-radius:.75rem;background:var(--field-background)}.media-item>img{display:block;width:100%;height:9rem;object-fit:cover;background:#081225}.media-item>div{display:grid;gap:.2rem;padding:.65rem .7rem}.media-item strong{overflow:hidden;color:var(--ink);font-size:.62rem;text-overflow:ellipsis;white-space:nowrap}.media-item small{color:var(--muted);font-size:.54rem}.media-item>footer{display:flex;justify-content:space-between;padding:0 .6rem .6rem}.media-item .quiet-button{min-height:2rem;padding:.4rem .55rem;font-size:.57rem}.media-item .icon-button{color:#e99da5}@media(max-width:600px){.media-upload{grid-template-columns:1fr}.media-upload>.primary-button{grid-column:1;justify-self:stretch}}
 .edit-tabs{position:sticky;z-index:4;top:4.5rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;padding:.45rem;background:color-mix(in srgb,var(--panel-solid) 94%,transparent);backdrop-filter:blur(14px)}
 .edit-tabs button{display:flex;min-width:0;min-height:2.7rem;align-items:center;justify-content:center;gap:.45rem;padding:.45rem;border:1px solid transparent;border-radius:.55rem;background:transparent;color:var(--muted);font:inherit;font-size:.62rem;cursor:pointer}
@@ -1565,6 +1641,10 @@ async function loadLetterDefaults() {
 .music-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.55rem}
 .danger-button{color:#ef9ca4}
 .audio-upload-label{padding-top:.9rem;border-top:1px solid var(--line)}
+.audio-dropzone{display:grid;gap:.45rem;padding:.65rem;border:1px dashed var(--line);border-radius:.7rem;background:var(--field-background);transition:border-color .18s ease,background .18s ease}
+.audio-dropzone--active{border-color:var(--primary-color);background:rgba(0,102,255,.09)}
+.audio-dropzone{display:grid;gap:.45rem;padding:.65rem;border:1px dashed var(--line);border-radius:.7rem;background:var(--field-background);transition:border-color .18s ease,background .18s ease}
+.audio-dropzone--active{border-color:var(--primary-color);background:rgba(0,102,255,.09)}
 .audio-file-picker{display:flex;min-height:2.75rem;align-items:center;justify-content:center;gap:.55rem;padding:.65rem .85rem;border:1px solid rgba(0,102,255,.32);border-radius:.65rem;background:rgba(0,102,255,.08);color:var(--ink);font-size:.62rem;cursor:pointer}.audio-file-picker:hover{border-color:#0066ff;background:rgba(0,102,255,.14)}.audio-file-picker :deep(svg){width:.95rem;color:var(--primary-color)}
 .custom-range{appearance:none;width:100%;height:1.35rem;background:transparent}.custom-range::-webkit-slider-runnable-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-webkit-slider-thumb{appearance:none;width:1rem;height:1rem;margin-top:-.36rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}.custom-range::-moz-range-track{height:.28rem;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 38%,transparent)}.custom-range::-moz-range-thumb{width:1rem;height:1rem;border:2px solid var(--panel-solid);border-radius:50%;background:var(--primary-color)}
 .custom-switch{appearance:none;position:relative;width:2.25rem;height:1.25rem;flex:none;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--field-background);cursor:pointer;transition:.18s ease}.custom-switch::after{position:absolute;top:.14rem;left:.15rem;width:.82rem;height:.82rem;border-radius:50%;background:var(--muted);content:"";transition:.18s ease}.custom-switch:checked{border-color:var(--primary-color);background:var(--primary-color)}.custom-switch:checked::after{left:1.18rem;background:#fff}.custom-switch:disabled{cursor:not-allowed;opacity:.55}

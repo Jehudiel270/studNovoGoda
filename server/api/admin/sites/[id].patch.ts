@@ -5,15 +5,20 @@ import { z } from 'zod'
 import { htmlToPlainText } from '#shared/rich-text'
 import { resolveGiftLetterMeanings } from '#shared/letter-experience'
 import { normalizeGiftTravelStops } from '#shared/travel-experience'
-import { normalizeGiftGalleryItems } from '#shared/gallery-experience'
-import { gallerySelectionsFromHtml } from '#shared/gallery-experience'
+import { gallerySelectionsFromHtml, normalizeGiftGalleryItems } from '#shared/gallery-experience'
+import { isValidSiteCode } from '#shared/site-code'
+import { isSystemManagedSection } from '#shared/site-publish-validation'
 import { siteMedia, siteSections, sites } from '../../../database/schema'
 import { requireSitePermission } from '../../../utils/admin'
 import { getDatabase } from '../../../utils/database'
 
-const actionSchema = z.object({
-  action: z.enum(['publish', 'suspend', 'rotate-link'])
-})
+const actionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.enum(['publish', 'suspend', 'rotate-link']) }),
+  z.object({
+    action: z.literal('set-link'),
+    code: z.string().refine(isValidSiteCode, 'Le code du lien est invalide.')
+  })
+])
 
 function createSiteCode() {
   return randomBytes(6).toString('hex')
@@ -30,8 +35,26 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Action de site invalide.' })
   }
 
-  const { site } = await requireSitePermission(event, id.data, 'canPublish')
+  const permission = input.data.action === 'set-link' ? 'canEdit' : 'canPublish'
+  const { site } = await requireSitePermission(event, id.data, permission)
   const db = getDatabase()
+
+  if (input.data.action === 'set-link') {
+    try {
+      const [updated] = await db
+        .update(sites)
+        .set({ code: input.data.code, updatedAt: new Date() })
+        .where(eq(sites.id, site.id))
+        .returning({ id: sites.id, code: sites.code, status: sites.status, updatedAt: sites.updatedAt })
+      if (!updated) throw createError({ statusCode: 404, statusMessage: 'Ce site n’existe plus.' })
+      return updated
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw createError({ statusCode: 409, statusMessage: 'Ce lien est déjà utilisé. Choisissez un autre code.' })
+      }
+      throw error
+    }
+  }
 
   if (input.data.action === 'suspend') {
     const [updated] = await db
@@ -98,7 +121,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const incompleteSection = sections.find((section) => {
-    if (['home', 'games', 'reply', 'music', 'algorithms', 'new-year'].includes(section.kind)) return false
+    if (isSystemManagedSection(section.kind)) return false
     if (section.kind === 'letters') {
       const meanings = resolveGiftLetterMeanings(site.recipientName, section.content.letterMeanings, {})
       return Object.values(meanings).some(meaning => !meaning.trim())

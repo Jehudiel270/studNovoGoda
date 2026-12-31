@@ -8,6 +8,7 @@ import { giftDesignSettingsSchema, normalizeGiftDesignSettings } from '#shared/g
 import { giftLetterMeaningsSchema, normalizeGiftLetterMeanings } from '#shared/letter-experience'
 import { giftTravelStopsSchema, normalizeGiftTravelStops } from '#shared/travel-experience'
 import { giftGameSettingsSchema, normalizeGiftGameSettings } from '#shared/game-experience'
+import { isValidSiteCode } from '#shared/site-code'
 import { isValidTimeZone } from '#shared/time-zones'
 import { sanitizeHtml } from '#shared/rich-text'
 import { siteMedia, siteSections, sites } from '../../../database/schema'
@@ -56,7 +57,7 @@ const sectionSchema = z.object({
 })
 
 const updateSchema = z.object({
-  code: z.string().regex(/^[a-z0-9][a-z0-9-]{5,31}$/, 'Le lien doit contenir 6 à 32 caractères et commencer par une minuscule ou un chiffre.'),
+  code: z.string().refine(isValidSiteCode, 'Le lien doit contenir 6 à 32 caractères et commencer par une minuscule ou un chiffre.'),
   recipientName: z.string().trim().min(1).max(120),
   displayName: z.string().trim().min(1).max(160),
   recipientGender: z.enum(['female', 'male', 'nonbinary', 'unspecified']),
