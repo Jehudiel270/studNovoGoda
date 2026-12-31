@@ -78,7 +78,7 @@ const AsyncPublicIllustrationViewer = defineAsyncComponent(() => import('./Publi
 let themeTransitionGeneration = 0
 const requestUrl = useRequestURL()
 const code = computed(() => String(route.params.code ?? ''))
-const metaLogoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
+const metaLogoUrl = computed(() => new URL('/social-preview.jpg?v=20261231', requestUrl.origin).href)
 const metaSiteUrl = computed(() => publicSiteUrl(code.value, requestUrl.origin))
 const colorMode = ref<'dark' | 'light'>('dark')
 watch(colorMode, (value) => {
@@ -330,9 +330,9 @@ useSeoMeta({
   ogUrl: metaSiteUrl,
   ogImage: metaLogoUrl,
   ogImageSecureUrl: metaLogoUrl,
-  ogImageWidth: '1536',
-  ogImageHeight: '1024',
-  ogImageType: 'image/png',
+  ogImageWidth: '1200',
+  ogImageHeight: '630',
+  ogImageType: 'image/jpeg',
   ogImageAlt: 'Logo STUDNOVOGODA',
   twitterCard: 'summary_large_image',
   twitterTitle: metaTitle,

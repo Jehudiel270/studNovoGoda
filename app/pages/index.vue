@@ -5,7 +5,7 @@ const { locale } = useI18n()
 const route = useRoute()
 const requestUrl = useRequestURL()
 const copy = computed(() => getLandingCopy(locale.value))
-const logoUrl = computed(() => new URL('/studnovogoda-logo.png?v=20261229', requestUrl.origin).href)
+const logoUrl = computed(() => new URL('/social-preview.jpg?v=20261231', requestUrl.origin).href)
 const pageUrl = computed(() => new URL(route.path, requestUrl.origin).href)
 const pageTitle = computed(() => `STUDNOVOGODA — ${copy.value.title}`)
 
@@ -18,6 +18,10 @@ useSeoMeta({
   ogDescription: () => copy.value.description,
   ogUrl: pageUrl,
   ogImage: logoUrl,
+  ogImageSecureUrl: logoUrl,
+  ogImageWidth: '1200',
+  ogImageHeight: '630',
+  ogImageType: 'image/jpeg',
   ogImageAlt: 'Logo STUDNOVOGODA',
   twitterCard: 'summary_large_image',
   twitterTitle: pageTitle,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_SITE_MEDIA_BYTES, MAX_SITE_VIDEO_SECONDS, validateSiteAudioUpload, validateSiteMediaUpload } from './site-media-upload.ts'
+import { MAX_SITE_MEDIA_BYTES, MAX_SITE_VIDEO_SECONDS, validateSiteAudioUpload, validateSiteMediaUpload, validateSiteMediaUploadBatch } from './site-media-upload.ts'
 
 test('accepts supported image and video extensions when the browser omits MIME metadata', () => {
   assert.equal(validateSiteMediaUpload({ fileName: 'photo.JPEG', contentType: '', bytes: 1024 }, 'image'), null)
@@ -25,6 +25,20 @@ test('enforces independent image and video size limits', () => {
   assert.equal(validateSiteMediaUpload({ fileName: 'photo.png', contentType: 'image/png', bytes: MAX_SITE_MEDIA_BYTES.image + 1 }, 'image'), 'size')
   assert.equal(validateSiteMediaUpload({ fileName: 'clip.webm', contentType: 'video/webm', bytes: MAX_SITE_MEDIA_BYTES.video }, 'video'), null)
   assert.equal(validateSiteMediaUpload({ fileName: 'clip.webm', contentType: 'video/webm', bytes: MAX_SITE_MEDIA_BYTES.video + 1 }, 'video'), 'size')
+})
+
+test('keeps valid videos in a batch when other selected files are invalid', () => {
+  const supported = { name: 'souvenir.mp4', type: 'video/mp4', size: 1024 }
+  const unsupported = { name: 'poster.png', type: 'image/png', size: 1024 }
+  const tooLarge = { name: 'long-video.mov', type: 'video/quicktime', size: MAX_SITE_MEDIA_BYTES.video + 1 }
+
+  assert.deepEqual(validateSiteMediaUploadBatch([supported, unsupported, tooLarge], 'video'), {
+    accepted: [supported],
+    rejected: [
+      { file: unsupported, error: 'type' },
+      { file: tooLarge, error: 'size' }
+    ]
+  })
 })
 
 test('keeps the video duration limit at five minutes', () => {

@@ -17,7 +17,7 @@ import {
   type GiftNavigationPosition
 } from '#shared/gift-navigation'
 import { normalizeGiftTravelStops, type GiftTravelStop, type PublicGiftTravelStop } from '#shared/travel-experience'
-import { validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
+import { validateSiteAudioUpload, validateSiteMediaUpload, validateSiteMediaUploadBatch } from '#shared/site-media-upload'
 import { getTimeZoneGroups } from '#shared/time-zones'
 import { apiStatusMessage } from '~/utils/api-status-message'
 import { publicSiteUrl } from '~/utils/site-url'
@@ -145,11 +145,13 @@ const imageDragActive = ref(false)
 const videoDragActive = ref(false)
 const mediaUploadFileIndex = ref(0)
 const mediaUploadFileCount = ref(0)
+const videoRetryPending = ref(false)
+const videoSelectionWarning = ref('')
 const videoAltText = ref('')
 const videoPreviewUrl = ref('')
 const imageTargetSection = ref('')
 const imageAltDraft = ref<Record<string, string>>({})
-const galleryAssetSelection = ref<Record<string, string>>({})
+const galleryAssetSelection = ref<Record<string, string[]>>({})
 const selectedAudioFile = ref<File | null>(null)
 const audioDragActive = ref(false)
 const selectedAudioId = ref('')
@@ -171,7 +173,9 @@ const imageUploadButtonLabel = computed(() => mediaUploading.value
     : 'Ajouter à la médiathèque')
 const videoUploadButtonLabel = computed(() => mediaUploading.value
   ? `Vidéo ${mediaUploadFileIndex.value}/${mediaUploadFileCount.value} · ${mediaUploadProgress.value}%…`
-  : selectedVideos.value.length > 1
+  : videoRetryPending.value && selectedVideos.value.length > 0
+    ? `Réessayer les ${selectedVideos.value.length} vidéo${selectedVideos.value.length === 1 ? '' : 's'} restante${selectedVideos.value.length === 1 ? '' : 's'}`
+    : selectedVideos.value.length > 1
     ? `Ajouter ${selectedVideos.value.length} vidéos`
     : 'Ajouter la vidéo à la médiathèque')
 const musicLoading = ref(false)
@@ -331,7 +335,7 @@ async function loadSite() {
   }
 }
 
-async function loadMedia() {
+async function loadMedia(): Promise<boolean> {
   mediaLoading.value = true
   mediaError.value = ''
   mediaMessage.value = ''
@@ -343,10 +347,12 @@ async function loadMedia() {
         .map(item => [item.id, item.altText ?? ''])
     )
     mediaLibraryReady.value = true
+    return true
   } catch (error) {
     console.error('Impossible de charger la médiathèque du site.', error)
     mediaLibraryReady.value = false
     mediaError.value = 'La médiathèque n’a pas pu être chargée.'
+    return false
   } finally {
     mediaLoading.value = false
   }
@@ -628,30 +634,19 @@ function setVideoPreview(files: File[]) {
 
 function selectVideoFiles(files: File[]): boolean {
   if (!files.length) return false
-  for (const file of files) {
-    const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'video')
-    if (validationError === 'type') {
-      selectedVideos.value = []
-      videoAltText.value = ''
-      setVideoPreview([])
-      mediaError.value = 'Choisissez uniquement des vidéos MP4, WebM ou MOV valides.'
-      return false
-    }
-    if (validationError === 'size') {
-      selectedVideos.value = []
-      videoAltText.value = ''
-      setVideoPreview([])
-      mediaError.value = `Chaque vidéo doit faire au maximum 100 Mo (${file.name}).`
-      return false
-    }
-  }
+  const { accepted: validFiles, rejected } = validateSiteMediaUploadBatch(files, 'video')
+  const rejectedFiles = rejected.map(({ file, error }) => `${file.name} : ${error === 'size' ? 'dépasse la limite de 100 Mo' : 'format non pris en charge'}`)
 
-  selectedVideos.value = files
+  selectedVideos.value = validFiles
+  videoRetryPending.value = false
+  videoSelectionWarning.value = rejectedFiles.length
+    ? `Fichiers ignorés : ${rejectedFiles.join(', ')}. Les vidéos valides restent sélectionnées.`
+    : ''
   videoAltText.value = ''
-  setVideoPreview(files)
-  mediaError.value = ''
+  setVideoPreview(validFiles)
+  mediaError.value = validFiles.length ? '' : videoSelectionWarning.value
   mediaMessage.value = ''
-  return true
+  return validFiles.length > 0
 }
 
 function chooseVideos(event: Event) {
@@ -829,12 +824,16 @@ async function uploadVideo() {
   mediaMessage.value = ''
   const failedFiles: File[] = []
   let firstFailureReason = ''
+  let libraryRefreshFailed = false
+  let uploadedCount = 0
   try {
     for (const [index, file] of files.entries()) {
       mediaUploadFileIndex.value = index + 1
       mediaUploadProgress.value = 0
       try {
         await uploadVideoFile(file, files.length === 1 ? videoAltText.value.trim() || undefined : undefined)
+        uploadedCount += 1
+        libraryRefreshFailed = !await loadMedia()
       } catch (error) {
         console.error(`Impossible de téléverser la vidéo « ${file.name} ».`, error)
         failedFiles.push(file)
@@ -842,9 +841,8 @@ async function uploadVideo() {
       }
     }
 
-    const uploadedCount = files.length - failedFiles.length
-    if (uploadedCount > 0) await loadMedia()
     selectedVideos.value = failedFiles
+    videoRetryPending.value = failedFiles.length > 0
     videoAltText.value = ''
     if (videoFileInput.value) videoFileInput.value.value = ''
     setVideoPreview(failedFiles)
@@ -852,7 +850,9 @@ async function uploadVideo() {
       mediaMessage.value = `${uploadedCount} vidéo${uploadedCount === 1 ? '' : 's'} ajoutée${uploadedCount === 1 ? '' : 's'} à la médiathèque.`
     }
     if (failedFiles.length) {
-      mediaError.value = `Échec pour ${failedFiles.map(file => file.name).join(', ')}. ${firstFailureReason}`
+      mediaError.value = `Échec pour ${failedFiles.map(file => file.name).join(', ')}. Les vidéos en échec restent sélectionnées : réessayez. ${firstFailureReason}`
+    } else if (libraryRefreshFailed) {
+      mediaError.value = 'Les vidéos ont été enregistrées, mais la médiathèque n’a pas pu être actualisée. Réessayez son chargement.'
     }
   } finally {
     mediaUploading.value = false
@@ -976,33 +976,55 @@ function travelPreviewStops(section: EditableSection): PublicGiftTravelStop[] {
   })
 }
 
-function galleryAvailableMedia(section: EditableSection) {
+function unselectedGalleryMedia(section: EditableSection) {
   const selectedIds = new Set(galleryItems(section).map(item => item.mediaId))
+  return visualMediaLibrary.value.filter(asset => !selectedIds.has(asset.id))
+}
+
+function galleryAvailableMedia(section: EditableSection) {
   const query = galleryPickerSearch.value.trim().toLocaleLowerCase()
-  return visualMediaLibrary.value.filter(asset =>
-    !selectedIds.has(asset.id)
-    && (!query || (asset.altText ?? '').toLocaleLowerCase().includes(query))
+  return unselectedGalleryMedia(section).filter(asset =>
+    !query || (asset.altText ?? '').toLocaleLowerCase().includes(query)
   )
 }
 
-function addGalleryImage(section: EditableSection) {
-  const mediaId = galleryAssetSelection.value[section.slug]
+function toggleGalleryAssetSelection(section: EditableSection, mediaId: string) {
+  const selectedIds = galleryAssetSelection.value[section.slug] ?? []
+  galleryAssetSelection.value = {
+    ...galleryAssetSelection.value,
+    [section.slug]: selectedIds.includes(mediaId)
+      ? selectedIds.filter(id => id !== mediaId)
+      : [...selectedIds, mediaId]
+  }
+}
+
+function addGalleryMedia(section: EditableSection, assets: SiteMedia[]) {
   if (mediaLoading.value || !mediaLibraryReady.value) {
     mediaError.value = 'La médiathèque doit être disponible pour ajouter un média à la galerie.'
     return
   }
-  const asset = visualMediaLibrary.value.find(item => item.id === mediaId)
-  if (section.kind !== 'gallery' || !asset || galleryItems(section).some(item => item.mediaId === asset.id)) {
+  const availableIds = new Set(unselectedGalleryMedia(section).map(asset => asset.id))
+  const assetsToAdd = assets.filter(asset => availableIds.has(asset.id))
+  if (section.kind !== 'gallery' || !assetsToAdd.length) {
     mediaError.value = 'Choisissez un média disponible dans la médiathèque.'
     return
   }
-  section.content.galleryItems = [...galleryItems(section), {
-    mediaId: asset.id,
-    caption: '',
-    animation: 'fade-up'
-  }]
-  galleryAssetSelection.value[section.slug] = ''
+  section.content.galleryItems = [
+    ...galleryItems(section),
+    ...assetsToAdd.map(asset => ({ mediaId: asset.id, caption: '', animation: 'fade-up' as const }))
+  ]
+  galleryAssetSelection.value = { ...galleryAssetSelection.value, [section.slug]: [] }
+  saved.value = false
   mediaError.value = ''
+}
+
+function addSelectedGalleryMedia(section: EditableSection) {
+  const selectedIds = new Set(galleryAssetSelection.value[section.slug] ?? [])
+  addGalleryMedia(section, unselectedGalleryMedia(section).filter(asset => selectedIds.has(asset.id)))
+}
+
+function addAllGalleryMedia(section: EditableSection) {
+  addGalleryMedia(section, unselectedGalleryMedia(section))
 }
 
 function updateGalleryItem(section: EditableSection, index: number, patch: Partial<GiftGallerySelection>) {
@@ -1330,23 +1352,29 @@ async function loadLetterDefaults() {
                   :key="asset.id"
                   type="button"
                   class="gallery-picker__item"
-                  :class="{ 'gallery-picker__item--selected': galleryAssetSelection[section.slug] === asset.id }"
-                  :aria-pressed="galleryAssetSelection[section.slug] === asset.id"
-                  @click="galleryAssetSelection[section.slug] = asset.id"
+                  :class="{ 'gallery-picker__item--selected': galleryAssetSelection[section.slug]?.includes(asset.id) }"
+                  :aria-pressed="galleryAssetSelection[section.slug]?.includes(asset.id) ?? false"
+                  @click="toggleGalleryAssetSelection(section, asset.id)"
                 >
                   <video v-if="asset.kind === 'video'" :src="asset.secureUrl" muted playsinline preload="metadata" :aria-label="asset.altText || 'Aperçu de la vidéo'" />
                   <img v-else :src="asset.secureUrl" :alt="asset.altText || ''" loading="lazy">
                   <span><strong>{{ asset.altText || (asset.kind === 'video' ? 'Vidéo sans description' : 'Image sans description') }}</strong><small>{{ asset.kind === 'video' ? 'Vidéo' : `${asset.width} × ${asset.height}` }}</small></span>
-                  <UIcon v-if="galleryAssetSelection[section.slug] === asset.id" name="i-lucide-circle-check" />
+                  <UIcon v-if="galleryAssetSelection[section.slug]?.includes(asset.id)" name="i-lucide-circle-check" />
                 </button>
-                <button type="button" class="gallery-picker__add" :disabled="!galleryAssetSelection[section.slug]" @click="addGalleryImage(section)">
+                <button type="button" class="gallery-picker__add" :disabled="!galleryAssetSelection[section.slug]?.length" @click="addSelectedGalleryMedia(section)">
                   <UIcon name="i-lucide-images" />
-                  <strong>Ajouter à la galerie</strong>
-                  <small>Prévisualisation prête</small>
+                  <strong>Ajouter la sélection</strong>
+                  <small>{{ galleryAssetSelection[section.slug]?.length ?? 0 }} média{{ galleryAssetSelection[section.slug]?.length === 1 ? '' : 's' }} sélectionné{{ galleryAssetSelection[section.slug]?.length === 1 ? '' : 's' }}</small>
+                </button>
+                <button type="button" class="gallery-picker__add gallery-picker__add--all" :disabled="!unselectedGalleryMedia(section).length" @click="addAllGalleryMedia(section)">
+                  <UIcon name="i-lucide-list-plus" />
+                  <strong>Tout ajouter</strong>
+                  <small>{{ unselectedGalleryMedia(section).length }} média{{ unselectedGalleryMedia(section).length === 1 ? '' : 's' }} hors galerie</small>
                 </button>
               </div>
               <p v-if="mediaLibraryReady && !visualMediaLibrary.length" class="field-help">Téléversez d’abord des images ou vidéos dans l’onglet Médiathèque.</p>
-              <p v-else-if="mediaLibraryReady && visualMediaLibrary.length && !galleryAvailableMedia(section).length" class="field-help">Tous les médias de la médiathèque sont déjà dans cette galerie.</p>
+              <p v-else-if="mediaLibraryReady && visualMediaLibrary.length && !unselectedGalleryMedia(section).length" class="field-help">Tous les médias de la médiathèque sont déjà dans cette galerie.</p>
+              <p v-else-if="mediaLibraryReady && unselectedGalleryMedia(section).length && !galleryAvailableMedia(section).length" class="field-help">Aucun média ne correspond à cette recherche.</p>
               <div v-if="galleryItems(section).length" class="gallery-admin-list">
                 <article
                   v-for="(item, itemIndex) in galleryItems(section)"
@@ -1579,6 +1607,7 @@ async function loadLetterDefaults() {
                 <small class="field-help">Sélectionnez ou déposez plusieurs vidéos. 100 Mo et 5 minutes maximum par vidéo.</small>
               </label>
               <p v-if="selectedVideos.length" class="field-help" role="status">{{ selectedVideos.length }} vidéo{{ selectedVideos.length === 1 ? '' : 's' }} sélectionnée{{ selectedVideos.length === 1 ? '' : 's' }} : {{ selectedVideos.map(file => file.name).join(', ') }}</p>
+              <p v-if="videoSelectionWarning" class="field-help" role="status">{{ videoSelectionWarning }}</p>
             </div>
             <label v-if="selectedVideos.length <= 1" class="field-label">Description de la vidéo
               <input v-model="videoAltText" class="field-control" maxlength="300" placeholder="Facultatif — décrivez brièvement la vidéo">

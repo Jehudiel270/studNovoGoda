@@ -69,3 +69,19 @@ export function validateSiteMediaUpload(
   if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > MAX_SITE_MEDIA_BYTES[kind]) return 'size'
   return null
 }
+
+export function validateSiteMediaUploadBatch<T extends { name: string, type: string, size: number }>(
+  files: readonly T[],
+  kind: SiteMediaKind
+): { accepted: T[], rejected: Array<{ file: T, error: SiteMediaUploadError }> } {
+  const accepted: T[] = []
+  const rejected: Array<{ file: T, error: SiteMediaUploadError }> = []
+
+  for (const file of files) {
+    const error = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, kind)
+    if (error) rejected.push({ file, error })
+    else accepted.push(file)
+  }
+
+  return { accepted, rejected }
+}
