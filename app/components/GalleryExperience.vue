@@ -11,14 +11,20 @@ const props = withDefaults(defineProps<{
 }>(), { language: 'fr' })
 
 const activeIndex = ref<number | null>(null)
-const activeFilter = ref<'all' | 'photos'>('all')
+const activeFilter = ref<'all' | 'photos' | 'videos'>('all')
 const closeButton = ref<HTMLButtonElement | null>(null)
 const dialog = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
 let touchStart: { x: number, y: number } | null = null
 
-const activeItem = computed(() => activeIndex.value === null ? null : props.items[activeIndex.value] ?? null)
-const displayedItems = computed(() => activeFilter.value === 'photos' ? props.items : props.items)
+const activeItem = computed(() => activeIndex.value === null ? null : photoItems.value[activeIndex.value] ?? null)
+const photoItems = computed(() => props.items.filter(item => item.kind === 'image'))
+const videoItems = computed(() => props.items.filter(item => item.kind === 'video'))
+const displayedItems = computed(() => activeFilter.value === 'photos'
+  ? photoItems.value
+  : activeFilter.value === 'videos'
+    ? videoItems.value
+    : props.items)
 const t = (key: PublicExperienceCopyKey, ...values: (string | number)[]) => publicExperienceText(props.language, key, ...values)
 const photoCountParts = computed(() => {
   const marker = '\uE000'
@@ -28,6 +34,10 @@ const photoCountParts = computed(() => {
 
 function plainCaption(item: PublicGiftGalleryItem) {
   return htmlToPlainText(item.caption).trim()
+}
+
+function photoPosition(item: PublicGiftGalleryItem) {
+  return photoItems.value.findIndex(photo => photo.id === item.id) + 1
 }
 
 function openImage(index: number, event: MouseEvent) {
@@ -42,8 +52,8 @@ function close() {
 }
 
 function move(offset: -1 | 1) {
-  if (!props.items.length || activeIndex.value === null) return
-  activeIndex.value = (activeIndex.value + offset + props.items.length) % props.items.length
+  if (!photoItems.value.length || activeIndex.value === null) return
+  activeIndex.value = (activeIndex.value + offset + photoItems.value.length) % photoItems.value.length
 }
 
 function onTouchStart(event: TouchEvent) {
@@ -88,8 +98,14 @@ function onDialogKeydown(event: KeyboardEvent) {
   }
 }
 
-watch(() => props.items.length, (length) => {
+watch(() => photoItems.value.length, (length) => {
   if (activeIndex.value !== null && activeIndex.value >= length) close()
+})
+
+watch([() => photoItems.value.length, () => videoItems.value.length], ([photos, videos]) => {
+  if ((activeFilter.value === 'photos' && !photos) || (activeFilter.value === 'videos' && !videos)) {
+    activeFilter.value = 'all'
+  }
 })
 </script>
 
@@ -98,24 +114,29 @@ watch(() => props.items.length, (length) => {
     <header class="gallery-experience__header">
       <p>{{ t('galleryEyebrow') }}</p>
       <h2 class="gallery-title">{{ title }}</h2>
-      <p class="gallery-experience__counts"><span>{{ photoCountParts.before }}</span><strong>{{ items.length }}</strong><span>{{ photoCountParts.after }}</span></p>
+      <p class="gallery-experience__counts"><span>{{ photoCountParts.before }}</span><strong>{{ photoItems.length }}</strong><span>{{ photoCountParts.after }}</span></p>
     </header>
     <div class="gallery-experience__toolbar" role="group" :aria-label="t('filterMedia')">
       <button type="button" :aria-pressed="activeFilter === 'all'" :class="{ 'is-active': activeFilter === 'all' }" @click="activeFilter = 'all'">{{ t('all') }} <span>{{ items.length }}</span></button>
-      <button type="button" :aria-pressed="activeFilter === 'photos'" :class="{ 'is-active': activeFilter === 'photos' }" @click="activeFilter = 'photos'">{{ t('photos') }} <span>{{ items.length }}</span></button>
+      <button v-if="photoItems.length" type="button" :aria-pressed="activeFilter === 'photos'" :class="{ 'is-active': activeFilter === 'photos' }" @click="activeFilter = 'photos'">{{ t('photos') }} <span>{{ photoItems.length }}</span></button>
+      <button v-if="videoItems.length" type="button" :aria-pressed="activeFilter === 'videos'" :class="{ 'is-active': activeFilter === 'videos' }" @click="activeFilter = 'videos'">{{ t('video') }} <span>{{ videoItems.length }}</span></button>
     </div>
-    <div v-if="items.length" class="gallery-grid" :class="`gallery-grid--${props.layout || 'masonry'}`">
+    <div v-if="displayedItems.length" class="gallery-grid" :class="`gallery-grid--${props.layout || 'masonry'}`">
       <article
-        v-for="(item, index) in displayedItems"
+        v-for="item in displayedItems"
         :key="item.id"
         class="gallery-card"
         :class="`gallery-card--${item.animation}`"
       >
+        <div v-if="item.kind === 'video'" class="gallery-video">
+          <video :src="item.url" controls playsinline preload="metadata" :aria-label="plainCaption(item) || item.alt" />
+        </div>
         <button
+          v-else
           class="gallery-tile"
           type="button"
-          :aria-label="plainCaption(item) ? t('openImage', plainCaption(item)) : t('openNumberedImage', index + 1, items.length)"
-          @click="openImage(index, $event)"
+          :aria-label="plainCaption(item) ? t('openImage', plainCaption(item)) : t('openNumberedImage', photoPosition(item), photoItems.length)"
+          @click="openImage(photoPosition(item) - 1, $event)"
         >
           <img :src="item.url" :alt="item.alt" loading="lazy" decoding="async">
           <span class="gallery-open-hint"><UIcon name="i-lucide-expand" />{{ t('enlarge') }}</span>
@@ -145,17 +166,17 @@ watch(() => props.items.length, (length) => {
           <button ref="closeButton" class="lightbox-close" type="button" :aria-label="t('closeImage')" @click="close">
             <UIcon name="i-lucide-x" />
           </button>
-          <button v-if="items.length > 1" class="lightbox-nav lightbox-nav--previous" type="button" :aria-label="t('previousImage')" @click="move(-1)">
+          <button v-if="photoItems.length > 1" class="lightbox-nav lightbox-nav--previous" type="button" :aria-label="t('previousImage')" @click="move(-1)">
             <UIcon name="i-lucide-chevron-left" />
           </button>
           <figure>
             <img :src="activeItem.url" :alt="activeItem.alt">
             <figcaption v-if="plainCaption(activeItem)" v-html="activeItem.caption" />
           </figure>
-          <button v-if="items.length > 1" class="lightbox-nav lightbox-nav--next" type="button" :aria-label="t('nextImage')" @click="move(1)">
+          <button v-if="photoItems.length > 1" class="lightbox-nav lightbox-nav--next" type="button" :aria-label="t('nextImage')" @click="move(1)">
             <UIcon name="i-lucide-chevron-right" />
           </button>
-          <p class="lightbox-count" aria-live="polite">{{ activeIndex! + 1 }} / {{ items.length }}</p>
+          <p class="lightbox-count" aria-live="polite">{{ activeIndex! + 1 }} / {{ photoItems.length }}</p>
         </section>
       </div>
     </Teleport>
@@ -182,6 +203,7 @@ watch(() => props.items.length, (length) => {
 .gallery-grid--masonry .gallery-card:nth-child(5n+1){grid-column:span 2}
 .gallery-card--zoom-in{animation-name:gallery-zoom}.gallery-card--drift-left{animation-name:gallery-left}.gallery-card--drift-right{animation-name:gallery-right}
 .gallery-tile{position:relative;display:block;width:100%;overflow:hidden;aspect-ratio:4/3;padding:0;border:0;background:#11141c;cursor:zoom-in}
+.gallery-video{width:100%;aspect-ratio:4/3;background:#11141c}.gallery-video video{display:block;width:100%;height:100%;object-fit:cover}
 .gallery-tile img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .65s cubic-bezier(.2,.7,.2,1),filter .65s}
 .gallery-tile:hover img,.gallery-tile:focus-visible img{transform:scale(1.055);filter:saturate(1.08)}
 .gallery-tile:focus-visible,.lightbox button:focus-visible{outline:2px solid #e8c986;outline-offset:3px}

@@ -18,7 +18,7 @@ import {
   normalizeGiftNavigationPosition,
   type GiftNavigationPosition
 } from '#shared/gift-navigation'
-import { isSecureGiftImageUrl, normalizeGiftTravelStops } from '#shared/travel-experience'
+import { isSecureGiftImageUrl, normalizeGiftTravelStops, type PublicGiftTravelStop } from '#shared/travel-experience'
 import { MAX_SITE_MEDIA_BYTES, validateSiteAudioUpload, validateSiteMediaUpload } from '#shared/site-media-upload'
 import { getTimeZoneGroups } from '#shared/time-zones'
 import { z } from 'zod'
@@ -86,6 +86,7 @@ const selectedVideoFiles = ref<File[]>([])
 const videoPreviewUrls = ref<string[]>([])
 const videoAltTexts = ref<string[]>([])
 const uploadedVideoMediaIds = ref<Array<string | undefined>>([])
+const galleryVideoSelections = ref<boolean[]>([])
 const videoUploadError = ref('')
 const videoUploadMessage = ref('')
 const videoUploadProgress = ref(0)
@@ -97,8 +98,8 @@ const letterExperienceStyle = ref<LetterExperienceStyle>(DEFAULT_LETTER_EXPERIEN
 const navigationPosition = ref<GiftNavigationPosition>(DEFAULT_GIFT_NAVIGATION_POSITION)
 type TravelStopDraft = { title: string, location: string, date: string, html: string, mediaId?: string, mediaUrl?: string }
 const travelStops = ref<TravelStopDraft[]>([{ title: '', location: '', date: '', html: '', mediaUrl: '' }])
-const travelImageSelections = ref<Record<number, string>>({})
-const uploadedImageAssets = ref<Array<{ id: string, altText: string, fileName: string }>>([])
+const travelMediaSelections = ref<Record<number, string>>({})
+const uploadedImageAssets = ref<Array<{ id: string, altText: string, fileName: string, secureUrl: string }>>([])
 const pendingInlineImages = ref<Map<string, File>>(new Map())
 const designSettings = ref<GiftDesignSettings>(normalizeGiftDesignSettings(DEFAULT_GIFT_DESIGN_SETTINGS))
 const hydrated = ref(false)
@@ -380,6 +381,28 @@ function moveTravelStop(index: number, direction: -1 | 1) {
   reordered[index] = reordered[target]!
   reordered[target] = current
   travelStops.value = reordered
+
+  const currentSelection = travelMediaSelections.value[index]
+  const targetSelection = travelMediaSelections.value[target]
+  const selections = Object.fromEntries(
+    Object.entries(travelMediaSelections.value).filter(([stopIndex]) =>
+      Number(stopIndex) !== index && Number(stopIndex) !== target
+    )
+  )
+  if (currentSelection !== undefined) selections[target] = currentSelection
+  if (targetSelection !== undefined) selections[index] = targetSelection
+  travelMediaSelections.value = selections
+}
+
+function removeTravelStop(index: number) {
+  travelStops.value.splice(index, 1)
+  travelMediaSelections.value = Object.fromEntries(
+    Object.entries(travelMediaSelections.value).flatMap(([stopIndex, selection]) => {
+      const currentIndex = Number(stopIndex)
+      if (currentIndex === index) return []
+      return [[String(currentIndex > index ? currentIndex - 1 : currentIndex), selection]]
+    })
+  )
 }
 
 function updateActiveSectionContent(value: string) {
@@ -444,14 +467,19 @@ function buildSections(includeMedia: boolean) {
     if (!definition) return []
 
     const stops = travelStops.value.map((stop, index) => {
-      const selection = travelImageSelections.value[index]
-      const mediaId = includeMedia
-        ? selection?.startsWith('pending:')
-          ? uploadedGalleryMediaIds.value[Number(selection.slice('pending:'.length))]
-          : selection?.startsWith('uploaded:')
-            ? selection.slice('uploaded:'.length)
-            : stop.mediaId
-        : undefined
+      const selection = travelMediaSelections.value[index]
+      let mediaId: string | undefined
+      if (includeMedia) {
+        if (selection?.startsWith('pending:')) {
+          mediaId = uploadedGalleryMediaIds.value[Number(selection.slice('pending:'.length))]
+        } else if (selection?.startsWith('pending-video:')) {
+          mediaId = uploadedVideoMediaIds.value[Number(selection.slice('pending-video:'.length))]
+        } else if (selection?.startsWith('uploaded:')) {
+          mediaId = selection.slice('uploaded:'.length)
+        } else {
+          mediaId = stop.mediaId
+        }
+      }
       const stopWithoutMediaId = {
         title: stop.title,
         location: stop.location,
@@ -466,13 +494,18 @@ function buildSections(includeMedia: boolean) {
       }
     })
     const galleryItems = includeMedia && form.sectionSlugs.includes('galerie')
-      ? uploadedGalleryMediaIds.value.flatMap((mediaId, index) => mediaId
-          ? [{
+      ? [
+          ...uploadedGalleryMediaIds.value.flatMap((mediaId, index) => mediaId
+            ? [{
               mediaId,
               caption: galleryCaptions.value[index] ?? '',
               animation: index % 3 === 0 ? 'fade-up' as const : index % 3 === 1 ? 'zoom-in' as const : 'drift-right' as const
             }]
-          : [])
+            : []),
+          ...uploadedVideoMediaIds.value.flatMap((mediaId, index) => mediaId && galleryVideoSelections.value[index]
+            ? [{ mediaId, caption: '', animation: 'fade-up' as const }]
+            : [])
+        ]
       : []
 
     const content: Record<string, unknown> = slug === 'accueil'
@@ -655,7 +688,7 @@ function selectTravelImageFile(index: number, event: Event) {
   const previousCount = selectedGalleryFiles.value.length
   appendGalleryFiles([file])
   if (selectedGalleryFiles.value.length === previousCount + 1) {
-    travelImageSelections.value[index] = `pending:${previousCount}`
+    travelMediaSelections.value[index] = `pending:${previousCount}`
     updateTravelStop(index, { mediaUrl: '' })
   }
   input.value = ''
@@ -668,8 +701,8 @@ function removeGalleryImage(index: number) {
   galleryPreviewUrls.value.splice(index, 1)
   galleryAltTexts.value.splice(index, 1)
   galleryCaptions.value.splice(index, 1)
-  travelImageSelections.value = Object.fromEntries(
-    Object.entries(travelImageSelections.value).flatMap(([stopIndex, selection]) => {
+  travelMediaSelections.value = Object.fromEntries(
+    Object.entries(travelMediaSelections.value).flatMap(([stopIndex, selection]) => {
       if (!selection.startsWith('pending:')) return [[stopIndex, selection]]
       const imageIndex = Number(selection.slice('pending:'.length))
       if (imageIndex === index) return []
@@ -684,19 +717,40 @@ function setTravelImageLink(index: number, value: string) {
 }
 
 function clearTravelImageSelection(index: number) {
-  travelImageSelections.value = Object.fromEntries(
-    Object.entries(travelImageSelections.value).filter(([stopIndex]) => Number(stopIndex) !== index)
+  travelMediaSelections.value = Object.fromEntries(
+    Object.entries(travelMediaSelections.value).filter(([stopIndex]) => Number(stopIndex) !== index)
   )
 }
 
 function setTravelImageSelection(index: number, value: string) {
   if (value) {
-    travelImageSelections.value[index] = value
+    travelMediaSelections.value[index] = value
     updateTravelStop(index, { mediaUrl: '', mediaId: undefined })
   } else {
     clearTravelImageSelection(index)
     updateTravelStop(index, { mediaId: undefined })
   }
+}
+
+function travelPreviewStops(): PublicGiftTravelStop[] {
+  return travelStops.value.map(({ mediaId: _mediaId, mediaUrl, ...stop }, index) => {
+    const selection = travelMediaSelections.value[index] ?? ''
+    const imageIndex = selection.startsWith('pending:') ? Number(selection.slice('pending:'.length)) : -1
+    const videoIndex = selection.startsWith('pending-video:') ? Number(selection.slice('pending-video:'.length)) : -1
+    const uploadedImageId = selection.startsWith('uploaded:') ? selection.slice('uploaded:'.length) : ''
+    const uploadedImage = uploadedImageAssets.value.find(asset => asset.id === uploadedImageId)
+    const media = imageIndex >= 0
+      ? { kind: 'image' as const, url: galleryPreviewUrls.value[imageIndex] ?? '', alt: galleryAltTexts.value[imageIndex] || 'Souvenir du voyage' }
+      : videoIndex >= 0
+        ? { kind: 'video' as const, url: videoPreviewUrls.value[videoIndex] ?? '', alt: videoAltTexts.value[videoIndex] || 'Vidéo du voyage' }
+        : uploadedImage
+          ? { kind: 'image' as const, url: uploadedImage.secureUrl, alt: uploadedImage.altText || 'Souvenir du voyage' }
+          : mediaUrl?.trim()
+            ? { kind: 'image' as const, url: mediaUrl.trim(), alt: 'Souvenir du voyage' }
+            : undefined
+
+    return { ...stop, ...(media?.url ? { media } : {}) }
+  })
 }
 
 function selectVideos(event: Event) {
@@ -719,6 +773,7 @@ function selectVideos(event: Event) {
   selectedVideoFiles.value = [...selectedVideoFiles.value, ...validFiles]
   videoPreviewUrls.value = [...videoPreviewUrls.value, ...validFiles.map(file => URL.createObjectURL(file))]
   videoAltTexts.value = [...videoAltTexts.value, ...validFiles.map(() => '')]
+  galleryVideoSelections.value = [...galleryVideoSelections.value, ...validFiles.map(() => false)]
   input.value = ''
 }
 
@@ -728,6 +783,15 @@ function removeVideo(index: number) {
   selectedVideoFiles.value.splice(index, 1)
   videoPreviewUrls.value.splice(index, 1)
   videoAltTexts.value.splice(index, 1)
+  galleryVideoSelections.value.splice(index, 1)
+  travelMediaSelections.value = Object.fromEntries(
+    Object.entries(travelMediaSelections.value).flatMap(([stopIndex, selection]) => {
+      if (!selection.startsWith('pending-video:')) return [[stopIndex, selection]]
+      const selectedVideoIndex = Number(selection.slice('pending-video:'.length))
+      if (selectedVideoIndex === index) return []
+      return [[stopIndex, `pending-video:${selectedVideoIndex > index ? selectedVideoIndex - 1 : selectedVideoIndex}`]]
+    })
+  )
 }
 
 async function uploadSiteMedia(
@@ -796,7 +860,8 @@ async function uploadGalleryImages(): Promise<boolean> {
         uploadedImageAssets.value.push({
           id: completed.id,
           altText: galleryAltTexts.value[index]?.trim() ?? '',
-          fileName: file.name
+          fileName: file.name,
+          secureUrl: completed.secureUrl
         })
       }
     }
@@ -831,7 +896,7 @@ async function uploadVideos(): Promise<boolean> {
       uploadedVideoMediaIds.value[index] = completed.id
     }
     videoUploadProgress.value = 100
-    videoUploadMessage.value = `${uploadedVideoMediaIds.value.filter(Boolean).length} vidéo${uploadedVideoMediaIds.value.filter(Boolean).length === 1 ? '' : 's'} enregistrée${uploadedVideoMediaIds.value.filter(Boolean).length === 1 ? '' : 's'} pour Souvenirs.`
+    videoUploadMessage.value = `${uploadedVideoMediaIds.value.filter(Boolean).length} vidéo${uploadedVideoMediaIds.value.filter(Boolean).length === 1 ? '' : 's'} enregistrée${uploadedVideoMediaIds.value.filter(Boolean).length === 1 ? '' : 's'} pour le site.`
     return true
   } catch (error) {
     console.error('Impossible d’ajouter les vidéos au site.', error)
@@ -1098,7 +1163,7 @@ async function copyRecipientPassword() {
             <details v-if="form.sectionSlugs.includes('galerie')" class="chapter-details">
               <summary>Disposition de la galerie</summary>
               <fieldset class="gallery-layout-fieldset">
-                <legend>Choisissez l’agencement des photos</legend>
+                <legend>Choisissez l’agencement des médias</legend>
                 <div class="gallery-layout-grid">
                   <label v-for="choice in GALLERY_LAYOUT_CHOICES" :key="choice.value" class="gallery-layout-choice" :class="{ 'gallery-layout-choice--selected': galleryLayout === choice.value }">
                     <input v-model="galleryLayout" type="radio" name="gallery-layout" :value="choice.value">
@@ -1157,12 +1222,12 @@ async function copyRecipientPassword() {
               </section>
             </details>
 
-            <details v-if="form.sectionSlugs.includes('souvenirs')" class="chapter-details">
-              <summary>Vidéos de Souvenirs · {{ selectedVideoFiles.length }} sélectionnée{{ selectedVideoFiles.length === 1 ? '' : 's' }}</summary>
+            <details v-if="form.sectionSlugs.some(slug => ['galerie', 'voyage', 'souvenirs'].includes(slug))" class="chapter-details">
+              <summary>Vidéos du site · {{ selectedVideoFiles.length }} sélectionnée{{ selectedVideoFiles.length === 1 ? '' : 's' }}</summary>
               <section class="gallery-upload-card">
                 <header class="panel-title">
                   <span class="panel-number"><UIcon name="i-lucide-film" /></span>
-                  <div><h3>Vidéos du site</h3><p>La page Souvenirs les intégrera automatiquement avec toutes les photos et vidéos du site.</p></div>
+                  <div><h3>Vidéos du site</h3><p>Si le chapitre Souvenirs est activé, il les affichera automatiquement. Vous pourrez aussi les ajouter à la galerie ou aux étapes du voyage.</p></div>
                 </header>
                 <label class="gallery-file-drop" for="souvenir-videos">
                   <UIcon name="i-lucide-video" />
@@ -1178,6 +1243,10 @@ async function copyRecipientPassword() {
                       <small>{{ (file.size / 1024 / 1024).toFixed(1) }} Mo</small>
                       <label class="field-label">Description · facultative
                         <input v-model="videoAltTexts[index]" class="field-control" maxlength="300" :disabled="Boolean(createdDraft)" placeholder="Décrivez brièvement cette vidéo">
+                      </label>
+                      <label v-if="form.sectionSlugs.includes('galerie')" class="field-label gallery-video-gallery-option">
+                        <input v-model="galleryVideoSelections[index]" type="checkbox" :disabled="Boolean(createdDraft)">
+                        Ajouter cette vidéo à la galerie
                       </label>
                     </div>
                     <button type="button" class="icon-button" :disabled="Boolean(createdDraft)" :aria-label="`Retirer ${file.name}`" @click="removeVideo(index)"><UIcon name="i-lucide-trash-2" /></button>
@@ -1296,7 +1365,7 @@ async function copyRecipientPassword() {
                   <div>
                     <button type="button" class="icon-button" :disabled="index === 0" :aria-label="`Monter l’étape ${index + 1}`" @click="moveTravelStop(index, -1)"><UIcon name="i-lucide-arrow-up" /></button>
                     <button type="button" class="icon-button" :disabled="index === travelStops.length - 1" :aria-label="`Descendre l’étape ${index + 1}`" @click="moveTravelStop(index, 1)"><UIcon name="i-lucide-arrow-down" /></button>
-                    <button type="button" class="icon-button travel-editor__remove" :aria-label="`Supprimer l’étape ${index + 1}`" @click="travelStops.splice(index, 1)"><UIcon name="i-lucide-trash-2" /></button>
+                    <button type="button" class="icon-button travel-editor__remove" :aria-label="`Supprimer l’étape ${index + 1}`" @click="removeTravelStop(index)"><UIcon name="i-lucide-trash-2" /></button>
                   </div>
                 </header>
                 <div class="field-grid">
@@ -1305,13 +1374,14 @@ async function copyRecipientPassword() {
                   <label class="field-label">Date ou période<input :value="stop.date" class="field-control" maxlength="48" placeholder="Ex. Juin 2025" @input="updateTravelStop(index, { date: ($event.target as HTMLInputElement).value })"></label>
                 </div>
                 <div class="travel-media-fields">
-                  <label class="field-label">Image de cette étape
-                    <select :value="travelImageSelections[index] ?? ''" class="field-control" :disabled="creating" @change="setTravelImageSelection(index, ($event.target as HTMLSelectElement).value)">
-                      <option value="">Aucune photo sélectionnée</option>
-                      <option v-for="(file, fileIndex) in selectedGalleryFiles" :key="`pending-${fileIndex}`" :value="`pending:${fileIndex}`">{{ file.name }}</option>
-                      <option v-for="asset in uploadedImageAssets" :key="asset.id" :value="`uploaded:${asset.id}`">{{ asset.altText || asset.fileName }}</option>
+                  <label class="field-label">Média de cette étape
+                    <select :value="travelMediaSelections[index] ?? ''" class="field-control" :disabled="creating" @change="setTravelImageSelection(index, ($event.target as HTMLSelectElement).value)">
+                      <option value="">Aucun média sélectionné</option>
+                      <option v-for="(file, fileIndex) in selectedGalleryFiles" :key="`pending-${fileIndex}`" :value="`pending:${fileIndex}`">Image · {{ file.name }}</option>
+                      <option v-for="(file, fileIndex) in selectedVideoFiles" :key="`pending-video-${fileIndex}`" :value="`pending-video:${fileIndex}`">Vidéo · {{ file.name }}</option>
+                      <option v-for="asset in uploadedImageAssets" :key="asset.id" :value="`uploaded:${asset.id}`">Image · {{ asset.altText || asset.fileName }}</option>
                     </select>
-                    <small class="field-help">Choisissez une photo déjà ajoutée ou téléversez-en une propre à cette étape.</small>
+                    <small class="field-help">Choisissez une image ou une vidéo déjà ajoutée, ou téléversez une image propre à cette étape.</small>
                   </label>
                   <label class="travel-image-upload field-label">Téléverser une photo pour cette étape
                     <input class="field-control" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" :disabled="Boolean(createdDraft) || galleryUploading" @change="selectTravelImageFile(index, $event)">
@@ -1337,7 +1407,7 @@ async function copyRecipientPassword() {
               <button type="button" class="quiet-button travel-editor__add" @click="addTravelStop"><UIcon name="i-lucide-plus" />Ajouter une étape</button>
               <div class="travel-editor__preview" :style="{ '--gift-primary': designSettings.primaryColor, '--gift-secondary': designSettings.secondaryColor, '--gift-background': designSettings.backgroundColor }">
                 <p>APERÇU EN DIRECT</p>
-                <TravelExperience title="Voyage" :stops="travelStops" />
+                <TravelExperience title="Voyage" :stops="travelPreviewStops()" />
               </div>
             </section>
             </details>
@@ -1631,6 +1701,7 @@ async function copyRecipientPassword() {
 .gallery-upload-item>img,.gallery-upload-item>video{display:block;width:100%;height:9rem;object-fit:cover;background:#081225}
 .gallery-upload-item>div{display:grid;gap:.35rem;padding:.65rem}
 .gallery-upload-item strong{overflow:hidden;font-size:.62rem;text-overflow:ellipsis;white-space:nowrap}.gallery-upload-item small{color:var(--muted);font-size:.54rem}
+.gallery-video-gallery-option{display:flex;align-items:center;gap:.5rem}.gallery-video-gallery-option input{width:1rem;height:1rem;accent-color:var(--gold-bright)}
 .gallery-upload-progress{width:100%;height:.45rem;accent-color:var(--gold)}
 .gallery-upload-success{display:flex;align-items:center;gap:.45rem;margin:0;color:#a7c7a6;font-size:.68rem}.gallery-upload-success>:deep(svg){width:.95rem}
 .gallery-upload-button{justify-self:end}

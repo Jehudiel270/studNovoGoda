@@ -14,9 +14,9 @@ export type GalleryAnimation = z.infer<typeof galleryAnimationSchema>
 
 export const GALLERY_LAYOUT_CHOICES = [
   { value: 'masonry', label: 'Mosaïque éditoriale' },
-  { value: 'single', label: 'Une image à la fois' },
-  { value: 'duo', label: 'Deux images côte à côte' },
-  { value: 'trio', label: 'Trois images en scène' }
+  { value: 'single', label: 'Un média à la fois' },
+  { value: 'duo', label: 'Deux médias côte à côte' },
+  { value: 'trio', label: 'Trois médias en scène' }
 ] as const
 
 export type GalleryLayout = typeof GALLERY_LAYOUT_CHOICES[number]['value']
@@ -37,13 +37,14 @@ export const giftGalleryItemSchema = z.object({
 
 export const giftGalleryItemsSchema = z.array(giftGalleryItemSchema)
   .refine(items => new Set(items.map(item => item.mediaId)).size === items.length, {
-    message: 'Une image ne peut apparaître qu’une fois dans une galerie.'
+    message: 'Un média ne peut apparaître qu’une fois dans une galerie.'
   })
 
 export type GiftGallerySelection = z.infer<typeof giftGalleryItemSchema>
 
 export type PublicGiftGalleryItem = {
   id: string
+  kind: 'image' | 'video'
   url: string
   alt: string
   caption: string
@@ -62,7 +63,7 @@ export type PublicGiftGallerySection = {
  * Persist section.content.galleryItems as selections:
  * { mediaId, caption, animation }. The public site API resolves these IDs and
  * exposes section.content.galleryItems as PublicGiftGalleryItem[]:
- * { id, url, alt, caption, animation }. Mount with
+ * { id, kind, url, alt, caption, animation }. Mount with
  * <GalleryExperience :title="section.title" :items="section.content.galleryItems" />.
  */
 export function normalizeGiftGalleryItems(value: unknown): GiftGallerySelection[] {
@@ -111,7 +112,7 @@ export function resolveGiftGalleryItems(
 ): PublicGiftGalleryItem[] {
   const available = new Map(
     media
-      .filter(item => item.siteId === siteId && item.kind === 'image')
+      .filter(item => item.siteId === siteId && (item.kind === 'image' || item.kind === 'video'))
       .map(item => [item.id, item])
   )
 
@@ -120,8 +121,9 @@ export function resolveGiftGalleryItems(
     if (!asset) return []
     return [{
       id: asset.id,
+      kind: asset.kind === 'video' ? 'video' : 'image',
       url: asset.secureUrl,
-      alt: asset.altText?.trim() || 'Image du site',
+      alt: asset.altText?.trim() || (asset.kind === 'video' ? 'Vidéo du site' : 'Image du site'),
       caption: selection.caption,
       animation: selection.animation
     }]

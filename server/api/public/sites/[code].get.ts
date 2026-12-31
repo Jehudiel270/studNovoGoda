@@ -85,7 +85,7 @@ export default defineEventHandler(async (event) => {
         .from(siteMedia)
         .where(and(
           eq(siteMedia.siteId, site.id),
-          eq(siteMedia.kind, 'image'),
+          inArray(siteMedia.kind, ['image', 'video']),
           inArray(siteMedia.id, selectedMediaIds)
         ))
     : []

@@ -243,6 +243,9 @@ const recipientUrl = computed(() => {
 const audioLibrary = computed(() => media.value.filter(item => item.kind === 'audio'))
 const imageLibrary = computed(() => media.value.filter(item => item.kind === 'image'))
 const videoLibrary = computed(() => media.value.filter(item => item.kind === 'video'))
+const visualMediaLibrary = computed(() => media.value.filter(
+  (item): item is SiteMedia & { kind: 'image' | 'video' } => item.kind === 'image' || item.kind === 'video'
+))
 const filteredImageLibrary = computed(() => {
   const query = mediaSearch.value.trim().toLocaleLowerCase()
   return query
@@ -955,13 +958,19 @@ function removeTravelStop(section: EditableSection, index: number) {
 
 function travelPreviewStops(section: EditableSection): PublicGiftTravelStop[] {
   return travelStops(section).map(({ mediaId, mediaUrl, ...stop }) => {
-    const asset = imageLibrary.value.find(image => image.id === mediaId)
+    const asset = visualMediaLibrary.value.find(item => item.id === mediaId)
     return {
       ...stop,
       ...(asset
-        ? { media: { url: asset.secureUrl, alt: asset.altText?.trim() || 'Souvenir du voyage' } }
+        ? {
+            media: {
+              kind: asset.kind,
+              url: asset.secureUrl,
+              alt: asset.altText?.trim() || (asset.kind === 'video' ? 'Vidéo du voyage' : 'Souvenir du voyage')
+            }
+          }
         : mediaUrl
-          ? { media: { url: mediaUrl, alt: 'Souvenir du voyage' } }
+          ? { media: { kind: 'image', url: mediaUrl, alt: 'Souvenir du voyage' } }
           : {})
     }
   })
@@ -970,7 +979,7 @@ function travelPreviewStops(section: EditableSection): PublicGiftTravelStop[] {
 function galleryAvailableMedia(section: EditableSection) {
   const selectedIds = new Set(galleryItems(section).map(item => item.mediaId))
   const query = galleryPickerSearch.value.trim().toLocaleLowerCase()
-  return imageLibrary.value.filter(asset =>
+  return visualMediaLibrary.value.filter(asset =>
     !selectedIds.has(asset.id)
     && (!query || (asset.altText ?? '').toLocaleLowerCase().includes(query))
   )
@@ -979,12 +988,12 @@ function galleryAvailableMedia(section: EditableSection) {
 function addGalleryImage(section: EditableSection) {
   const mediaId = galleryAssetSelection.value[section.slug]
   if (mediaLoading.value || !mediaLibraryReady.value) {
-    mediaError.value = 'La médiathèque doit être disponible pour ajouter une image à la galerie.'
+    mediaError.value = 'La médiathèque doit être disponible pour ajouter un média à la galerie.'
     return
   }
-  const asset = imageLibrary.value.find(item => item.id === mediaId)
+  const asset = visualMediaLibrary.value.find(item => item.id === mediaId)
   if (section.kind !== 'gallery' || !asset || galleryItems(section).some(item => item.mediaId === asset.id)) {
-    mediaError.value = 'Choisissez une image disponible dans la médiathèque.'
+    mediaError.value = 'Choisissez un média disponible dans la médiathèque.'
     return
   }
   section.content.galleryItems = [...galleryItems(section), {
@@ -1303,8 +1312,8 @@ async function loadLetterDefaults() {
               <RichTextEditor v-model="section.content.html" :label="`Contenu : ${section.title}`" :aria-label="`Contenu du chapitre ${section.title}`" :min-height="160" :max-characters="6000" :on-upload-image="uploadInlineImage" />
               <template #fallback><textarea v-model="section.content.html" class="field-control" rows="7" :aria-label="`Contenu du chapitre ${section.title}`" /></template>
             </ClientOnly>
-            <section v-if="section.kind === 'gallery'" class="gallery-editor" :aria-label="`Images de la galerie ${section.title}`">
-              <header><div><h3>Galerie d’images</h3><p>Ajoutez des images de la médiathèque, puis définissez leur légende et animation.</p></div><span>{{ galleryItems(section).length }} image{{ galleryItems(section).length === 1 ? '' : 's' }}</span></header>
+            <section v-if="section.kind === 'gallery'" class="gallery-editor" :aria-label="`Médias de la galerie ${section.title}`">
+              <header><div><h3>Galerie de médias</h3><p>Ajoutez des images ou des vidéos de la médiathèque, puis définissez leur légende et animation.</p></div><span>{{ galleryItems(section).length }} média{{ galleryItems(section).length === 1 ? '' : 's' }}</span></header>
               <label class="field-label">Disposition de la galerie
                 <select :value="normalizeGalleryLayout(section.content.galleryLayout)" class="field-control" @change="section.content.galleryLayout = ($event.target as HTMLSelectElement).value as GalleryLayout">
                   <option v-for="choice in GALLERY_LAYOUT_CHOICES" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
@@ -1312,7 +1321,7 @@ async function loadLetterDefaults() {
               </label>
               <p v-if="mediaLoading" class="field-help" role="status">Chargement de la médiathèque…</p>
               <p v-else-if="!mediaLibraryReady" class="form-error" role="alert">La médiathèque est indisponible. Réessayez son chargement avant de modifier la galerie.</p>
-              <label v-if="mediaLibraryReady && imageLibrary.length" class="field-label">Rechercher une image
+              <label v-if="mediaLibraryReady && visualMediaLibrary.length" class="field-label">Rechercher un média
                 <input v-model="galleryPickerSearch" class="field-control" type="search" placeholder="Filtrer par texte alternatif">
               </label>
               <div v-if="mediaLibraryReady" class="gallery-picker">
@@ -1325,18 +1334,19 @@ async function loadLetterDefaults() {
                   :aria-pressed="galleryAssetSelection[section.slug] === asset.id"
                   @click="galleryAssetSelection[section.slug] = asset.id"
                 >
-                  <img :src="asset.secureUrl" :alt="asset.altText || ''" loading="lazy">
-                  <span><strong>{{ asset.altText || 'Image sans description' }}</strong><small>{{ asset.width }} × {{ asset.height }}</small></span>
+                  <video v-if="asset.kind === 'video'" :src="asset.secureUrl" muted playsinline preload="metadata" :aria-label="asset.altText || 'Aperçu de la vidéo'" />
+                  <img v-else :src="asset.secureUrl" :alt="asset.altText || ''" loading="lazy">
+                  <span><strong>{{ asset.altText || (asset.kind === 'video' ? 'Vidéo sans description' : 'Image sans description') }}</strong><small>{{ asset.kind === 'video' ? 'Vidéo' : `${asset.width} × ${asset.height}` }}</small></span>
                   <UIcon v-if="galleryAssetSelection[section.slug] === asset.id" name="i-lucide-circle-check" />
                 </button>
                 <button type="button" class="gallery-picker__add" :disabled="!galleryAssetSelection[section.slug]" @click="addGalleryImage(section)">
-                  <UIcon name="i-lucide-image-plus" />
+                  <UIcon name="i-lucide-images" />
                   <strong>Ajouter à la galerie</strong>
                   <small>Prévisualisation prête</small>
                 </button>
               </div>
-              <p v-if="mediaLibraryReady && !imageLibrary.length" class="field-help">Téléversez d’abord des images dans l’onglet Médiathèque.</p>
-              <p v-else-if="mediaLibraryReady && imageLibrary.length && !galleryAvailableMedia(section).length" class="field-help">Toutes les images de la médiathèque sont déjà dans cette galerie.</p>
+              <p v-if="mediaLibraryReady && !visualMediaLibrary.length" class="field-help">Téléversez d’abord des images ou vidéos dans l’onglet Médiathèque.</p>
+              <p v-else-if="mediaLibraryReady && visualMediaLibrary.length && !galleryAvailableMedia(section).length" class="field-help">Tous les médias de la médiathèque sont déjà dans cette galerie.</p>
               <div v-if="galleryItems(section).length" class="gallery-admin-list">
                 <article
                   v-for="(item, itemIndex) in galleryItems(section)"
@@ -1346,15 +1356,27 @@ async function loadLetterDefaults() {
                   @dragover.prevent
                   @drop.prevent="dropGalleryItem(section, itemIndex)"
                 >
-                  <img :src="imageLibrary.find(asset => asset.id === item.mediaId)?.secureUrl" :alt="imageLibrary.find(asset => asset.id === item.mediaId)?.altText || ''">
+                  <video
+                    v-if="visualMediaLibrary.find(asset => asset.id === item.mediaId)?.kind === 'video'"
+                    :src="visualMediaLibrary.find(asset => asset.id === item.mediaId)?.secureUrl"
+                    muted
+                    playsinline
+                    preload="metadata"
+                    :aria-label="visualMediaLibrary.find(asset => asset.id === item.mediaId)?.altText || 'Aperçu de la vidéo'"
+                  />
+                  <img
+                    v-else
+                    :src="visualMediaLibrary.find(asset => asset.id === item.mediaId)?.secureUrl"
+                    :alt="visualMediaLibrary.find(asset => asset.id === item.mediaId)?.altText || ''"
+                  >
                   <div class="gallery-admin-fields">
                     <details class="gallery-caption-details">
                       <summary>{{ item.caption ? 'Modifier la légende riche' : 'Ajouter une légende riche' }}</summary>
                       <ClientOnly>
                         <RichTextEditor
                           :model-value="item.caption"
-                          :aria-label="`Légende de l’image ${itemIndex + 1}`"
-                          :placeholder="'Racontez ce que cette image représente…'"
+                          :aria-label="`Légende du média ${itemIndex + 1}`"
+                          :placeholder="'Racontez ce que ce média représente…'"
                           :min-height="110"
                           :max-characters="800"
                           compact
@@ -1371,14 +1393,14 @@ async function loadLetterDefaults() {
                     </label>
                   </div>
                   <div class="gallery-admin-actions">
-                    <button type="button" class="icon-button drag-handle" draggable="true" :aria-label="`Déplacer l’image ${itemIndex + 1} par glisser-déposer`" title="Glisser pour réorganiser" @dragstart="startGalleryDrag(section, itemIndex, $event)" @dragend="galleryDrag = null"><UIcon name="i-lucide-grip-vertical" /></button>
-                    <button type="button" class="icon-button" :disabled="itemIndex === 0" :aria-label="`Monter l’image ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, -1)"><UIcon name="i-lucide-arrow-up" /></button>
-                    <button type="button" class="icon-button" :disabled="itemIndex === galleryItems(section).length - 1" :aria-label="`Descendre l’image ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, 1)"><UIcon name="i-lucide-arrow-down" /></button>
-                    <button type="button" class="icon-button" :aria-label="`Retirer l’image ${itemIndex + 1} de la galerie`" @click="removeGalleryItem(section, itemIndex)"><UIcon name="i-lucide-trash-2" /></button>
+                    <button type="button" class="icon-button drag-handle" draggable="true" :aria-label="`Déplacer le média ${itemIndex + 1} par glisser-déposer`" title="Glisser pour réorganiser" @dragstart="startGalleryDrag(section, itemIndex, $event)" @dragend="galleryDrag = null"><UIcon name="i-lucide-grip-vertical" /></button>
+                    <button type="button" class="icon-button" :disabled="itemIndex === 0" :aria-label="`Monter le média ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, -1)"><UIcon name="i-lucide-arrow-up" /></button>
+                    <button type="button" class="icon-button" :disabled="itemIndex === galleryItems(section).length - 1" :aria-label="`Descendre le média ${itemIndex + 1}`" @click="moveGalleryItem(section, itemIndex, 1)"><UIcon name="i-lucide-arrow-down" /></button>
+                    <button type="button" class="icon-button" :aria-label="`Retirer le média ${itemIndex + 1} de la galerie`" @click="removeGalleryItem(section, itemIndex)"><UIcon name="i-lucide-trash-2" /></button>
                   </div>
                 </article>
               </div>
-              <p v-else class="field-help">Aucune image sélectionnée. Le contenu riche de ce chapitre reste indépendant de cette galerie.</p>
+              <p v-else class="field-help">Aucun média sélectionné. Le contenu riche de ce chapitre reste indépendant de cette galerie.</p>
             </section>
             <label v-if="section.kind === 'letter'" class="field-label">Signature facultative<input v-model="section.content.signature" class="field-control" maxlength="120"></label>
             <section v-if="section.kind === 'letters'" class="section-letter-editor">
@@ -1409,7 +1431,7 @@ async function loadLetterDefaults() {
               <NuxtLink to="/workspace/letters">Gérer les valeurs communes A–Z</NuxtLink>
             </section>
             <section v-if="section.kind === 'voyage'" class="section-travel-editor">
-              <header><div><h3>Itinéraire du voyage</h3><p>Organisez autant d’étapes que voulu, avec un récit riche et une image facultative.</p></div><span>{{ travelStops(section).length }} étape{{ travelStops(section).length === 1 ? '' : 's' }}</span></header>
+              <header><div><h3>Itinéraire du voyage</h3><p>Organisez autant d’étapes que voulu, avec un récit riche et une image ou vidéo facultative.</p></div><span>{{ travelStops(section).length }} étape{{ travelStops(section).length === 1 ? '' : 's' }}</span></header>
               <article v-for="(stop, stopIndex) in travelStops(section)" :key="stopIndex" class="section-travel-editor__stop">
                 <header><strong>Étape {{ String(stopIndex + 1).padStart(2, '0') }}</strong>
                   <div>
@@ -1422,10 +1444,10 @@ async function loadLetterDefaults() {
                   <label class="field-label"><span>Titre <span class="required-mark" aria-label="Obligatoire">*</span></span><input :value="stop.title" class="field-control" maxlength="120" required @input="updateTravelStop(section, stopIndex, { title: ($event.target as HTMLInputElement).value })"></label>
                   <label class="field-label">Lieu<input :value="stop.location" class="field-control" maxlength="160" placeholder="Ex. Lyon, France" @input="updateTravelStop(section, stopIndex, { location: ($event.target as HTMLInputElement).value })"></label>
                   <label class="field-label">Date ou période<input :value="stop.date" class="field-control" maxlength="48" placeholder="Ex. Juin 2025" @input="updateTravelStop(section, stopIndex, { date: ($event.target as HTMLInputElement).value })"></label>
-                  <label class="field-label">Image de l’étape
+                  <label class="field-label">Média de l’étape
                     <select :value="stop.mediaId ?? ''" class="field-control" @change="updateTravelStop(section, stopIndex, { mediaId: ($event.target as HTMLSelectElement).value || undefined, mediaUrl: undefined })">
-                      <option value="">Aucune image</option>
-                      <option v-for="asset in imageLibrary" :key="asset.id" :value="asset.id">{{ asset.altText || 'Image sans description' }}</option>
+                      <option value="">Aucun média</option>
+                      <option v-for="asset in visualMediaLibrary" :key="asset.id" :value="asset.id">{{ asset.kind === 'video' ? 'Vidéo' : 'Image' }} · {{ asset.altText || asset.format.toUpperCase() }}</option>
                     </select>
                   </label>
                   <label class="field-label">Ou lien HTTPS vers une photo
@@ -1763,7 +1785,7 @@ async function loadLetterDefaults() {
 .gallery-add-row>.quiet-button{min-height:2.6rem}
 .gallery-admin-list{display:grid;gap:.55rem}
 .gallery-admin-item{display:grid;grid-template-columns:5rem minmax(0,1fr) auto;align-items:center;gap:.7rem;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:var(--field-background)}
-.gallery-admin-item>img{width:5rem;height:4.2rem;border-radius:.45rem;object-fit:cover;background:#081225}
+.gallery-admin-item>img,.gallery-admin-item>video{width:5rem;height:4.2rem;border-radius:.45rem;object-fit:cover;background:#081225}
 .gallery-admin-fields{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.gallery-admin-fields .field-control{min-height:2.35rem}
 .gallery-admin-item--dragging{opacity:.5;border-color:var(--gold)!important;transform:scale(.99)}
 .drag-handle{cursor:grab}.drag-handle:active{cursor:grabbing}
@@ -1775,7 +1797,7 @@ async function loadLetterDefaults() {
 .media-alt-label{margin-top:.35rem}
 .media-alt-save{justify-self:start}
 @media(max-width:600px){.edit-tabs{grid-template-columns:repeat(2,minmax(0,1fr));top:4rem}.edit-tabs button{justify-content:flex-start}.recipient-link__row{align-items:stretch;flex-direction:column}.copy-link-button{justify-content:center}.music-settings{grid-template-columns:1fr}.volume-control{grid-column:auto}.music-actions>*{flex:1;justify-content:center}.upload-status{align-items:stretch;flex-direction:column}.upload-status>.primary-button{justify-content:center}.section-add{grid-template-columns:1fr}.section-add>.primary-button{justify-content:center}}
-@media(max-width:600px){.gallery-add-row{grid-template-columns:1fr}.gallery-add-row>.quiet-button{justify-content:center}.gallery-admin-item{grid-template-columns:3.8rem minmax(0,1fr)}.gallery-admin-item>img{width:3.8rem;height:3.8rem}.gallery-admin-fields{grid-template-columns:1fr}.gallery-admin-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:600px){.gallery-add-row{grid-template-columns:1fr}.gallery-add-row>.quiet-button{justify-content:center}.gallery-admin-item{grid-template-columns:3.8rem minmax(0,1fr)}.gallery-admin-item>img,.gallery-admin-item>video{width:3.8rem;height:3.8rem}.gallery-admin-fields{grid-template-columns:1fr}.gallery-admin-actions{grid-column:1/-1;justify-content:flex-end}}
 @media(max-width:600px){.section-letter-editor__grid{grid-template-columns:1fr}.section-letter-editor>header{flex-direction:column}}
 @media(max-width:600px){.section-travel-editor>header{flex-direction:column}.section-travel-editor__preview{padding:.65rem}}
 @media(max-width:600px){.video-library__item{grid-template-columns:minmax(0,1fr) auto}.video-library__item>video{grid-column:1/-1;max-height:14rem}.video-library>header{display:grid}}
@@ -1783,7 +1805,7 @@ async function loadLetterDefaults() {
 .gallery-picker__item{position:relative;display:grid;overflow:hidden;min-width:0;padding:0;border:1px solid var(--line);border-radius:.72rem;background:var(--field-background);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
 .gallery-picker__item:hover,.gallery-picker__item:focus-visible,.gallery-picker__item--selected{border-color:rgba(0,102,255,.55);transform:translateY(-2px);box-shadow:0 12px 24px rgba(0,0,0,.18)}
 .gallery-picker__item:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
-.gallery-picker__item>img{display:block;width:100%;height:7.2rem;object-fit:cover;background:#081225}
+.gallery-picker__item>img,.gallery-picker__item>video{display:block;width:100%;height:7.2rem;object-fit:cover;background:#081225}
 .gallery-picker__item>span{display:grid;gap:.18rem;min-width:0;padding:.55rem .62rem}
 .gallery-picker__item strong{overflow:hidden;font-size:.58rem;text-overflow:ellipsis;white-space:nowrap}
 .gallery-picker__item small{color:var(--muted);font-size:.52rem}
@@ -1792,7 +1814,7 @@ async function loadLetterDefaults() {
 .gallery-picker__add:disabled{opacity:.38;cursor:not-allowed}
 .gallery-picker__add>:deep(svg){width:1.25rem;height:1.25rem}
 .gallery-picker__add strong{font-size:.62rem}.gallery-picker__add small{color:var(--muted);font-size:.52rem}
-@media(max-width:600px){.gallery-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-picker__item>img{height:6.2rem}.gallery-picker__add{min-height:8.8rem}}
+@media(max-width:600px){.gallery-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-picker__item>img,.gallery-picker__item>video{height:6.2rem}.gallery-picker__add{min-height:8.8rem}}
 .media-library{display:grid;gap:.65rem}
 .media-library-toolbar{display:grid;grid-template-columns:minmax(12rem,1fr) auto;align-items:end;gap:.5rem .8rem}
 .media-library-toolbar>.field-help{grid-column:1/-1;margin:0}

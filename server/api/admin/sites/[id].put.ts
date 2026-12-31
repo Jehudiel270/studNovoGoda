@@ -41,7 +41,7 @@ const sectionSchema = z.object({
       context.addIssue({
         code: 'custom',
         path: ['content', 'galleryItems'],
-        message: 'Les images sélectionnées pour la galerie sont invalides.'
+        message: 'Les médias sélectionnés pour la galerie sont invalides.'
       })
     }
   }
@@ -118,16 +118,16 @@ export default defineEventHandler(async (event) => {
     ...(section.kind === 'voyage' ? normalizeGiftTravelStops(section.content.travelStops).flatMap(stop => stop.mediaId ? [stop.mediaId] : []) : [])
   ]))]
   if (selectedMediaIds.length) {
-    const ownedImages = await getDatabase()
+    const ownedMedia = await getDatabase()
       .select({ id: siteMedia.id })
       .from(siteMedia)
       .where(and(
         eq(siteMedia.siteId, site.id),
-        eq(siteMedia.kind, 'image'),
+        inArray(siteMedia.kind, ['image', 'video']),
         inArray(siteMedia.id, selectedMediaIds)
       ))
-    if (ownedImages.length !== selectedMediaIds.length) {
-      throw createError({ statusCode: 400, statusMessage: 'La galerie ou le voyage contient une image absente de la médiathèque de ce site.' })
+    if (ownedMedia.length !== selectedMediaIds.length) {
+      throw createError({ statusCode: 400, statusMessage: 'La galerie ou le voyage contient un média absent de la médiathèque de ce site.' })
     }
   }
   const [codeConflict] = await getDatabase()

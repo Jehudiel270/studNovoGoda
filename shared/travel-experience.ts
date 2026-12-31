@@ -29,7 +29,7 @@ export const giftTravelStopsSchema = z.array(giftTravelStopSchema)
 export type GiftTravelStop = z.infer<typeof giftTravelStopSchema>
 
 export type PublicGiftTravelStop = Omit<GiftTravelStop, 'mediaId' | 'mediaUrl'> & {
-  media?: { url: string, alt: string }
+  media?: { kind: 'image' | 'video', url: string, alt: string }
 }
 
 export function normalizeGiftTravelStops(value: unknown): GiftTravelStop[] {
@@ -47,7 +47,7 @@ export function resolveGiftTravelStops(
 ): PublicGiftTravelStop[] {
   const available = new Map(
     media
-      .filter(item => item.siteId === siteId && item.kind === 'image')
+      .filter(item => item.siteId === siteId && (item.kind === 'image' || item.kind === 'video'))
       .map(item => [item.id, item])
   )
 
@@ -56,9 +56,15 @@ export function resolveGiftTravelStops(
     return {
       ...stop,
       ...(asset
-        ? { media: { url: asset.secureUrl, alt: asset.altText?.trim() || 'Souvenir du voyage' } }
+        ? {
+            media: {
+              kind: asset.kind === 'video' ? 'video' : 'image',
+              url: asset.secureUrl,
+              alt: asset.altText?.trim() || (asset.kind === 'video' ? 'Vidéo du voyage' : 'Souvenir du voyage')
+            }
+          }
         : mediaUrl
-          ? { media: { url: mediaUrl, alt: 'Souvenir du voyage' } }
+          ? { media: { kind: 'image', url: mediaUrl, alt: 'Souvenir du voyage' } }
           : {})
     }
   })
