@@ -138,12 +138,13 @@ const activeTab = ref<'identity' | 'design' | 'chapters' | 'music' | 'media'>('i
 const password = ref('')
 const imageFileInput = ref<HTMLInputElement | null>(null)
 const selectedImages = ref<File[]>([])
-const selectedVideo = ref<File | null>(null)
+const selectedVideos = ref<File[]>([])
 const videoFileInput = ref<HTMLInputElement | null>(null)
 const imageAltText = ref('')
 const imageDragActive = ref(false)
-const imageUploadFileIndex = ref(0)
-const imageUploadFileCount = ref(0)
+const videoDragActive = ref(false)
+const mediaUploadFileIndex = ref(0)
+const mediaUploadFileCount = ref(0)
 const videoAltText = ref('')
 const videoPreviewUrl = ref('')
 const imageTargetSection = ref('')
@@ -164,10 +165,15 @@ const mediaLibraryReady = ref(false)
 const mediaUploading = ref(false)
 const mediaUploadProgress = ref(0)
 const imageUploadButtonLabel = computed(() => mediaUploading.value
-  ? `Image ${imageUploadFileIndex.value}/${imageUploadFileCount.value} · ${mediaUploadProgress.value}%…`
+  ? `Image ${mediaUploadFileIndex.value}/${mediaUploadFileCount.value} · ${mediaUploadProgress.value}%…`
   : selectedImages.value.length > 1
     ? `Ajouter ${selectedImages.value.length} images`
     : 'Ajouter à la médiathèque')
+const videoUploadButtonLabel = computed(() => mediaUploading.value
+  ? `Vidéo ${mediaUploadFileIndex.value}/${mediaUploadFileCount.value} · ${mediaUploadProgress.value}%…`
+  : selectedVideos.value.length > 1
+    ? `Ajouter ${selectedVideos.value.length} vidéos`
+    : 'Ajouter la vidéo à la médiathèque')
 const musicLoading = ref(false)
 const musicSaving = ref(false)
 const musicUploading = ref(false)
@@ -611,35 +617,53 @@ function handleImageDrop(event: DragEvent) {
   if (selectImageFiles(files)) void uploadImage()
 }
 
-function chooseVideo(event: Event) {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  if (!file) return
-
-  const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'video')
-  if (validationError === 'type') {
-    selectedVideo.value = null
-    if (videoPreviewUrl.value) URL.revokeObjectURL(videoPreviewUrl.value)
-    videoPreviewUrl.value = ''
-    mediaError.value = 'Choisissez une vidéo MP4, WebM ou MOV valide.'
-    input.value = ''
-    return
-  }
-  if (validationError === 'size') {
-    selectedVideo.value = null
-    if (videoPreviewUrl.value) URL.revokeObjectURL(videoPreviewUrl.value)
-    videoPreviewUrl.value = ''
-    mediaError.value = 'La vidéo ne peut pas dépasser 100 Mo.'
-    input.value = ''
-    return
-  }
-
+function setVideoPreview(files: File[]) {
   if (videoPreviewUrl.value) URL.revokeObjectURL(videoPreviewUrl.value)
-  selectedVideo.value = file
-  videoPreviewUrl.value = URL.createObjectURL(file)
+  const firstFile = files[0]
+  videoPreviewUrl.value = firstFile ? URL.createObjectURL(firstFile) : ''
+}
+
+function selectVideoFiles(files: File[]): boolean {
+  if (!files.length) return false
+  for (const file of files) {
+    const validationError = validateSiteMediaUpload({ fileName: file.name, contentType: file.type, bytes: file.size }, 'video')
+    if (validationError === 'type') {
+      selectedVideos.value = []
+      videoAltText.value = ''
+      setVideoPreview([])
+      mediaError.value = 'Choisissez uniquement des vidéos MP4, WebM ou MOV valides.'
+      return false
+    }
+    if (validationError === 'size') {
+      selectedVideos.value = []
+      videoAltText.value = ''
+      setVideoPreview([])
+      mediaError.value = `Chaque vidéo doit faire au maximum 100 Mo (${file.name}).`
+      return false
+    }
+  }
+
+  selectedVideos.value = files
+  videoAltText.value = ''
+  setVideoPreview(files)
   mediaError.value = ''
   mediaMessage.value = ''
+  return true
+}
+
+function chooseVideos(event: Event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  selectVideoFiles(files)
+}
+
+function handleVideoDrop(event: DragEvent) {
+  videoDragActive.value = false
+  if (mediaUploading.value) return
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (selectVideoFiles(files)) void uploadVideo()
 }
 
 async function uploadImageFile(file: File, altText?: string) {
@@ -684,7 +708,7 @@ async function uploadImage() {
   if (!files.length || mediaUploading.value) return
 
   mediaUploading.value = true
-  imageUploadFileCount.value = files.length
+  mediaUploadFileCount.value = files.length
   mediaUploadProgress.value = 0
   mediaError.value = ''
   mediaMessage.value = ''
@@ -692,7 +716,7 @@ async function uploadImage() {
   let firstFailureReason = ''
   try {
     for (const [index, file] of files.entries()) {
-      imageUploadFileIndex.value = index + 1
+      mediaUploadFileIndex.value = index + 1
       mediaUploadProgress.value = 0
       try {
         await uploadImageFile(file, files.length === 1 ? imageAltText.value.trim() || undefined : undefined)
@@ -754,59 +778,79 @@ async function uploadInlineImage(file: File): Promise<string> {
   return completed.secureUrl
 }
 
+async function uploadVideoFile(file: File, altText?: string) {
+  const signature = await $fetch<{
+    cloudName: string
+    apiKey: string
+    timestamp: number
+    folder: string
+    publicId: string
+    signature: string
+  }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/sign`, {
+    method: 'POST',
+    body: { fileName: file.name, contentType: file.type, bytes: file.size, kind: 'video' }
+  })
+
+  const payload = new FormData()
+  payload.set('file', file)
+  payload.set('api_key', signature.apiKey)
+  payload.set('timestamp', String(signature.timestamp))
+  payload.set('folder', signature.folder)
+  payload.set('public_id', signature.publicId)
+  payload.set('signature', signature.signature)
+
+  const response = z.object({
+    public_id: z.string(),
+    resource_type: z.literal('video')
+  }).safeParse(await uploadToCloudinary(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/video/upload`,
+    payload,
+    progress => { mediaUploadProgress.value = progress }
+  ))
+  if (!response.success) throw new Error('Cloudinary returned invalid video metadata.')
+
+  await $fetch(`/api/admin/sites/${encodeURIComponent(id.value)}/media/complete`, {
+    method: 'POST',
+    body: { publicId: response.data.public_id, kind: 'video', altText }
+  })
+}
+
 async function uploadVideo() {
-  const file = selectedVideo.value
-  if (!file || mediaUploading.value) return
+  const files = selectedVideos.value
+  if (!files.length || mediaUploading.value) return
 
   mediaUploading.value = true
+  mediaUploadFileCount.value = files.length
   mediaUploadProgress.value = 0
   mediaError.value = ''
   mediaMessage.value = ''
+  const failedFiles: File[] = []
+  let firstFailureReason = ''
   try {
-    const signature = await $fetch<{
-      cloudName: string
-      apiKey: string
-      timestamp: number
-      folder: string
-      publicId: string
-      signature: string
-    }>(`/api/admin/sites/${encodeURIComponent(id.value)}/media/sign`, {
-      method: 'POST',
-      body: { fileName: file.name, contentType: file.type, bytes: file.size, kind: 'video' }
-    })
+    for (const [index, file] of files.entries()) {
+      mediaUploadFileIndex.value = index + 1
+      mediaUploadProgress.value = 0
+      try {
+        await uploadVideoFile(file, files.length === 1 ? videoAltText.value.trim() || undefined : undefined)
+      } catch (error) {
+        console.error(`Impossible de téléverser la vidéo « ${file.name} ».`, error)
+        failedFiles.push(file)
+        if (!firstFailureReason) firstFailureReason = apiStatusMessage(error) || (error instanceof Error ? error.message : 'Erreur inconnue.')
+      }
+    }
 
-    const payload = new FormData()
-    payload.set('file', file)
-    payload.set('api_key', signature.apiKey)
-    payload.set('timestamp', String(signature.timestamp))
-    payload.set('folder', signature.folder)
-    payload.set('public_id', signature.publicId)
-    payload.set('signature', signature.signature)
-
-    const response = z.object({
-      public_id: z.string(),
-      resource_type: z.literal('video')
-    }).safeParse(await uploadToCloudinary(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/video/upload`,
-      payload,
-      progress => { mediaUploadProgress.value = progress }
-    ))
-    if (!response.success) throw new Error('Cloudinary returned invalid video metadata.')
-
-    await $fetch(`/api/admin/sites/${encodeURIComponent(id.value)}/media/complete`, {
-      method: 'POST',
-      body: { publicId: response.data.public_id, kind: 'video', altText: videoAltText.value.trim() || undefined }
-    })
-    selectedVideo.value = null
+    const uploadedCount = files.length - failedFiles.length
+    if (uploadedCount > 0) await loadMedia()
+    selectedVideos.value = failedFiles
     videoAltText.value = ''
     if (videoFileInput.value) videoFileInput.value.value = ''
-    if (videoPreviewUrl.value) URL.revokeObjectURL(videoPreviewUrl.value)
-    videoPreviewUrl.value = ''
-    await loadMedia()
-    mediaMessage.value = 'La vidéo a été ajoutée à la médiathèque.'
-  } catch (error) {
-    console.error('Impossible de téléverser cette vidéo.', error)
-    mediaError.value = 'La vidéo n’a pas pu être téléversée et vérifiée. Vérifiez le format, la durée et réessayez.'
+    setVideoPreview(failedFiles)
+    if (uploadedCount > 0) {
+      mediaMessage.value = `${uploadedCount} vidéo${uploadedCount === 1 ? '' : 's'} ajoutée${uploadedCount === 1 ? '' : 's'} à la médiathèque.`
+    }
+    if (failedFiles.length) {
+      mediaError.value = `Échec pour ${failedFiles.map(file => file.name).join(', ')}. ${firstFailureReason}`
+    }
   } finally {
     mediaUploading.value = false
   }
@@ -1481,7 +1525,7 @@ async function loadLetterDefaults() {
         </section>
 
         <section v-if="activeTab === 'media'" class="edit-card surface">
-          <header class="card-heading"><span>04</span><div><h2>Médiathèque</h2><p>Les images sont envoyées vers Cloudinary; PostgreSQL conserve leurs métadonnées.</p></div></header>
+          <header class="card-heading"><span>04</span><div><h2>Médiathèque</h2><p>Les images et vidéos sont envoyées vers Cloudinary; PostgreSQL conserve leurs métadonnées.</p></div></header>
           <div class="media-upload">
             <div
               class="image-dropzone"
@@ -1501,15 +1545,25 @@ async function loadLetterDefaults() {
             </label>
             <p v-else class="field-help">Les textes alternatifs des images importées ensemble pourront être ajoutés ensuite.</p>
             <button type="button" class="primary-button" :disabled="!selectedImages.length || mediaUploading" @click="uploadImage"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ imageUploadButtonLabel }}</button>
-            <label class="field-label">Vidéo (MP4, WebM ou MOV)
-              <input ref="videoFileInput" class="field-control" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" :disabled="mediaUploading" @change="chooseVideo">
-              <small class="field-help">100 Mo et 5 minutes maximum. La description est facultative.</small>
-            </label>
-            <label class="field-label">Description de la vidéo
+            <div
+              class="video-dropzone"
+              :class="{ 'video-dropzone--active': videoDragActive }"
+              @dragover.prevent.stop="videoDragActive = true"
+              @dragleave.prevent="videoDragActive = false"
+              @drop.prevent.stop="handleVideoDrop"
+            >
+              <label class="field-label">Vidéos (MP4, WebM ou MOV)
+                <input ref="videoFileInput" class="field-control" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" multiple :disabled="mediaUploading" @change="chooseVideos">
+                <small class="field-help">Sélectionnez ou déposez plusieurs vidéos. 100 Mo et 5 minutes maximum par vidéo.</small>
+              </label>
+              <p v-if="selectedVideos.length" class="field-help" role="status">{{ selectedVideos.length }} vidéo{{ selectedVideos.length === 1 ? '' : 's' }} sélectionnée{{ selectedVideos.length === 1 ? '' : 's' }} : {{ selectedVideos.map(file => file.name).join(', ') }}</p>
+            </div>
+            <label v-if="selectedVideos.length <= 1" class="field-label">Description de la vidéo
               <input v-model="videoAltText" class="field-control" maxlength="300" placeholder="Facultatif — décrivez brièvement la vidéo">
             </label>
+            <p v-else class="field-help">Les descriptions des vidéos importées ensemble pourront être ajoutées ensuite.</p>
             <video v-if="videoPreviewUrl" class="video-upload-preview" :src="videoPreviewUrl" controls playsinline preload="metadata" aria-label="Aperçu de la vidéo à téléverser" />
-            <button v-if="selectedVideo" type="button" class="primary-button" :disabled="mediaUploading" @click="uploadVideo"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ mediaUploading ? `Téléversement ${mediaUploadProgress}%…` : 'Ajouter la vidéo à la médiathèque' }}</button>
+            <button v-if="selectedVideos.length" type="button" class="primary-button" :disabled="mediaUploading" @click="uploadVideo"><UIcon :name="mediaUploading ? 'i-lucide-loader-circle' : 'i-lucide-cloud-upload'" :class="{ spin: mediaUploading }" />{{ videoUploadButtonLabel }}</button>
           </div>
           <progress v-if="mediaUploading" class="upload-progress" max="100" :value="mediaUploadProgress">{{ mediaUploadProgress }}%</progress>
           <label v-if="media.some(item => item.kind === 'image')" class="field-label media-target">Destination de l’image
@@ -1592,6 +1646,9 @@ async function loadLetterDefaults() {
 .image-dropzone{display:grid;gap:.45rem;min-width:0;padding:.65rem;border:1px dashed var(--line);border-radius:.7rem;background:var(--field-background);transition:border-color .18s ease,background .18s ease}
 .image-dropzone--active{border-color:var(--primary-color);background:rgba(0,102,255,.09)}
 .image-dropzone>.field-help{overflow-wrap:anywhere}
+.video-dropzone{display:grid;gap:.45rem;min-width:0;padding:.65rem;border:1px dashed var(--line);border-radius:.7rem;background:var(--field-background);transition:border-color .18s ease,background .18s ease}
+.video-dropzone--active{border-color:var(--primary-color);background:rgba(0,102,255,.09)}
+.video-dropzone>.field-help{overflow-wrap:anywhere}
 .media-upload{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.8rem}.media-upload>.primary-button{justify-self:end;grid-column:2}.media-target{max-width:22rem;margin-top:1rem}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.65rem;margin-top:1rem}.media-item{overflow:hidden;border:1px solid var(--line);border-radius:.75rem;background:var(--field-background)}.media-item>img{display:block;width:100%;height:9rem;object-fit:cover;background:#081225}.media-item>div{display:grid;gap:.2rem;padding:.65rem .7rem}.media-item strong{overflow:hidden;color:var(--ink);font-size:.62rem;text-overflow:ellipsis;white-space:nowrap}.media-item small{color:var(--muted);font-size:.54rem}.media-item>footer{display:flex;justify-content:space-between;padding:0 .6rem .6rem}.media-item .quiet-button{min-height:2rem;padding:.4rem .55rem;font-size:.57rem}.media-item .icon-button{color:#e99da5}@media(max-width:600px){.media-upload{grid-template-columns:1fr}.media-upload>.primary-button{grid-column:1;justify-self:stretch}}
 .edit-tabs{position:sticky;z-index:4;top:4.5rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;padding:.45rem;background:color-mix(in srgb,var(--panel-solid) 94%,transparent);backdrop-filter:blur(14px)}
 .edit-tabs button{display:flex;min-width:0;min-height:2.7rem;align-items:center;justify-content:center;gap:.45rem;padding:.45rem;border:1px solid transparent;border-radius:.55rem;background:transparent;color:var(--muted);font:inherit;font-size:.62rem;cursor:pointer}
